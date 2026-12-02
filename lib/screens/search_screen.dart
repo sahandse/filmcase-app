@@ -112,8 +112,10 @@ class _SearchScreenState extends State<SearchScreen> {
           _performSearch(result.recognizedWords);
         }
       },
-      listenFor: const Duration(seconds: 8),
-      pauseFor: const Duration(seconds: 3),
+      listenOptions: SpeechListenOptions(
+        listenFor: const Duration(seconds: 8),
+        pauseFor: const Duration(seconds: 3),
+      ),
     );
   }
 
@@ -242,7 +244,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   Row(
                     children: [
-                      Text('جستجوهای اخیر', style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 13, fontWeight: FontWeight.w700)),
+                      const Text('جستجوهای اخیر', style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 13, fontWeight: FontWeight.w700)),
                       const Spacer(),
                       TextButton(onPressed: _clearHistory, child: const Text('پاک کردن')),
                     ],
@@ -251,7 +253,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: _history.map((q) => ActionChip(
-                      label: Text(q, style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12)),
+                      label: Text(q, style: const TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 12)),
                       onPressed: () {
                         _searchController.text = q;
                         _performSearch(q);
