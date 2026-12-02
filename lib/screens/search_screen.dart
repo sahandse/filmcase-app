@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/movie_card.dart';
 import 'detail_screen.dart';
+import 'missing_title_request_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   final Map<String, String> initialFilters;
@@ -160,6 +161,15 @@ class _SearchScreenState extends State<SearchScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('جستجو و کاوش'),
+        actions: [
+          IconButton(
+            tooltip: 'درخواست عنوان گم‌شده',
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MissingTitleRequestScreen()),
+            ),
+          ),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(60),
           child: Padding(

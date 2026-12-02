@@ -183,5 +183,34 @@ class ApiService {
     }
   }
 
+  Future<void> submitTitleRequest({
+    required String name,
+    String kind = 'any',
+    String? email,
+    String? note,
+  }) async {
+    final uri = _base.replace(queryParameters: {..._base.queryParameters, 'route': 'title-request'});
+    final body = <String, dynamic>{
+      'name': name,
+      'kind': kind,
+      if (email != null && email.isNotEmpty) 'email': email,
+      if (note != null && note.isNotEmpty) 'note': note,
+    };
+    final res = await _client
+        .post(
+          uri,
+          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          body: jsonEncode(body),
+        )
+        .timeout(timeout);
+    if (res.statusCode != 200) {
+      throw ApiException('خطا در ارسال درخواست (${res.statusCode})', statusCode: res.statusCode);
+    }
+    final data = jsonDecode(utf8.decode(res.bodyBytes));
+    if (data is! Map<String, dynamic> || data['ok'] != true) {
+      throw ApiException((data is Map ? data['error']?.toString() : null) ?? 'ارسال درخواست ناموفق بود.');
+    }
+  }
+
   void close() => _client.close();
 }
