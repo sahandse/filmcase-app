@@ -98,6 +98,12 @@ class _MissingTitleRequestScreenState extends State<MissingTitleRequestScreen> {
                 controller: _emailController,
                 decoration: const InputDecoration(labelText: 'ایمیل (اختیاری)', border: OutlineInputBorder()),
                 keyboardType: TextInputType.emailAddress,
+                validator: (v) {
+                  final value = v?.trim() ?? '';
+                  if (value.isEmpty) return null;
+                  final valid = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value);
+                  return valid ? null : 'ایمیل واردشده معتبر نیست.';
+                },
               ),
               const SizedBox(height: 12),
               TextFormField(
