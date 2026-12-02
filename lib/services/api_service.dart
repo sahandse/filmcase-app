@@ -189,6 +189,25 @@ class ApiService {
     String? email,
     String? note,
   }) async {
+    // Public form, but the legacy API still enforces the session CSRF token.
+    // Fetch the session token and reuse its cookie for the write so no
+    // endpoint has to be exempted from CSRF protection.
+    final sessionUri = _base.replace(queryParameters: {..._base.queryParameters, 'route': 'session'});
+    final sessionRes = await _client
+        .get(sessionUri, headers: {'Accept': 'application/json'})
+        .timeout(timeout);
+    if (sessionRes.statusCode != 200) {
+      throw ApiException('خطا در آماده‌سازی نشست (${sessionRes.statusCode})', statusCode: sessionRes.statusCode);
+    }
+    final sessionData = jsonDecode(utf8.decode(sessionRes.bodyBytes));
+    final csrf = sessionData is Map ? (sessionData['csrf']?.toString() ?? '') : '';
+    if (csrf.isEmpty) throw const ApiException('نشست معتبر نیست؛ دوباره تلاش کنید.');
+    final cookieHeader = (sessionRes.headers['set-cookie'] ?? '')
+        .split(',')
+        .map((part) => part.split(';').first.trim())
+        .where((part) => part.contains('='))
+        .join('; ');
+
     final uri = _base.replace(queryParameters: {..._base.queryParameters, 'route': 'title-request'});
     final body = <String, dynamic>{
       'name': name,
@@ -199,7 +218,12 @@ class ApiService {
     final res = await _client
         .post(
           uri,
-          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-Token': csrf,
+            if (cookieHeader.isNotEmpty) 'Cookie': cookieHeader,
+          },
           body: jsonEncode(body),
         )
         .timeout(timeout);
