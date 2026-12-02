@@ -1,0 +1,67 @@
+name: Android validation and candidate builds
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Validate and build Filmcase Android
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java Development Kit (JDK 17)
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Prepare Flutter Android Project
+        run: |
+          flutter create . --platforms=android --org com.filmcase --project-name filmcase_app
+          python3 -c "from pathlib import Path; p=Path('android/app/src/main/AndroidManifest.xml'); s=p.read_text(); p.write_text(s.replace('<application', '<uses-permission android:name=\"android.permission.INTERNET\" />\n    <application', 1))"
+          if [ -f test/widget_test.dart ] && grep -q 'MyApp()' test/widget_test.dart; then rm test/widget_test.dart; fi
+          flutter pub get
+
+      - name: Analyze Flutter
+        run: flutter analyze
+
+      - name: Test Flutter contracts
+        run: flutter test
+
+      - name: Build Android Release APK
+        run: flutter build apk --release --dart-define=FILMCASE_API_URL="${{ vars.FILMCASE_API_URL || 'https://filmcase.ir/api.php' }}"
+
+      - name: Build Android App Bundle
+        run: flutter build appbundle --release --dart-define=FILMCASE_API_URL="${{ vars.FILMCASE_API_URL || 'https://filmcase.ir/api.php' }}"
+
+      - name: Copy & Rename APK
+        run: |
+          mkdir -p build-output
+          cp build/app/outputs/flutter-apk/app-release.apk build-output/filmcase.apk
+          cp build/app/outputs/bundle/release/app-release.aab build-output/filmcase.aab
+          cd build-output
+          sha256sum filmcase.apk filmcase.aab > SHA256SUMS
+
+      - name: Upload candidate artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: filmcase-android-candidate
+          path: build-output/
+          if-no-files-found: error
