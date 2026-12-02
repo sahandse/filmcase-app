@@ -1,0 +1,48 @@
+name: filmcase_app
+description: "اپلیکیشن اندروید فیلم کیس - تجربه تماشای آنلاین فیلم و سریال با هویت مستقل Filmcase"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  http: ^1.2.2
+  shared_preferences: ^2.3.2
+  video_player: ^2.9.2
+  cached_network_image: ^3.4.1
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/
+
+  fonts:
+    - family: IRANSans
+      fonts:
+        - asset: assets/fonts/Vazirmatn.ttf
+          weight: 400
+        - asset: assets/fonts/Vazirmatn.ttf
+          weight: 600
+        - asset: assets/fonts/Vazirmatn.ttf
+          weight: 800
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/Vazirmatn.ttf
+          weight: 400
+        - asset: assets/fonts/Vazirmatn.ttf
+          weight: 600
+        - asset: assets/fonts/Vazirmatn.ttf
+          weight: 800
+        - asset: assets/fonts/Vazirmatn.ttf
+          weight: 900
