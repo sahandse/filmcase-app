@@ -1,7 +1,4 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 
@@ -75,7 +72,7 @@ class _MissingTitleRequestScreenState extends State<MissingTitleRequestScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
+              const Text(
                 'عنوانی را که در فیلم‌کیس پیدا نکردید، به ما اطلاع دهید.',
                 style: TextStyle(fontFamily: AppTheme.fontFamily, fontSize: 14),
               ),
