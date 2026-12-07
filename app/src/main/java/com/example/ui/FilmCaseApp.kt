@@ -309,20 +309,20 @@ fun FilmCaseApp(
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
-                            modifier = Modifier
+                            modifier = (Modifier
                                 .testTag(tab.testTag)
                                 .border(
                                     width = if (selected) 2.dp else 0.dp,
                                     color = MaterialTheme.colorScheme.primary,
                                     shape = RoundedCornerShape(12.dp)
                                 )
-                                .then(
-                                    if (isTv && tab == TopLevelTabs.first()) {
-                                        Modifier.focusRequester(firstTabFocusRequester)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                            ).then(
+                                if (isTv && tab == TopLevelTabs.first()) {
+                                    Modifier.focusRequester(firstTabFocusRequester)
+                                } else {
+                                    Modifier
+                                }
+                            )
                         )
                     }
                 }
@@ -372,20 +372,20 @@ fun FilmCaseApp(
                                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         ),
-                                        modifier = Modifier
+                                        modifier = (Modifier
                                             .testTag(tab.testTag)
                                             .border(
                                                 width = if (selected) 2.dp else 0.dp,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 shape = RoundedCornerShape(12.dp)
                                             )
-                                            .then(
-                                                if (isTv && tab == TopLevelTabs.first()) {
-                                                    Modifier.focusRequester(firstTabFocusRequester)
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
+                                        ).then(
+                                            if (isTv && tab == TopLevelTabs.first()) {
+                                                Modifier.focusRequester(firstTabFocusRequester)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                     )
                                 }
                             }
