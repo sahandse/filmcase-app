@@ -1,11 +1,7 @@
 package com.example.features.home
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,18 +23,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.Bookmark
@@ -48,11 +39,9 @@ import androidx.compose.material.icons.rounded.MovieFilter
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -60,9 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -131,17 +117,6 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val liveSearchQuery by viewModel.liveSearchQuery.collectAsStateWithLifecycle()
-    val liveSearchResults by viewModel.liveSearchResults.collectAsStateWithLifecycle()
-    val isLiveSearching by viewModel.isLiveSearching.collectAsStateWithLifecycle()
-    val isSearchActive = liveSearchQuery.isNotBlank()
-    val focusManager = LocalFocusManager.current
-
-    BackHandler(enabled = isSearchActive) {
-        viewModel.clearLiveSearch()
-        focusManager.clearFocus()
-    }
-
     val secretTap = rememberSecretTapTrigger(onTriggered = onOpenDebug)
     val listState = rememberLazyListState()
     val isScrolled by remember {
@@ -149,11 +124,10 @@ fun HomeScreen(
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 72
         }
     }
-    val hasHeroOverlay = !isSearchActive &&
-        uiState is UiState.Success &&
+    val hasHeroOverlay = uiState is UiState.Success &&
         (uiState as UiState.Success<HomeFeed>).data.banners.isNotEmpty()
     val headerBgColor by animateColorAsState(
-        targetValue = if (!hasHeroOverlay || isScrolled || isSearchActive) {
+        targetValue = if (!hasHeroOverlay || isScrolled) {
             MaterialTheme.colorScheme.background.copy(alpha = 0.97f)
         } else {
             Color.Transparent
@@ -167,90 +141,67 @@ fun HomeScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         val isCompactPortrait = maxWidth < 600.dp
-        val gridColumns = when {
-            maxWidth >= 840.dp -> 5
-            maxWidth >= 600.dp -> 4
-            else -> 3
-        }
         val heroHeight = if (isCompactPortrait) {
             (maxHeight * 0.85f).coerceIn(580.dp, 760.dp)
         } else {
             (maxHeight * 0.78f).coerceIn(520.dp, 680.dp)
         }
 
-        if (isSearchActive) {
-            HomeLiveSearchResultsPane(
-                query = liveSearchQuery,
-                results = if (isKidsMode) liveSearchResults.filter { it.isKidsFriendly } else liveSearchResults,
-                isSearching = isLiveSearching,
-                columns = gridColumns,
-                applyStatusBarPadding = applyHeaderStatusBarPadding,
-                onTitleClick = { title ->
-                    focusManager.clearFocus()
-                    onTitleClick(title)
-                },
-                onClearSearch = {
-                    viewModel.clearLiveSearch()
-                    focusManager.clearFocus()
-                }
-            )
-        } else {
-            when (val state = uiState) {
-                is UiState.Loading -> Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (applyHeaderStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-                        .padding(top = 122.dp)
-                ) {
-                    HomeFeedSkeleton()
-                }
-                is UiState.Error -> Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (applyHeaderStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-                        .padding(top = 122.dp)
-                ) {
-                    ErrorStateView(
-                        message = state.message,
-                        onRetry = { viewModel.loadHome() }
-                    )
-                }
-                is UiState.Empty -> Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (applyHeaderStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-                        .padding(top = 122.dp)
-                ) {
-                    EmptyStateView(
-                        icon = Icons.Rounded.MovieFilter,
-                        title = stringResource(R.string.home_empty_title),
-                        subtitle = stringResource(R.string.home_empty_subtitle),
-                        actionLabel = stringResource(R.string.action_retry),
-                        onAction = { viewModel.loadHome() }
-                    )
-                }
-                is UiState.Success -> HomeFeedContent(
-                    feed = state.data,
-                    listState = listState,
-                    heroHeight = heroHeight,
-                    preferPortraitArtwork = isCompactPortrait,
-                    continueWatching = continueWatching,
-                    watchlist = watchlist,
-                    bookmarkedKeys = bookmarkedKeys,
-                    genreCounts = genreCounts,
-                    isKidsMode = isKidsMode,
-                    onToggleBookmark = onToggleBookmark,
-                    onResumeWatching = onResumeWatching,
-                    onRemoveContinueWatching = onRemoveContinueWatching,
-                    onOpenWatchlist = onOpenWatchlist,
-                    onOpenImdbHub = onOpenImdbHub,
-                    onTitleClick = onTitleClick,
-                    onSeeAllClick = onSeeAllClick
+        when (val state = uiState) {
+            is UiState.Loading -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (applyHeaderStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
+                    .padding(top = 68.dp)
+            ) {
+                HomeFeedSkeleton()
+            }
+            is UiState.Error -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (applyHeaderStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
+                    .padding(top = 68.dp)
+            ) {
+                ErrorStateView(
+                    message = state.message,
+                    onRetry = { viewModel.loadHome() }
                 )
             }
+            is UiState.Empty -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (applyHeaderStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
+                    .padding(top = 68.dp)
+            ) {
+                EmptyStateView(
+                    icon = Icons.Rounded.MovieFilter,
+                    title = stringResource(R.string.home_empty_title),
+                    subtitle = stringResource(R.string.home_empty_subtitle),
+                    actionLabel = stringResource(R.string.action_retry),
+                    onAction = { viewModel.loadHome() }
+                )
+            }
+            is UiState.Success -> HomeFeedContent(
+                feed = state.data,
+                listState = listState,
+                heroHeight = heroHeight,
+                preferPortraitArtwork = isCompactPortrait,
+                continueWatching = continueWatching,
+                watchlist = watchlist,
+                bookmarkedKeys = bookmarkedKeys,
+                genreCounts = genreCounts,
+                isKidsMode = isKidsMode,
+                onToggleBookmark = onToggleBookmark,
+                onResumeWatching = onResumeWatching,
+                onRemoveContinueWatching = onRemoveContinueWatching,
+                onOpenWatchlist = onOpenWatchlist,
+                onOpenImdbHub = onOpenImdbHub,
+                onTitleClick = onTitleClick,
+                onSeeAllClick = onSeeAllClick
+            )
         }
 
-        // Floating Translucent Header + Live Search Bar over the Full-Bleed Hero Slider
+        // Floating Translucent Header over the Full-Bleed Hero Slider
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -301,202 +252,6 @@ fun HomeScreen(
                 }
             )
 
-            HomeLiveSearchBar(
-                query = liveSearchQuery,
-                isSearching = isLiveSearching,
-                elevatedSolid = isScrolled || isSearchActive || !hasHeroOverlay,
-                onQueryChange = { viewModel.onLiveSearchQueryChange(it) },
-                onClear = {
-                    viewModel.clearLiveSearch()
-                    focusManager.clearFocus()
-                },
-                onDone = { focusManager.clearFocus() },
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeLiveSearchBar(
-    query: String,
-    isSearching: Boolean,
-    elevatedSolid: Boolean,
-    onQueryChange: (String) -> Unit,
-    onClear: () -> Unit,
-    onDone: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val isActive = query.isNotBlank()
-    val containerColor = when {
-        isActive -> MaterialTheme.colorScheme.surface
-        elevatedSolid -> MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-        else -> ObsidianBlack.copy(alpha = 0.56f)
-    }
-    val borderColor = when {
-        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
-        elevatedSolid -> MaterialTheme.colorScheme.outlineVariant
-        else -> Color.White.copy(alpha = 0.22f)
-    }
-
-    Surface(
-        color = containerColor,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, borderColor),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .testTag("home_live_search_bar")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = stringResource(R.string.nav_search),
-                tint = if (isActive) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.78f),
-                modifier = Modifier.size(20.dp)
-            )
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.home_live_search_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.65f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = Color.White
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onDone() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("home_live_search_input")
-                )
-            }
-
-            if (isSearching) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            AnimatedVisibility(
-                visible = isActive,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                IconButton(
-                    onClick = onClear,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .testTag("home_live_search_clear")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.action_clear),
-                        tint = Color.White.copy(alpha = 0.85f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HomeLiveSearchResultsPane(
-    query: String,
-    results: List<MediaTitle>,
-    isSearching: Boolean,
-    columns: Int,
-    applyStatusBarPadding: Boolean,
-    onTitleClick: (MediaTitle) -> Unit,
-    onClearSearch: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-            .padding(top = 122.dp)
-            .testTag("home_live_search_results_pane")
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.home_live_search_results, results.size),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold
-            )
-            if (isSearching) {
-                Text(
-                    text = stringResource(R.string.home_live_search_searching),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-
-        if (results.isEmpty() && !isSearching) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                EmptyStateView(
-                    icon = Icons.Rounded.Search,
-                    title = stringResource(R.string.home_live_search_empty_title, query.trim()),
-                    subtitle = stringResource(R.string.home_live_search_empty_subtitle),
-                    actionLabel = stringResource(R.string.action_clear),
-                    onAction = onClearSearch
-                )
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("home_live_search_grid")
-            ) {
-                gridItems(
-                    items = results,
-                    key = { "live_${it.detailKey}" }
-                ) { item ->
-                    PosterCard(
-                        item = item,
-                        onClick = { onTitleClick(item) }
-                    )
-                }
-            }
         }
     }
 }
@@ -590,7 +345,7 @@ private fun HomeFeedContent(
             }
         } else {
             item(key = "header_top_spacer") {
-                Spacer(Modifier.statusBarsPadding().height(122.dp))
+                Spacer(Modifier.statusBarsPadding().height(68.dp))
             }
         }
 
