@@ -76,6 +76,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LocalTvMode
 import com.example.ui.components.PosterCard
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.components.PosterGridSkeleton
 import com.example.ui.viewmodel.SearchTypeFilter
 import com.example.ui.viewmodel.SearchViewModel
@@ -206,7 +207,7 @@ fun SearchScreen(
                             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, stringResource(R.string.search_placeholder))
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "جستجو")
                             }
                             try {
                                 speechLauncher.launch(intent)
