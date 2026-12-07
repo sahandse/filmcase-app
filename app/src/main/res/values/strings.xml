@@ -325,4 +325,8 @@
     <string name="home_live_search_searching">در حال تکمیل نتایج از سرور…</string>
     <string name="home_live_search_empty_title">نتیجه‌ای برای «%1$s» پیدا نشد</string>
     <string name="home_live_search_empty_subtitle">نام فارسی یا انگلیسی دیگری امتحان کنید یا عبارت جستجو را کوتاه‌تر بنویسید.</string>
+
+    <!-- Exit dialog -->
+    <string name="exit_dialog_message">از فیلم‌کیس خارج می‌شوید؟</string>
+    <string name="exit_dialog_confirm">خروج</string>
 </resources>

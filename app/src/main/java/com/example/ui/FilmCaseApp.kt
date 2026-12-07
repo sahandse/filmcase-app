@@ -68,7 +68,6 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -788,7 +787,7 @@ fun FilmCaseApp(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showExitDialog = false },
             title = { Text(text = stringResource(R.string.app_name)) },
-            text = { Text(text = "از فیلم‌کیس خارج می‌شوید؟") },
+            text = { Text(text = stringResource(R.string.exit_dialog_message)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -796,7 +795,7 @@ fun FilmCaseApp(
                         (context as? Activity)?.finish()
                     },
                     modifier = Modifier.focusRequester(exitFocusRequester)
-                ) { Text(text = "خروج") }
+                ) { Text(text = stringResource(R.string.exit_dialog_confirm)) }
             },
             dismissButton = {
                 TextButton(onClick = { showExitDialog = false }) { Text(text = stringResource(R.string.action_close)) }
