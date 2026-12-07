@@ -78,6 +78,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.BuildConfig
 import com.example.R
 import com.example.core.NavRoutes
 import com.example.core.NetworkMonitor
@@ -273,7 +274,8 @@ fun FilmCaseApp(
     val context = LocalContext.current
     val systemTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     // TV mode can be forced on by the user (e.g. for testing 10-foot UI on a phone/tablet).
-    val isTv = preferences.forceTvMode || systemTv
+    // The dedicated TV build flavor is always in TV mode.
+    val isTv = BuildConfig.IS_TV_BUILD || preferences.forceTvMode || systemTv
     val firstTabFocusRequester = remember { FocusRequester() }
     LaunchedEffect(isTv) {
         if (isTv) runCatching { firstTabFocusRequester.requestFocus() }

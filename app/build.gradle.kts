@@ -22,6 +22,20 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
+  flavorDimensions += "device"
+  productFlavors {
+    create("mobile") {
+      dimension = "device"
+      buildConfigField("boolean", "IS_TV_BUILD", "false")
+    }
+    create("tv") {
+      dimension = "device"
+      applicationIdSuffix = ".tv"
+      versionNameSuffix = "-tv"
+      buildConfigField("boolean", "IS_TV_BUILD", "true")
+    }
+  }
+
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
   signingConfigs {

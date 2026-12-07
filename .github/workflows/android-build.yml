@@ -42,14 +42,21 @@ jobs:
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Build debug APK
+      - name: Build debug APKs
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace assembleDebug
+          ./gradlew --no-daemon --stacktrace assembleMobileDebug assembleTvDebug
 
-      - name: Upload APK
+      - name: Upload mobile APK
         uses: actions/upload-artifact@v4
         with:
-          name: filmcase-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: filmcase-mobile-debug-apk
+          path: app/build/outputs/apk/mobile/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload TV APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: filmcase-tv-debug-apk
+          path: app/build/outputs/apk/tv/debug/*.apk
           if-no-files-found: error

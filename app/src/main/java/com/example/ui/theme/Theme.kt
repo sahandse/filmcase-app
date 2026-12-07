@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import android.content.pm.PackageManager
+import com.example.BuildConfig
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -55,7 +56,7 @@ fun FilmCaseTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val isTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val isTv = remember { BuildConfig.IS_TV_BUILD || context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     val typography = if (isTv) FilmCaseTvTypography else FilmCaseTypography
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
