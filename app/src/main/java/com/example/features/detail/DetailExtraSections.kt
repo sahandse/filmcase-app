@@ -265,10 +265,12 @@ internal fun DownloadQualitySheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val dubbedStreams = remember(target.streams) { target.streams.filter { it.isDubbed } }
-    val subtitledOnlyStreams = remember(target.streams) { target.streams.filter { it.isSubtitled && !it.isDubbed } }
-    val allSubtitledStreams = remember(target.streams) { target.streams.filter { it.isSubtitled } }
-    val otherStreams = remember(target.streams) { target.streams.filter { !it.isDubbed && !it.isSubtitled } }
+    // HLS playlists have no single file to save, so they are not offered as download options.
+    val directStreams = remember(target.streams) { target.streams.filter { !isHlsStreamUrl(it.url) } }
+    val dubbedStreams = remember(directStreams) { directStreams.filter { it.isDubbed } }
+    val subtitledOnlyStreams = remember(directStreams) { directStreams.filter { it.isSubtitled && !it.isDubbed } }
+    val allSubtitledStreams = remember(directStreams) { directStreams.filter { it.isSubtitled } }
+    val otherStreams = remember(directStreams) { directStreams.filter { !it.isDubbed && !it.isSubtitled } }
 
     var selectedVersion by remember(target) {
         val initial = when (target.initialVersion) {
@@ -304,6 +306,14 @@ internal fun DownloadQualitySheet(
                 Text(
                     text = "${target.title} — ${target.subtitle}",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (directStreams.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.download_no_direct_versions),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -544,13 +554,6 @@ private fun DownloadStreamOptionCard(
                         text = metaLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (isHlsStreamUrl(stream.url)) {
-                    Text(
-                        text = stringResource(R.string.download_hls_auto_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = accent
                     )
                 }
             }

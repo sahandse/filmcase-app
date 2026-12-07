@@ -118,7 +118,7 @@
     <string name="download_sheet_title">انتخاب کیفیت و نسخه برای دانلود</string>
     <string name="download_started">دانلود در صف قرار گرفت</string>
     <string name="download_no_links">لینک قابل دانلودی از سرور دریافت نشد.</string>
-    <string name="download_hls_auto_note">پخش آنلاین (HLS)؛ هنگام دانلود به‌طور خودکار بهترین نسخهٔ MP4/MKV انتخاب می‌شود</string>
+    <string name="download_no_direct_versions">برای این عنوان نسخهٔ قابل دانلود (MP4/MKV) موجود نیست؛ از پخش آنلاین استفاده کنید.</string>
     <string name="download_fallback_mp4">این کیفیت HLS بود؛ بهترین لینک MP4/MKV انتخاب شد و دانلود آغاز می‌شود</string>
     <string name="download_filter_all">همه</string>
     <string name="download_filter_active">در حال دانلود</string>
