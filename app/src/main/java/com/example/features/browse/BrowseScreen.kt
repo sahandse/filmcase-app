@@ -72,9 +72,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -143,6 +147,9 @@ fun BrowseScreen(
     }
 
     val isGridMode = state.viewMode != BrowseViewMode.LIST
+
+    // Remember the last focused card so focus can be restored after back navigation.
+    var lastFocusedKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val shouldLoadMoreGrid by remember {
         derivedStateOf {
@@ -465,6 +472,10 @@ fun BrowseScreen(
                                     items = restItems,
                                     key = { it.detailKey }
                                 ) { item ->
+                                    val fr = remember { FocusRequester() }
+                                    LaunchedEffect(lastFocusedKey) {
+                                        if (lastFocusedKey == item.detailKey) runCatching { fr.requestFocus() }
+                                    }
                                     PosterCard(
                                         item = item,
                                         onClick = { onTitleClick(item) },
@@ -472,7 +483,9 @@ fun BrowseScreen(
                                         showSubtitleMeta = isLargeGrid,
                                         isBookmarked = item.detailKey in bookmarkedKeys,
                                         isWatched = item.detailKey in watchedKeys,
-                                        onToggleBookmark = { onToggleBookmark(item) }
+                                        onToggleBookmark = { onToggleBookmark(item) },
+                                        focusRequester = fr,
+                                        onFocusChangedCallback = { focused -> if (focused) lastFocusedKey = item.detailKey }
                                     )
                                 }
 

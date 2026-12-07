@@ -52,6 +52,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -196,6 +198,7 @@ fun FilmCaseApp(
     val bookmarkedKeys = remember(watchlist) { watchlist.map { it.detailKey }.toSet() }
     var deepLinkConsumed by remember { mutableStateOf(false) }
     var showKidsExitPinDialog by remember { mutableStateOf(false) }
+    var showExitDialog by remember { mutableStateOf(false) }
 
     val showChrome = currentRoute in setOf(
         NavRoutes.ROUTE_HOME,
@@ -279,6 +282,11 @@ fun FilmCaseApp(
     val firstTabFocusRequester = remember { FocusRequester() }
     LaunchedEffect(isTv) {
         if (isTv) runCatching { firstTabFocusRequester.requestFocus() }
+    }
+
+    // On the home screen, intercept Back to confirm app exit instead of leaving silently.
+    BackHandler(enabled = currentRoute == NavRoutes.ROUTE_HOME && !showExitDialog) {
+        showExitDialog = true
     }
 
     CompositionLocalProvider(LocalTvMode provides isTv) {
@@ -770,6 +778,23 @@ fun FilmCaseApp(
             }
         }
     }
+    }
+
+    if (showExitDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text(text = stringResource(R.string.app_name)) },
+            text = { Text(text = "از فیلم‌کیس خارج می‌شوید؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitDialog = false
+                    (context as? Activity)?.finish()
+                }) { Text(text = "خروج") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitDialog = false }) { Text(text = stringResource(R.string.action_close)) }
+            }
+        )
     }
 
     if (showKidsExitPinDialog) {
