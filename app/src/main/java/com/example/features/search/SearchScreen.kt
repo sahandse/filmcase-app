@@ -1,0 +1,495 @@
+package com.example.features.search
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.model.MediaTitle
+import com.example.ui.components.CardShape
+import com.example.ui.components.EmptyStateView
+import com.example.ui.components.ErrorStateView
+import com.example.ui.components.PosterCard
+import com.example.ui.components.PosterGridSkeleton
+import com.example.ui.viewmodel.SearchTypeFilter
+import com.example.ui.viewmodel.SearchViewModel
+
+private enum class SearchLocalPreset {
+    ALL,
+    HIGH_RATING,
+    DUBBED,
+    SUBTITLED,
+    RECENT
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SearchScreen(
+    viewModel: SearchViewModel,
+    recentSearches: List<String>,
+    cachedPool: List<MediaTitle>,
+    isKidsMode: Boolean,
+    onRecordSearch: (String) -> Unit,
+    onRemoveRecentSearch: (String) -> Unit,
+    onClearRecentSearches: () -> Unit,
+    onTitleClick: (MediaTitle) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val focusManager = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+    var localPreset by remember { mutableStateOf(SearchLocalPreset.ALL) }
+
+    LaunchedEffect(state.hasSearched, state.isLoading, state.query) {
+        if (state.hasSearched && !state.isLoading && state.query.trim().length >= 2) {
+            onRecordSearch(state.query.trim())
+        }
+    }
+
+    val filteredResults = remember(state.results, localPreset, isKidsMode) {
+        state.results.filter { item ->
+            val kidsOk = !isKidsMode || item.isKidsFriendly
+            val presetOk = when (localPreset) {
+                SearchLocalPreset.ALL -> true
+                SearchLocalPreset.HIGH_RATING -> item.numericRating >= 8.0
+                SearchLocalPreset.DUBBED -> item.effectiveHasDubbed
+                SearchLocalPreset.SUBTITLED -> item.effectiveHasSubtitle
+                SearchLocalPreset.RECENT -> item.numericYear >= 2023
+            }
+            kidsOk && presetOk
+        }
+    }
+
+    val surprisePool = remember(cachedPool, isKidsMode) {
+        val base = if (isKidsMode) cachedPool.filter { it.isKidsFriendly } else cachedPool
+        val topRated = base.filter { it.numericRating >= 7.0 }
+        if (topRated.isNotEmpty()) topRated else base
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Text(
+            text = stringResource(R.string.nav_search),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+        )
+
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = { viewModel.onQueryChange(it) },
+            placeholder = {
+                Text(
+                    text = stringResource(R.string.search_placeholder),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            trailingIcon = {
+                if (state.query.isNotEmpty()) {
+                    IconButton(
+                        onClick = { viewModel.onQueryChange("") },
+                        modifier = Modifier.testTag("search_clear_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_clear),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            singleLine = true,
+            shape = CardShape,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                color = MaterialTheme.colorScheme.onBackground
+            ),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                cursorColor = MaterialTheme.colorScheme.primary
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                if (state.query.trim().length >= 2) onRecordSearch(state.query.trim())
+                focusManager.clearFocus()
+            }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .testTag("search_input_field")
+        )
+
+        Spacer(Modifier.height(10.dp))
+
+        // Filter row: All / Movies / Series
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val filters = listOf(
+                SearchTypeFilter.ALL to stringResource(R.string.search_filter_all),
+                SearchTypeFilter.MOVIE to stringResource(R.string.search_filter_movies),
+                SearchTypeFilter.SERIES to stringResource(R.string.search_filter_series)
+            )
+            filters.forEach { (filter, label) ->
+                val selected = state.filter == filter
+                Surface(
+                    onClick = { viewModel.onFilterChange(filter) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surface,
+                    border = if (selected) null
+                    else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .height(38.dp)
+                        .testTag("search_filter_${filter.name.lowercase()}")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        // Local Discovery Quick Presets (zero extra API calls)
+        val presets = listOf(
+            SearchLocalPreset.ALL to stringResource(R.string.search_preset_all),
+            SearchLocalPreset.HIGH_RATING to stringResource(R.string.search_preset_high_rating),
+            SearchLocalPreset.DUBBED to stringResource(R.string.search_preset_dubbed),
+            SearchLocalPreset.SUBTITLED to stringResource(R.string.search_preset_subtitled),
+            SearchLocalPreset.RECENT to stringResource(R.string.search_preset_recent)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("search_local_presets_row")
+        ) {
+            items(presets, key = { it.first.name }) { (preset, label) ->
+                val selected = localPreset == preset
+                Surface(
+                    onClick = { localPreset = preset },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        1.dp,
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .height(34.dp)
+                        .testTag("search_preset_${preset.name.lowercase()}")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val columns = when {
+                maxWidth >= 840.dp -> 5
+                maxWidth >= 600.dp -> 4
+                else -> 3
+            }
+
+            when {
+                state.isLoading -> {
+                    PosterGridSkeleton(columns = columns, rows = 3)
+                }
+                state.errorMessage != null -> {
+                    ErrorStateView(
+                        message = state.errorMessage!!,
+                        onRetry = { viewModel.retry() }
+                    )
+                }
+                !state.hasSearched -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        // Surprise Me ("شانسی چی ببینم؟") Card using already-loaded titles
+                        if (surprisePool.isNotEmpty()) {
+                            Surface(
+                                shape = CardShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("search_surprise_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    MaterialTheme.colorScheme.primaryContainer,
+                                                    MaterialTheme.colorScheme.surface
+                                                )
+                                            )
+                                        )
+                                        .padding(16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.search_surprise_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.search_surprise_subtitle),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            surprisePool.randomOrNull()?.let { onTitleClick(it) }
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                        modifier = Modifier.testTag("search_surprise_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Casino,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.search_surprise_button),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (recentSearches.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.recent_searches_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    TextButton(
+                                        onClick = onClearRecentSearches,
+                                        modifier = Modifier.testTag("clear_recent_searches_button")
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.recent_searches_clear),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    recentSearches.forEach { term ->
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surface,
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .clickable { viewModel.onQueryChange(term) }
+                                                    .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.History,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = term,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = stringResource(R.string.action_clear),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier
+                                                        .size(16.dp)
+                                                        .clickable { onRemoveRecentSearch(term) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (surprisePool.isEmpty()) {
+                            EmptyStateView(
+                                icon = Icons.Rounded.Search,
+                                title = stringResource(R.string.search_idle_title),
+                                subtitle = stringResource(R.string.search_idle_subtitle)
+                            )
+                        }
+                    }
+                }
+                filteredResults.isEmpty() -> {
+                    EmptyStateView(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(R.string.search_empty_title),
+                        subtitle = if (isKidsMode) stringResource(R.string.kids_mode_empty_subtitle)
+                        else stringResource(R.string.search_empty_subtitle),
+                        actionLabel = if (localPreset != SearchLocalPreset.ALL) stringResource(R.string.filter_reset) else null,
+                        onAction = if (localPreset != SearchLocalPreset.ALL) {
+                            { localPreset = SearchLocalPreset.ALL }
+                        } else null
+                    )
+                }
+                else -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 4.dp,
+                            bottom = 28.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("search_results_grid")
+                    ) {
+                        items(items = filteredResults, key = { it.detailKey }) { item ->
+                            PosterCard(
+                                item = item,
+                                onClick = { onTitleClick(item) },
+                                showSubtitleMeta = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

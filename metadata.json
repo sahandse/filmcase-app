@@ -1,0 +1,6 @@
+{
+  "name": "فیلم‌کیس",
+  "description": "اپلیکیشن مینیمال و حرفه‌ای تماشای فیلم و سریال فارسی متصل به API واقعی FilmCase",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
