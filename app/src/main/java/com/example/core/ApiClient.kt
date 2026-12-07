@@ -1,6 +1,7 @@
 package com.example.core
 
 import com.example.data.model.RawApiResponse
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +27,7 @@ class ApiClient {
         .retryOnConnectionFailure(true)
         .addInterceptor(
             HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
+                level = HttpLoggingInterceptor.Level.NONE
             }
         )
         .build()
@@ -71,6 +72,8 @@ class ApiClient {
                     errorMessage = errorMsg
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: UnknownHostException) {
             errorResponse(endpointKey, fullUrl, startMs, "اتصال اینترنت برقرار نیست یا آدرس سرور در دسترس نمی‌باشد.")
         } catch (e: ConnectException) {
@@ -84,7 +87,11 @@ class ApiClient {
         }
 
         _rawResponses.update { current ->
-            current.toMutableMap().apply { put(endpointKey, result) }
+            current.toMutableMap().apply {
+                remove(endpointKey)
+                put(endpointKey, result)
+                while (size > 12) remove(keys.first())
+            }
         }
         result
     }
