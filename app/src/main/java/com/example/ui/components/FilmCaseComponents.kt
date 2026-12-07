@@ -89,6 +89,9 @@ val LocalTvMode = compositionLocalOf { false }
 
 @Composable
 fun Modifier.tvFocusBorder(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    // Focus borders are a TV (10-foot UI) affordance; on touch devices they only add
+    // visual noise, so no-op when not running on a Leanback/TV device.
+    if (!LocalTvMode.current) return this
     val focused = remember { mutableStateOf(false) }
     return this
         .onFocusChanged { focused.value = it.isFocused }
