@@ -88,6 +88,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.HomeFeedSkeleton
 import com.example.ui.components.LocalTvMode
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.components.PosterCard
 import com.example.ui.components.PosterFallbackPlaceholder
 import com.example.ui.components.ShimmerBox
@@ -505,6 +506,7 @@ private fun ContinueWatchingCard(
         modifier = Modifier
             .width(if (LocalTvMode.current) 300.dp else 214.dp)
             .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .clickable(onClick = onClick)
             .testTag("continue_card_${entry.titleKey}")
     ) {
@@ -719,6 +721,7 @@ private fun HeroBannerCard(
             .fillMaxWidth()
             .height(heroHeight)
             .background(ObsidianBlack)
+            .tvFocusBorder(RoundedCornerShape(0.dp))
             .clickable(onClick = onClick)
             .testTag("banner_card_${item.detailKey}")
     ) {

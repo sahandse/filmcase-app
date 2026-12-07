@@ -93,6 +93,7 @@ import com.example.ui.components.DubSubBadgeRow
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.PosterFallbackPlaceholder
 import com.example.ui.components.ShimmerBox
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.RatingGold
 import com.example.data.library.UserLibraryRepository
@@ -1373,6 +1374,7 @@ private fun EpisodeRowCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .clickable(onClick = onPlayClick)
             .testTag("episode_card_${episode.id}")
     ) {

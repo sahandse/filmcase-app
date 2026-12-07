@@ -60,6 +60,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -85,6 +86,18 @@ val CardRadius = 14.dp
 val CardShape = RoundedCornerShape(CardRadius)
 
 val LocalTvMode = compositionLocalOf { false }
+
+@Composable
+fun Modifier.tvFocusBorder(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val focused = remember { mutableStateOf(false) }
+    return this
+        .onFocusChanged { focused.value = it.isFocused }
+        .border(
+            width = if (focused.value) 3.dp else 0.dp,
+            color = MaterialTheme.colorScheme.primary,
+            shape = shape
+        )
+}
 
 @Composable
 fun rememberSecretTapTrigger(
@@ -266,18 +279,10 @@ fun PosterCard(
     onToggleBookmark: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    val isTv = LocalTvMode.current
-    val focused = remember { mutableStateOf(false) }
-
     Column(
         modifier = modifier
             .clip(CardShape)
-            .onFocusChanged { focused.value = it.isFocused }
-            .border(
-                width = if (focused.value) 3.dp else 0.dp,
-                color = MaterialTheme.colorScheme.primary,
-                shape = CardShape
-            )
+            .tvFocusBorder(CardShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick

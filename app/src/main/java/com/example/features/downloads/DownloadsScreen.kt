@@ -57,6 +57,7 @@ import com.example.data.model.PlaybackPayload
 import com.example.ui.components.CardShape
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.PosterFallbackPlaceholder
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.theme.ErrorCrimson
 import com.example.ui.theme.SuccessEmerald
 import com.example.ui.viewmodel.DownloadListFilter
@@ -222,6 +223,8 @@ private fun DownloadItemCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .testTag("download_card_${entry.id}")
     ) {
         Row(

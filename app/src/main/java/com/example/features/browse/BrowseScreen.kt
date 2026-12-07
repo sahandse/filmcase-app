@@ -102,6 +102,7 @@ import com.example.ui.components.PosterCard
 import com.example.ui.components.PosterFallbackPlaceholder
 import com.example.ui.components.PosterGridSkeleton
 import com.example.ui.components.ShimmerBox
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.RatingGold
 import com.example.ui.viewmodel.AudioLanguageFilter
@@ -666,6 +667,7 @@ private fun CategorySpotlightCard(
             .clip(CardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
+            .tvFocusBorder(CardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("browse_spotlight_card")
     ) {
@@ -821,6 +823,7 @@ private fun BrowseDetailedListCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("browse_list_card_${item.detailKey}")
     ) {

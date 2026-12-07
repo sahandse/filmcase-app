@@ -62,6 +62,7 @@ import com.example.data.model.ImdbHubTab
 import com.example.data.model.MediaTitle
 import com.example.ui.components.CardShape
 import com.example.ui.components.PosterFallbackPlaceholder
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.components.ShimmerBox
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.RatingGold
@@ -343,6 +344,7 @@ private fun TopTenPosterCard(
     Box(
         modifier = Modifier
             .width(154.dp)
+            .tvFocusBorder(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
             .testTag("top10_card_$rank")
     ) {

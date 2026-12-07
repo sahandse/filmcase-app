@@ -59,6 +59,7 @@ import com.example.data.model.ImdbNewsItem
 import com.example.ui.components.CardShape
 import com.example.ui.components.PosterFallbackPlaceholder
 import com.example.ui.components.ShimmerBox
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.RatingGold
 
@@ -86,6 +87,7 @@ internal fun BoxOfficeCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .clickable { onOpenImdb(item.imdbUrl) }
             .testTag("boxoffice_card_${item.rank}")
     ) {
@@ -289,6 +291,7 @@ internal fun CalendarMovieCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .clickable { onOpenImdb(movie.imdbUrl) }
             .testTag("calendar_card_${movie.imdbId}")
     ) {
@@ -445,6 +448,7 @@ internal fun MovieNewsCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .clickable(onClick = onClick)
             .testTag("news_card_${item.id}")
     ) {

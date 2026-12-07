@@ -64,6 +64,7 @@ import com.example.data.model.StreamSource
 import com.example.data.model.SubtitleTrack
 import com.example.ui.components.CardShape
 import com.example.ui.components.PosterCard
+import com.example.ui.components.tvFocusBorder
 
 internal data class DownloadTarget(
     val title: String,
@@ -553,6 +554,8 @@ private fun DownloadStreamOptionCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .testTag("download_quality_option_$idx")
     ) {
         Row(

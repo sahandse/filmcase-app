@@ -73,6 +73,7 @@ import com.example.data.model.SubtitleTrack
 import com.example.data.model.UserTitleReview
 import com.example.ui.components.CardShape
 import com.example.ui.components.PosterCard
+import com.example.ui.components.tvFocusBorder
 import com.example.ui.theme.RatingGold
 
 enum class DetailSectionTab {
@@ -505,6 +506,8 @@ internal fun PersonalReviewCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
+            .clip(CardShape)
+            .tvFocusBorder(CardShape)
             .testTag("personal_review_card")
     ) {
         Column(
