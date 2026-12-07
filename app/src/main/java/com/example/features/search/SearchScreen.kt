@@ -47,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -97,6 +98,20 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
     var localPreset by remember { mutableStateOf(SearchLocalPreset.ALL) }
+    var selectedGenre by remember { mutableStateOf<String?>(null) }
+    var minYear by remember { mutableIntStateOf(0) }
+
+    val availableGenres = remember(state.results) {
+        state.results
+            .flatMap { it.genres }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(12)
+    }
+    LaunchedEffect(availableGenres) {
+        if (selectedGenre != null && selectedGenre !in availableGenres) selectedGenre = null
+    }
 
     LaunchedEffect(state.hasSearched, state.isLoading, state.query) {
         if (state.hasSearched && !state.isLoading && state.query.trim().length >= 2) {
@@ -104,7 +119,7 @@ fun SearchScreen(
         }
     }
 
-    val filteredResults = remember(state.results, localPreset, isKidsMode) {
+    val filteredResults = remember(state.results, localPreset, isKidsMode, selectedGenre, minYear) {
         state.results.filter { item ->
             val kidsOk = !isKidsMode || item.isKidsFriendly
             val presetOk = when (localPreset) {
@@ -114,7 +129,9 @@ fun SearchScreen(
                 SearchLocalPreset.SUBTITLED -> item.effectiveHasSubtitle
                 SearchLocalPreset.RECENT -> item.numericYear >= 2023
             }
-            kidsOk && presetOk
+            val genreOk = selectedGenre == null || item.genres.any { it.trim() == selectedGenre }
+            val yearOk = minYear <= 0 || item.numericYear == 0 || item.numericYear >= minYear
+            kidsOk && presetOk && genreOk && yearOk
         }
     }
 
@@ -278,6 +295,88 @@ fun SearchScreen(
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
                         )
+                    }
+                }
+            }
+        }
+
+        if (state.results.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("search_year_filter_row")
+            ) {
+                val yearFilters = listOf(
+                    0 to "همه سال‌ها",
+                    2020 to "2020+",
+                    2015 to "2015+",
+                    2010 to "2010+"
+                )
+                items(yearFilters, key = { "year_${it.first}" }) { (year, label) ->
+                    val selected = minYear == year
+                    Surface(
+                        onClick = { minYear = year },
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.surface,
+                        border = if (selected) null
+                        else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (availableGenres.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("search_genre_filter_row")
+                ) {
+                    items(availableGenres, key = { "genre_$it" }) { genre ->
+                        val selected = selectedGenre == genre
+                        Surface(
+                            onClick = { selectedGenre = if (selected) null else genre },
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.height(32.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp)
+                            ) {
+                                Text(
+                                    text = genre,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
                     }
                 }
             }

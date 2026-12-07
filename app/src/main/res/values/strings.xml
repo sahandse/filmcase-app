@@ -68,6 +68,8 @@
     <string name="player_subtitle_off">غیرفعال</string>
     <string name="player_quality_auto">خودکار</string>
     <string name="player_lock">قفل صفحه</string>
+    <string name="player_resume_notice">ادامه از دقیقه %1$d</string>
+    <string name="player_restart">از ابتدا</string>
     <string name="player_unlock">باز کردن قفل</string>
     <string name="player_error_title">خطا در پخش ویدیو</string>
     <string name="player_seek_forward">+۱۰ ثانیه</string>
@@ -117,6 +119,10 @@
     <string name="action_download">دانلود</string>
     <string name="download_sheet_title">انتخاب کیفیت و نسخه برای دانلود</string>
     <string name="download_started">دانلود در صف قرار گرفت</string>
+    <string name="download_pause">توقف</string>
+    <string name="download_resume">ادامه</string>
+    <string name="download_best_version">دانلود بهترین نسخه</string>
+    <string name="download_free_space">فضای آزاد دستگاه: %1$s</string>
     <string name="download_no_links">لینک قابل دانلودی از سرور دریافت نشد.</string>
     <string name="download_no_direct_versions">برای این عنوان نسخهٔ قابل دانلود (MP4/MKV) موجود نیست؛ از پخش آنلاین استفاده کنید.</string>
     <string name="download_fallback_mp4">این کیفیت HLS بود؛ بهترین لینک MP4/MKV انتخاب شد و دانلود آغاز می‌شود</string>

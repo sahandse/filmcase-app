@@ -309,7 +309,9 @@ data class DownloadEntry(
     val status: DownloadStatus = DownloadStatus.PENDING,
     val downloadedBytes: Long = 0L,
     val totalBytes: Long = 0L,
-    val createdAtMs: Long = System.currentTimeMillis()
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val subtitleUrl: String? = null,
+    val wifiOnly: Boolean = false
 ) {
     val progressFraction: Float
         get() = if (totalBytes > 0L) {

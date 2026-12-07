@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
@@ -196,7 +197,9 @@ fun DownloadsScreen(
                             viewModel.getOfflinePlaybackPayload(entry)?.let(onPlayOffline)
                         },
                         onRetry = { viewModel.retryDownload(entry) },
-                        onDelete = { viewModel.deleteDownload(entry) }
+                        onDelete = { viewModel.deleteDownload(entry) },
+                        onPause = { viewModel.pauseDownload(entry) },
+                        onResume = { viewModel.resumeDownload(entry) }
                     )
                 }
             }
@@ -209,7 +212,9 @@ private fun DownloadItemCard(
     entry: DownloadEntry,
     onPlayOffline: () -> Unit,
     onRetry: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -408,11 +413,58 @@ private fun DownloadItemCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = statusLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = statusLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                if (entry.status != DownloadStatus.PENDING) {
+                                    Surface(
+                                        onClick = if (entry.status == DownloadStatus.PAUSED) onResume else onPause,
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.testTag(
+                                            if (entry.status == DownloadStatus.PAUSED) {
+                                                "download_resume_${entry.id}"
+                                            } else {
+                                                "download_pause_${entry.id}"
+                                            }
+                                        )
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (entry.status == DownloadStatus.PAUSED) {
+                                                    Icons.Rounded.PlayArrow
+                                                } else {
+                                                    Icons.Rounded.Pause
+                                                },
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(
+                                                    if (entry.status == DownloadStatus.PAUSED) {
+                                                        R.string.download_resume
+                                                    } else {
+                                                        R.string.download_pause
+                                                    }
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             Text(
                                 text = if (entry.totalBytes > 0L) {
                                     "${entry.progressPercent}% (${formatBytes(entry.downloadedBytes)} / ${formatBytes(entry.totalBytes)})"

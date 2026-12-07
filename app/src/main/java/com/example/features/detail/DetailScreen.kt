@@ -82,6 +82,7 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.core.ApiConstants
 import com.example.data.model.EpisodeItem
+import com.example.data.download.bestDownloadableStream
 import com.example.data.model.MediaTitle
 import com.example.data.model.PlaybackPayload
 import com.example.data.model.StreamSource
@@ -121,6 +122,7 @@ fun DetailScreen(
         qualityLabel: String,
         audioTag: String?,
         url: String,
+        subtitleUrl: String?,
         onResult: (Boolean) -> Unit
     ) -> Unit
 ) {
@@ -669,7 +671,8 @@ fun DetailScreen(
                                         item.bestPosterImage,
                                         downloadStream.label,
                                         downloadStream.effectiveAudioTag,
-                                        downloadStream.url
+                                        downloadStream.url,
+                                        item.subtitles.firstOrNull()?.url
                                     ) { ok ->
                                         scope.launch {
                                             snackbarHostState.showSnackbar(
@@ -690,7 +693,8 @@ fun DetailScreen(
                                     item.bestPosterImage,
                                     "زیرنویس ${sub.label}",
                                     "زیرنویس فارسی",
-                                    sub.url
+                                    sub.url,
+                                    null
                                 ) { ok ->
                                     scope.launch {
                                         snackbarHostState.showSnackbar(if (ok) downloadStartedMsg else noDownloadMsg)
@@ -819,7 +823,8 @@ fun DetailScreen(
                                                 ep.thumbnailUrl ?: item.bestPosterImage,
                                                 best.label,
                                                 best.effectiveAudioTag,
-                                                best.url
+                                                best.url,
+                                                ep.subtitles.ifEmpty { item.subtitles }.firstOrNull()?.url
                                             ) {}
                                         }
                                     }
@@ -960,7 +965,8 @@ fun DetailScreen(
                         target.posterUrl,
                         downloadStream.label,
                         downloadStream.effectiveAudioTag,
-                        downloadStream.url
+                        downloadStream.url,
+                        target.subtitles.firstOrNull()?.url
                     ) { ok ->
                         scope.launch {
                             snackbarHostState.showSnackbar(
@@ -982,7 +988,8 @@ fun DetailScreen(
                     target.posterUrl,
                     "زیرنویس ${sub.label}",
                     "زیرنویس فارسی",
-                    sub.url
+                    sub.url,
+                    null
                 ) { ok ->
                     scope.launch {
                         snackbarHostState.showSnackbar(if (ok) downloadStartedMsg else noDownloadMsg)

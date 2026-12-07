@@ -639,7 +639,7 @@ fun FilmCaseApp(
                                         repository.setPlaybackPayload(payload)
                                         navController.navigate(NavRoutes.ROUTE_PLAYER)
                                     },
-                                    onDownload = { title, subtitle, posterUrl, qualityLabel, audioTag, url, onResult ->
+                                    onDownload = { title, subtitle, posterUrl, qualityLabel, audioTag, url, subtitleUrl, onResult ->
                                         downloadsViewModel.startDownload(
                                             title = title,
                                             subtitle = subtitle,
@@ -647,6 +647,7 @@ fun FilmCaseApp(
                                             qualityLabel = qualityLabel,
                                             audioTag = audioTag,
                                             sourceUrl = url,
+                                            subtitleUrl = subtitleUrl,
                                             wifiOnly = preferences.wifiOnlyDownloads,
                                             onResult = onResult
                                         )

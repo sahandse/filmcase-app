@@ -56,6 +56,9 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.R
 import com.example.data.model.MediaTitle
+import android.os.StatFs
+import com.example.data.download.bestDirectStream
+import com.example.data.download.directVideoStreams
 import com.example.data.model.PersonCredit
 import com.example.data.model.StreamSource
 import com.example.data.model.SubtitleTrack
@@ -70,56 +73,6 @@ internal data class DownloadTarget(
     val subtitles: List<SubtitleTrack>,
     val initialVersion: AudioVersionFilter = AudioVersionFilter.ALL
 )
-
-internal fun isHlsStreamUrl(url: String): Boolean =
-    url.contains(".m3u8", ignoreCase = true)
-
-/**
- * Returns the stream that should actually be downloaded. When [selected] is an HLS
- * playlist (a manifest with no single downloadable file), the best matching direct
- * MP4/MKV stream is picked automatically: same audio version first, then the highest
- * resolution, then the most compatible container.
- */
-internal fun bestDownloadableStream(
-    selected: StreamSource,
-    available: List<StreamSource>
-): StreamSource? {
-    if (!isHlsStreamUrl(selected.url)) return selected
-    val candidates = available.filter { stream ->
-        stream.url.isNotBlank() &&
-            !isHlsStreamUrl(stream.url) &&
-            !isSubtitleFileUrl(stream.url)
-    }
-    if (candidates.isEmpty()) return null
-    fun sameVersion(stream: StreamSource) =
-        stream.isDubbed == selected.isDubbed && stream.isSubtitled == selected.isSubtitled
-    return candidates.sortedWith(
-        compareByDescending<StreamSource> { sameVersion(it) }
-            .thenByDescending { streamResolutionRank(it) }
-            .thenByDescending { streamContainerRank(it.url) }
-    ).first()
-}
-
-private fun isSubtitleFileUrl(url: String): Boolean {
-    val path = url.substringBefore('?').lowercase()
-    return path.endsWith(".srt") || path.endsWith(".vtt")
-}
-
-private fun streamResolutionRank(stream: StreamSource): Int {
-    val text = listOfNotNull(stream.quality, stream.label, stream.format).joinToString(" ")
-    val match = Regex("(\\d{3,4})\\s*[pP]?").find(text)
-    return match?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 144..4320 } ?: 0
-}
-
-private fun streamContainerRank(url: String): Int {
-    val path = url.substringBefore('?').lowercase()
-    return when {
-        path.endsWith(".mp4") -> 3
-        path.endsWith(".mkv") -> 2
-        path.endsWith(".webm") -> 1
-        else -> 0
-    }
-}
 
 @Composable
 internal fun CastRailSection(
@@ -266,7 +219,7 @@ internal fun DownloadQualitySheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // HLS playlists have no single file to save, so they are not offered as download options.
-    val directStreams = remember(target.streams) { target.streams.filter { !isHlsStreamUrl(it.url) } }
+    val directStreams = remember(target.streams) { directVideoStreams(target.streams) }
     val dubbedStreams = remember(directStreams) { directStreams.filter { it.isDubbed } }
     val subtitledOnlyStreams = remember(directStreams) { directStreams.filter { it.isSubtitled && !it.isDubbed } }
     val allSubtitledStreams = remember(directStreams) { directStreams.filter { it.isSubtitled } }
@@ -308,6 +261,74 @@ internal fun DownloadQualitySheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            val context = LocalContext.current
+            val freeBytes = remember {
+                runCatching {
+                    StatFs(context.filesDir.absolutePath).availableBytes
+                }.getOrDefault(0L)
+            }
+            val bestStream = remember(directStreams, selectedVersion) {
+                when (selectedVersion) {
+                    AudioVersionFilter.DUBBED -> bestDirectStream(directStreams, dubbed = true)
+                    AudioVersionFilter.SUBTITLED -> bestDirectStream(directStreams, subtitled = true)
+                    AudioVersionFilter.ALL -> bestDirectStream(directStreams)
+                }
+            }
+
+            if (freeBytes > 0L) {
+                Text(
+                    text = stringResource(R.string.download_free_space, formatStorage(freeBytes)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (bestStream != null && directStreams.size > 1) {
+                Surface(
+                    onClick = { onSelectStream(bestStream) },
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = CardShape,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("download_best_version")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.download_best_version),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = bestStream.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
 
             if (directStreams.isEmpty()) {
@@ -475,6 +496,15 @@ internal fun DownloadQualitySheet(
 
             Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+private fun formatStorage(bytes: Long): String {
+    val gb = bytes / (1024.0 * 1024.0 * 1024.0)
+    val mb = bytes / (1024.0 * 1024.0)
+    return when {
+        gb >= 1.0 -> String.format(java.util.Locale.US, "%.1f GB", gb)
+        else -> String.format(java.util.Locale.US, "%.0f MB", mb)
     }
 }
 

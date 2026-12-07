@@ -228,6 +228,7 @@ fun PlayerScreen(
     // Sleep timer: >0 = remaining minutes, -1 = end of current episode, 0 = off
     var sleepTimerMinutesLeft by remember { mutableIntStateOf(0) }
     var sleepOnEpisodeEnd by remember { mutableStateOf(false) }
+    var resumeNoticeMinute by remember { mutableIntStateOf(-1) }
     val sleepTriggeredMsg = stringResource(R.string.player_sleep_triggered)
 
     val inPipMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
@@ -306,6 +307,9 @@ fun PlayerScreen(
         exoPlayer.prepare()
         if (resumePosition > 1000L) {
             exoPlayer.seekTo(resumePosition)
+            if (!sameEpisode && resumePosition >= 60_000L) {
+                resumeNoticeMinute = (resumePosition / 60_000L).toInt()
+            }
         }
         exoPlayer.playbackParameters = PlaybackParameters(playbackSpeed)
         exoPlayer.playWhenReady = shouldPlay
@@ -665,6 +669,58 @@ fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize()
         )
+
+        LaunchedEffect(resumeNoticeMinute) {
+            if (resumeNoticeMinute > 0) {
+                delay(7_000L)
+                resumeNoticeMinute = -1
+            }
+        }
+
+        // "Continue from minute X" notice with a restart shortcut
+        AnimatedVisibility(
+            visible = resumeNoticeMinute > 0 && !inPipMode,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 54.dp)
+        ) {
+            Surface(
+                color = ObsidianBlack.copy(alpha = 0.88f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_resume_notice, resumeNoticeMinute),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White
+                    )
+                    Surface(
+                        onClick = {
+                            exoPlayer.seekTo(0L)
+                            resumeNoticeMinute = -1
+                        },
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.testTag("player_restart_from_beginning")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.player_restart),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
 
         // Brightness / Volume Vertical HUD
         AnimatedVisibility(

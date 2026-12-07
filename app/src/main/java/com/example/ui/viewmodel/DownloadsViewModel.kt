@@ -106,6 +106,7 @@ class DownloadsViewModel(
         qualityLabel: String,
         audioTag: String?,
         sourceUrl: String,
+        subtitleUrl: String? = null,
         wifiOnly: Boolean = false,
         onResult: (Boolean) -> Unit
     ) {
@@ -117,6 +118,7 @@ class DownloadsViewModel(
                 qualityLabel = qualityLabel,
                 audioTag = audioTag,
                 sourceUrl = sourceUrl,
+                subtitleUrl = subtitleUrl,
                 wifiOnly = wifiOnly
             )
             onResult(res.isSuccess)
@@ -127,6 +129,14 @@ class DownloadsViewModel(
         viewModelScope.launch {
             downloadRepository.deleteDownload(entry)
         }
+    }
+
+    fun pauseDownload(entry: DownloadEntry) {
+        downloadRepository.pauseDownload(entry)
+    }
+
+    fun resumeDownload(entry: DownloadEntry) {
+        downloadRepository.resumeDownload(entry)
     }
 
     fun retryDownload(entry: DownloadEntry) {
