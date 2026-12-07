@@ -311,6 +311,11 @@ fun FilmCaseApp(
                             ),
                             modifier = Modifier
                                 .testTag(tab.testTag)
+                                .border(
+                                    width = if (selected) 2.dp else 0.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
                                 .then(
                                     if (isTv && tab == TopLevelTabs.first()) {
                                         Modifier.focusRequester(firstTabFocusRequester)
@@ -369,6 +374,11 @@ fun FilmCaseApp(
                                         ),
                                         modifier = Modifier
                                             .testTag(tab.testTag)
+                                            .border(
+                                                width = if (selected) 2.dp else 0.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
                                             .then(
                                                 if (isTv && tab == TopLevelTabs.first()) {
                                                     Modifier.focusRequester(firstTabFocusRequester)

@@ -87,6 +87,7 @@ import com.example.ui.components.DubSubBadgeRow
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.HomeFeedSkeleton
+import com.example.ui.components.LocalTvMode
 import com.example.ui.components.PosterCard
 import com.example.ui.components.PosterFallbackPlaceholder
 import com.example.ui.components.ShimmerBox
@@ -502,7 +503,7 @@ private fun ContinueWatchingCard(
         shape = CardShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
-            .width(214.dp)
+            .width(if (LocalTvMode.current) 300.dp else 214.dp)
             .clip(CardShape)
             .clickable(onClick = onClick)
             .testTag("continue_card_${entry.titleKey}")
@@ -952,10 +953,11 @@ private fun HomeRowSection(
                 items = row.items,
                 key = { "${row.id}_${it.detailKey}" }
             ) { item ->
+                val posterWidth = if (LocalTvMode.current) 180.dp else 126.dp
                 PosterCard(
                     item = item,
                     onClick = { onTitleClick(item) },
-                    modifier = Modifier.width(126.dp)
+                    modifier = Modifier.width(posterWidth)
                 )
             }
         }
