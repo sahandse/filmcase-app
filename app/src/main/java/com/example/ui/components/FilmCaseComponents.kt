@@ -1,9 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.runtime.compositionLocalOf
-
-val LocalTvMode = compositionLocalOf { false }
-
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -53,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,6 +83,8 @@ import com.example.ui.theme.ShimmerHighlight
 
 val CardRadius = 14.dp
 val CardShape = RoundedCornerShape(CardRadius)
+
+val LocalTvMode = compositionLocalOf { false }
 
 @Composable
 fun rememberSecretTapTrigger(
