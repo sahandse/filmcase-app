@@ -26,12 +26,13 @@ jobs:
 
       - name: Accept SDK licenses and install packages
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --list_installed || true
-          sdkmanager "platform-tools" || true
-          sdkmanager "platforms;android-36.1" || sdkmanager "platforms;android-36"
-          sdkmanager "build-tools;37.0.0" || sdkmanager "build-tools;36.0.0"
+          SDKMANAGER=$(command -v sdkmanager || find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          echo "Using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --list_installed || true
+          "$SDKMANAGER" "platform-tools" || true
+          "$SDKMANAGER" "platforms;android-36.1" || "$SDKMANAGER" "platforms;android-36"
+          "$SDKMANAGER" "build-tools;37.0.0" || "$SDKMANAGER" "build-tools;36.0.0"
 
       - name: Create debug keystore
         run: |
@@ -42,7 +43,9 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
