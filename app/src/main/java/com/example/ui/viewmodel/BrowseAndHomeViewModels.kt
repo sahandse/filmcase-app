@@ -117,7 +117,8 @@ class HomeViewModel(
                 title.slug?.lowercase()?.contains(q) == true ||
                 title.year?.contains(q) == true ||
                 title.country?.lowercase()?.contains(q) == true ||
-                title.genres.any { it.lowercase().contains(q) }
+                title.genres.any { it.lowercase().contains(q) } ||
+                title.cast.any { it.name.lowercase().contains(q) }
         }
     }
 
@@ -466,6 +467,7 @@ class BrowseViewModel(
                     title.titleEn?.lowercase()?.contains(q) == true ||
                     title.country?.lowercase()?.contains(q) == true ||
                     title.genres.any { it.lowercase().contains(q) } ||
+                    title.cast.any { it.name.lowercase().contains(q) } ||
                     title.year?.contains(q) == true
             }
         }
@@ -654,7 +656,8 @@ class SearchViewModel(
             title.displayTitle.lowercase().contains(normalized) ||
                 title.titleEn?.lowercase()?.contains(normalized) == true ||
                 title.slug?.lowercase()?.contains(normalized) == true ||
-                title.genres.any { it.lowercase().contains(normalized) }
+                title.genres.any { it.lowercase().contains(normalized) } ||
+                title.cast.any { it.name.lowercase().contains(normalized) }
         }
     }
 }

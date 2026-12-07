@@ -138,7 +138,13 @@ object SafeJsonParser {
             "banners", "sliders", "slider", "hero", "heroes", "featured",
             "spotlight", "carousel", "top_banners", "slides"
         )
-        val banners = bannerArr?.let { parseTitleArray(it) }.orEmpty()
+        // The API exposes the featured hero as a single object named `spotlight`.
+        val banners = bannerArr?.let { parseTitleArray(it) }.orEmpty().ifEmpty {
+            container.optJSONObject("spotlight")?.let { spotlight ->
+                val candidate = spotlight.optJSONObject("title") ?: spotlight
+                parseSingleTitle(candidate.toString())?.let { listOf(it) }.orEmpty()
+            }.orEmpty()
+        }
 
         val rows = mutableListOf<HomeRow>()
         val rowArray = container.firstArray(
@@ -156,7 +162,10 @@ object SafeJsonParser {
             val ignoredKeys = setOf(
                 "banners", "sliders", "slider", "hero", "heroes", "featured",
                 "spotlight", "carousel", "top_banners", "slides",
-                "meta", "links", "pagination", "status", "success", "message", "genres"
+                "meta", "links", "pagination", "status", "success", "message", "genres",
+                // Episode rows expose episode ids, not title ids, so they break
+                // navigation and artwork when rendered as title cards.
+                "latest_episodes", "latest"
             )
             val keys = container.keys()
             var index = 0
@@ -192,6 +201,8 @@ object SafeJsonParser {
             }
         }
 
+        parseLatestEpisodesRow(container)?.let { rows.add(it) }
+
         val effectiveBanners = if (banners.isNotEmpty()) {
             banners
         } else {
@@ -199,6 +210,45 @@ object SafeJsonParser {
         }
 
         return HomeFeed(banners = effectiveBanners, rows = rows)
+    }
+
+    /**
+     * Builds a "latest episodes" rail from episode objects. Each episode carries a
+     * nested parent `title` (slug/name), so the card navigates to the series page
+     * instead of an episode id that the detail endpoint does not know.
+     */
+    private fun parseLatestEpisodesRow(container: JSONObject): HomeRow? {
+        val episodes = container.optJSONArray("latest_episodes") ?: return null
+        val items = mutableListOf<MediaTitle>()
+        for (i in 0 until episodes.length()) {
+            val episode = episodes.optJSONObject(i) ?: continue
+            val parent = episode.optJSONObject("title") ?: continue
+            val slug = parent.optString("slug").takeIf { it.isNotBlank() } ?: continue
+            val name = parent.optString("name").takeIf { it.isNotBlank() } ?: slug
+            val still = episode.optString("still_url").takeIf { it.isNotBlank() }
+            val label = episode.optString("label").takeIf { it.isNotBlank() }
+            val episodeName = episode.optString("name").takeIf { it.isNotBlank() }
+            items.add(
+                MediaTitle(
+                    id = slug,
+                    slug = slug,
+                    titleFa = name,
+                    type = parent.optString("type").takeIf { it.isNotBlank() } ?: "series",
+                    posterUrl = still,
+                    backdropUrl = still,
+                    summary = listOfNotNull(label, episodeName).joinToString(" — ").ifBlank { null }
+                )
+            )
+        }
+        val distinct = items.distinctBy { it.detailKey }
+        if (distinct.isEmpty()) return null
+        return HomeRow(
+            id = "latest_episodes",
+            title = "قسمت‌های تازه",
+            slug = "latest_episodes",
+            typeFilter = "series",
+            items = distinct
+        )
     }
 
     fun parsePaginatedTitles(

@@ -62,6 +62,8 @@ fun ProfileScreen(
     onOpenWatchlist: () -> Unit,
     onOpenDownloads: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenWatched: () -> Unit,
+    onOpenContinueWatching: () -> Unit,
     onBack: () -> Unit
 ) {
     val topGenres = genreCounts.entries
@@ -137,7 +139,7 @@ fun ProfileScreen(
                     label = stringResource(R.string.profile_stats_continue),
                     value = "$continueCount",
                     accent = Color(0xFF42A5F5),
-                    onClick = onBack,
+                    onClick = onOpenContinueWatching,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -150,7 +152,7 @@ fun ProfileScreen(
                     label = stringResource(R.string.profile_stats_watched),
                     value = "$watchedCount",
                     accent = Color(0xFF66BB6A),
-                    onClick = {},
+                    onClick = onOpenWatched,
                     modifier = Modifier.weight(1f)
                 )
                 ProfileStatTile(

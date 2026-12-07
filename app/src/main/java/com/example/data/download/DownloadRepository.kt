@@ -48,6 +48,13 @@ class DownloadRepository(private val context: Context) {
         wifiOnly: Boolean = false
     ): Result<DownloadEntry> = withContext(Dispatchers.IO) {
         try {
+            // HLS playlists are a manifest plus segments; the system DownloadManager
+            // can only store the text manifest, which produces an unplayable file.
+            if (sourceUrl.contains(".m3u8", ignoreCase = true)) {
+                return@withContext Result.failure(
+                    IllegalStateException("این نسخه پخش آنلاین (HLS) است و فایل قابل دانلود ندارد. کیفیت MP4 را انتخاب کنید.")
+                )
+            }
             val uri = Uri.parse(sourceUrl)
             val ext = inferExtension(sourceUrl)
             val baseName = sanitizeFileName("${title}_${qualityLabel}")

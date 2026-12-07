@@ -1,8 +1,11 @@
 package com.example
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -10,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.example.core.ApiClient
 import com.example.core.NetworkMonitor
+import com.example.core.NewEpisodesWorker
 import com.example.data.cache.SimpleDiskCache
 import com.example.data.download.DownloadRepository
 import com.example.data.library.UserLibraryRepository
@@ -98,6 +102,8 @@ class MainActivity : ComponentActivity() {
         val userLibrary = FilmCaseServiceLocator.provideUserLibrary(applicationContext)
         val networkMonitor = FilmCaseServiceLocator.provideNetworkMonitor(applicationContext)
         val deepLinkKey = extractDeepLinkKey(intent)
+        NewEpisodesWorker.schedule(applicationContext)
+        requestNotificationPermissionIfNeeded()
 
         setContent {
             FilmCaseTheme {
@@ -110,6 +116,14 @@ class MainActivity : ComponentActivity() {
                     initialDeepLinkKey = deepLinkKey
                 )
             }
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4101)
         }
     }
 

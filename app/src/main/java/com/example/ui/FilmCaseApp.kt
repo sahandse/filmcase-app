@@ -178,6 +178,7 @@ fun FilmCaseApp(
     val recentSearches by userLibrary.recentSearches.collectAsStateWithLifecycle()
     val preferences by userLibrary.preferences.collectAsStateWithLifecycle()
     val watchedKeys by userLibrary.watchedKeys.collectAsStateWithLifecycle()
+    val watchedTitles by userLibrary.watchedTitles.collectAsStateWithLifecycle()
     val episodeProgress by userLibrary.episodeProgress.collectAsStateWithLifecycle()
     val genreCounts by userLibrary.genreCounts.collectAsStateWithLifecycle()
     val userReviews by userLibrary.userReviews.collectAsStateWithLifecycle()
@@ -532,6 +533,18 @@ fun FilmCaseApp(
                                 )
                             }
 
+                            composable(NavRoutes.ROUTE_WATCHED) {
+                                WatchlistScreen(
+                                    items = watchedTitles,
+                                    onBack = { navController.popBackStack() },
+                                    onTitleClick = ::openDetail,
+                                    headerTitle = stringResource(R.string.watched_title),
+                                    emptyTitle = stringResource(R.string.watched_empty_title),
+                                    emptySubtitle = stringResource(R.string.watched_empty_subtitle),
+                                    gridTestTag = "watched_grid"
+                                )
+                            }
+
                             composable(NavRoutes.ROUTE_PROFILE) {
                                 ProfileScreen(
                                     watchlistCount = watchlist.size,
@@ -547,6 +560,11 @@ fun FilmCaseApp(
                                         selectTab(NavRoutes.ROUTE_DOWNLOADS)
                                     },
                                     onOpenSettings = { navController.navigate(NavRoutes.ROUTE_SETTINGS) },
+                                    onOpenWatched = { navController.navigate(NavRoutes.ROUTE_WATCHED) },
+                                    onOpenContinueWatching = {
+                                        navController.popBackStack()
+                                        selectTab(NavRoutes.ROUTE_HOME)
+                                    },
                                     onBack = { navController.popBackStack() }
                                 )
                             }

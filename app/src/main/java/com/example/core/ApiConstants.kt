@@ -40,6 +40,7 @@ object NavRoutes {
     const val ROUTE_SEARCH = "search"
     const val ROUTE_DOWNLOADS = "downloads"
     const val ROUTE_WATCHLIST = "watchlist"
+    const val ROUTE_WATCHED = "watched"
     const val ROUTE_PROFILE = "profile"
     const val ROUTE_SETTINGS = "settings"
     const val ROUTE_DETAIL = "detail"

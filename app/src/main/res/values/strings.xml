@@ -226,6 +226,10 @@
     <string name="profile_stats_watchlist">لیست من</string>
     <string name="profile_stats_continue">در حال تماشا</string>
     <string name="profile_stats_watched">دیده‌شده</string>
+    <string name="watched_title">دیده‌شده‌ها</string>
+    <string name="watched_empty_title">هنوز چیزی تماشا نکرده‌اید</string>
+    <string name="watched_empty_subtitle">عنوان‌هایی که تا انتها تماشا کنید در این بخش جمع می‌شوند.</string>
+    <string name="profile_stats_continue_hint">برای دیدن ادامه تماشا به صفحه اصلی بروید</string>
     <string name="profile_stats_downloads">دانلودها</string>
     <string name="profile_taste_title">سلیقه‌سنج سینمایی شما</string>
     <string name="profile_taste_empty">با نشان‌گذاری یا تماشای چند فیلم و سریال، ژانرهای محبوب شما اینجا تحلیل می‌شود.</string>

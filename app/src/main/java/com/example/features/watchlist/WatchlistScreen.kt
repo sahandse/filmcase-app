@@ -38,7 +38,11 @@ import com.example.ui.components.PosterCard
 fun WatchlistScreen(
     items: List<MediaTitle>,
     onBack: () -> Unit,
-    onTitleClick: (MediaTitle) -> Unit
+    onTitleClick: (MediaTitle) -> Unit,
+    headerTitle: String? = null,
+    emptyTitle: String? = null,
+    emptySubtitle: String? = null,
+    gridTestTag: String = "watchlist_grid"
 ) {
     Column(
         modifier = Modifier
@@ -64,7 +68,7 @@ fun WatchlistScreen(
                 )
             }
             Text(
-                text = stringResource(R.string.watchlist_title),
+                text = headerTitle ?: stringResource(R.string.watchlist_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
@@ -90,8 +94,8 @@ fun WatchlistScreen(
         if (items.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.BookmarkBorder,
-                title = stringResource(R.string.watchlist_empty_title),
-                subtitle = stringResource(R.string.watchlist_empty_subtitle)
+                title = emptyTitle ?: stringResource(R.string.watchlist_empty_title),
+                subtitle = emptySubtitle ?: stringResource(R.string.watchlist_empty_subtitle)
             )
         } else {
             BoxWithConstraints(
@@ -111,7 +115,7 @@ fun WatchlistScreen(
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                     modifier = Modifier
                         .fillMaxSize()
-                        .testTag("watchlist_grid")
+                        .testTag(gridTestTag)
                 ) {
                     items(items = items, key = { it.detailKey }) { item ->
                         PosterCard(

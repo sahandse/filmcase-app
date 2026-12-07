@@ -38,6 +38,9 @@ class UserLibraryRepository(private val context: Context) {
     private val _watchedKeys = MutableStateFlow<Set<String>>(emptySet())
     val watchedKeys: StateFlow<Set<String>> = _watchedKeys.asStateFlow()
 
+    private val _watchedTitles = MutableStateFlow<List<MediaTitle>>(emptyList())
+    val watchedTitles: StateFlow<List<MediaTitle>> = _watchedTitles.asStateFlow()
+
     private val _episodeProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
     val episodeProgress: StateFlow<Map<String, Float>> = _episodeProgress.asStateFlow()
 
@@ -60,6 +63,7 @@ class UserLibraryRepository(private val context: Context) {
             prefs[KEY_RECENT_SEARCHES]?.let { _recentSearches.value = decodeRecentSearches(it) }
             prefs[KEY_PREFERENCES]?.let { _preferences.value = decodePreferences(it) }
             prefs[KEY_WATCHED_KEYS]?.let { _watchedKeys.value = decodeStringSet(it) }
+            prefs[KEY_WATCHED_TITLES]?.let { _watchedTitles.value = decodeWatchlist(it) }
             prefs[KEY_EPISODE_PROGRESS]?.let { _episodeProgress.value = decodeFloatMap(it) }
             prefs[KEY_GENRE_COUNTS]?.let { _genreCounts.value = decodeIntMap(it) }
             prefs[KEY_USER_REVIEWS]?.let { _userReviews.value = decodeUserReviews(it) }
@@ -105,6 +109,18 @@ class UserLibraryRepository(private val context: Context) {
                 val updatedWatched = _watchedKeys.value + epKey + entry.titleKey
                 _watchedKeys.value = updatedWatched
                 persistString(KEY_WATCHED_KEYS, encodeStringSet(updatedWatched))
+
+                if (_watchedTitles.value.none { it.detailKey == entry.titleKey }) {
+                    val watchedTitle = MediaTitle(
+                        id = entry.titleKey,
+                        titleFa = entry.title,
+                        posterUrl = entry.posterUrl,
+                        backdropUrl = entry.backdropUrl
+                    )
+                    val updatedTitles = (listOf(watchedTitle) + _watchedTitles.value).take(120)
+                    _watchedTitles.value = updatedTitles
+                    persistString(KEY_WATCHED_TITLES, encodeWatchlist(updatedTitles))
+                }
             }
         }
     }
@@ -428,6 +444,7 @@ class UserLibraryRepository(private val context: Context) {
         private val KEY_RECENT_SEARCHES = stringPreferencesKey("recent_searches_json")
         private val KEY_PREFERENCES = stringPreferencesKey("app_preferences_json")
         private val KEY_WATCHED_KEYS = stringPreferencesKey("watched_keys_json")
+        private val KEY_WATCHED_TITLES = stringPreferencesKey("watched_titles_json")
         private val KEY_EPISODE_PROGRESS = stringPreferencesKey("episode_progress_json")
         private val KEY_GENRE_COUNTS = stringPreferencesKey("genre_counts_json")
         private val KEY_USER_REVIEWS = stringPreferencesKey("user_reviews_json")

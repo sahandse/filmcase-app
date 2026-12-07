@@ -81,8 +81,15 @@ class FilmCaseRepository(
             recordKey = ApiConstants.ENDPOINT_HOME
         )
         if (!response.isSuccessful) {
+            cache.getStale(CACHE_KEY_HOME)?.let { stale ->
+                val cachedFeed = SafeJsonParser.parseHomeFeed(stale)
+                cachedFeed.banners.forEach { cacheTitle(it) }
+                cachedFeed.rows.forEach { row -> row.items.forEach { cacheTitle(it) } }
+                return Result.success(cachedFeed)
+            }
             return Result.failure(IllegalStateException(response.errorMessage ?: "خطا در دریافت صفحه اصلی"))
         }
+        cache.put(CACHE_KEY_HOME, response.rawBody)
         val feed = SafeJsonParser.parseHomeFeed(response.rawBody)
         feed.banners.forEach { cacheTitle(it) }
         feed.rows.forEach { row -> row.items.forEach { cacheTitle(it) } }
@@ -134,13 +141,15 @@ class FilmCaseRepository(
                 params["search"] = search.trim()
                 params["q"] = search.trim()
             }
-            if (!sort.isNullOrBlank()) {
+            // The API only understands rating/updated ordering; year and title
+            // ordering is applied client-side once the pages are loaded.
+            if (!sort.isNullOrBlank() && sort != "year" && sort != "title") {
                 params["sort"] = sort
             }
             if (!audioFilter.isNullOrBlank()) {
                 when (audioFilter) {
-                    "dubbed" -> params["dubbed"] = "1"
-                    "subtitled" -> params["subtitled"] = "1"
+                    "dubbed" -> params["variant"] = "dub"
+                    "subtitled" -> params["variant"] = "sub"
                 }
             }
             if (page > 1) {
@@ -162,8 +171,23 @@ class FilmCaseRepository(
             )
         }
 
+        val cacheKey = "titles_${type.orEmpty()}_${genre?.slug ?: genre?.id.orEmpty()}_${audioFilter.orEmpty()}_${search.orEmpty()}"
         if (!response.isSuccessful) {
+            if (nextPageUrl.isNullOrBlank()) {
+                cache.getStale(cacheKey)?.let { stale ->
+                    val cachedPage = SafeJsonParser.parsePaginatedTitles(
+                        raw = stale,
+                        requestedPage = page,
+                        fallbackType = type
+                    )
+                    cachedPage.items.forEach { cacheTitle(it) }
+                    return Result.success(cachedPage)
+                }
+            }
             return Result.failure(IllegalStateException(response.errorMessage ?: "خطا در دریافت فهرست عناوین"))
+        }
+        if (nextPageUrl.isNullOrBlank() && page == 1) {
+            cache.put(cacheKey, response.rawBody)
         }
 
         val paginated = SafeJsonParser.parsePaginatedTitles(
@@ -261,5 +285,6 @@ class FilmCaseRepository(
     companion object {
         private const val CACHE_KEY_CONFIG = "app_config"
         private const val CACHE_KEY_GENRES = "genres"
+        private const val CACHE_KEY_HOME = "home_feed"
     }
 }
