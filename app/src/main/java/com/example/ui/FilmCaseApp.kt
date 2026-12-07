@@ -226,13 +226,6 @@ fun FilmCaseApp(
         key = "search_vm",
         factory = remember(repository) { SimpleViewModelFactory { SearchViewModel(repository) } }
     )
-
-    LaunchedEffect(initialSearchQuery) {
-        if (!initialSearchQuery.isNullOrBlank()) {
-            selectTab(NavRoutes.ROUTE_SEARCH)
-            searchViewModel.onQueryChange(initialSearchQuery)
-        }
-    }
     val downloadsViewModel: DownloadsViewModel = viewModel(
         key = "downloads_vm",
         factory = remember(downloadRepository) {
@@ -265,6 +258,13 @@ fun FilmCaseApp(
             popUpTo(NavRoutes.ROUTE_HOME) { saveState = true }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(initialSearchQuery) {
+        if (!initialSearchQuery.isNullOrBlank()) {
+            selectTab(NavRoutes.ROUTE_SEARCH)
+            searchViewModel.onQueryChange(initialSearchQuery)
         }
     }
 

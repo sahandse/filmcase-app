@@ -103,6 +103,7 @@ import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.RatingGold
 import com.example.ui.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
