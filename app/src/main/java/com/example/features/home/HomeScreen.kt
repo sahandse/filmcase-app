@@ -437,7 +437,7 @@ private fun HomeFeedContent(
                         onSeeAllClick(
                             HomeRow(
                                 id = "for_you_taste",
-                                title = "پیشنهاد بر اساس سلیقه شما",
+                                title = stringResource(R.string.home_for_you_title),
                                 items = personalizedRecommendations
                             )
                         )

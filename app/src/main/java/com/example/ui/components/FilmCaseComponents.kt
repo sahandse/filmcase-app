@@ -56,7 +56,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -88,7 +89,7 @@ import kotlinx.coroutines.launch
 import com.example.ui.theme.ShimmerBase
 import com.example.ui.theme.ShimmerHighlight
 
-val CardRadius = 14.dp
+val CardRadius = 16.dp
 val CardShape = RoundedCornerShape(CardRadius)
 
 val LocalTvMode = compositionLocalOf { false }
@@ -292,9 +293,10 @@ fun PosterCard(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
-    Column(
-        modifier = modifier
-                        .bringIntoViewRequester(bringIntoViewRequester)
+        Column(
+        modifier = modifier
+            .shadow(6.dp, CardShape)
+            .bringIntoViewRequester(bringIntoViewRequester)
             .clip(CardShape)
             .tvFocusBorder(CardShape)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
