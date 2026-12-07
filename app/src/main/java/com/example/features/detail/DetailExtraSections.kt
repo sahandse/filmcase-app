@@ -71,6 +71,56 @@ internal data class DownloadTarget(
     val initialVersion: AudioVersionFilter = AudioVersionFilter.ALL
 )
 
+internal fun isHlsStreamUrl(url: String): Boolean =
+    url.contains(".m3u8", ignoreCase = true)
+
+/**
+ * Returns the stream that should actually be downloaded. When [selected] is an HLS
+ * playlist (a manifest with no single downloadable file), the best matching direct
+ * MP4/MKV stream is picked automatically: same audio version first, then the highest
+ * resolution, then the most compatible container.
+ */
+internal fun bestDownloadableStream(
+    selected: StreamSource,
+    available: List<StreamSource>
+): StreamSource? {
+    if (!isHlsStreamUrl(selected.url)) return selected
+    val candidates = available.filter { stream ->
+        stream.url.isNotBlank() &&
+            !isHlsStreamUrl(stream.url) &&
+            !isSubtitleFileUrl(stream.url)
+    }
+    if (candidates.isEmpty()) return null
+    fun sameVersion(stream: StreamSource) =
+        stream.isDubbed == selected.isDubbed && stream.isSubtitled == selected.isSubtitled
+    return candidates.sortedWith(
+        compareByDescending<StreamSource> { sameVersion(it) }
+            .thenByDescending { streamResolutionRank(it) }
+            .thenByDescending { streamContainerRank(it.url) }
+    ).first()
+}
+
+private fun isSubtitleFileUrl(url: String): Boolean {
+    val path = url.substringBefore('?').lowercase()
+    return path.endsWith(".srt") || path.endsWith(".vtt")
+}
+
+private fun streamResolutionRank(stream: StreamSource): Int {
+    val text = listOfNotNull(stream.quality, stream.label, stream.format).joinToString(" ")
+    val match = Regex("(\\d{3,4})\\s*[pP]?").find(text)
+    return match?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it in 144..4320 } ?: 0
+}
+
+private fun streamContainerRank(url: String): Int {
+    val path = url.substringBefore('?').lowercase()
+    return when {
+        path.endsWith(".mp4") -> 3
+        path.endsWith(".mkv") -> 2
+        path.endsWith(".webm") -> 1
+        else -> 0
+    }
+}
+
 @Composable
 internal fun CastRailSection(
     cast: List<PersonCredit>,
@@ -494,6 +544,13 @@ private fun DownloadStreamOptionCard(
                         text = metaLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (isHlsStreamUrl(stream.url)) {
+                    Text(
+                        text = stringResource(R.string.download_hls_auto_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = accent
                     )
                 }
             }

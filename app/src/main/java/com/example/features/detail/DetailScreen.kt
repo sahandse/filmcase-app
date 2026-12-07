@@ -133,6 +133,7 @@ fun DetailScreen(
     val noStreamMsg = stringResource(R.string.detail_no_stream_available)
     val noDownloadMsg = stringResource(R.string.download_no_links)
     val downloadStartedMsg = stringResource(R.string.download_started)
+    val downloadFallbackMsg = stringResource(R.string.download_fallback_mp4)
     val bookmarkAddedMsg = stringResource(R.string.bookmark_added)
     val bookmarkRemovedMsg = stringResource(R.string.bookmark_removed)
     val externalPlayerError = stringResource(R.string.external_player_not_found)
@@ -658,16 +659,27 @@ fun DetailScreen(
                                 )
                             },
                             onDownloadStream = { stream ->
-                                onDownload(
-                                    item.displayTitle,
-                                    item.secondaryTitle,
-                                    item.bestPosterImage,
-                                    stream.label,
-                                    stream.effectiveAudioTag,
-                                    stream.url
-                                ) { ok ->
-                                    scope.launch {
-                                        snackbarHostState.showSnackbar(if (ok) downloadStartedMsg else noDownloadMsg)
+                                val downloadStream = bestDownloadableStream(stream, item.streams)
+                                if (downloadStream == null) {
+                                    scope.launch { snackbarHostState.showSnackbar(noDownloadMsg) }
+                                } else {
+                                    onDownload(
+                                        item.displayTitle,
+                                        item.secondaryTitle,
+                                        item.bestPosterImage,
+                                        downloadStream.label,
+                                        downloadStream.effectiveAudioTag,
+                                        downloadStream.url
+                                    ) { ok ->
+                                        scope.launch {
+                                            snackbarHostState.showSnackbar(
+                                                when {
+                                                    !ok -> noDownloadMsg
+                                                    downloadStream.url != stream.url -> downloadFallbackMsg
+                                                    else -> downloadStartedMsg
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             },
@@ -798,6 +810,7 @@ fun DetailScreen(
                                         val epStreams = ep.streams.ifEmpty { item.streams }
                                         val bestIdx = pickPreferredStreamIndex(epStreams, selectedAudioVersion)
                                         val best = epStreams.getOrNull(bestIdx)
+                                            ?.let { bestDownloadableStream(it, epStreams) }
                                         if (best != null) {
                                             queued++
                                             onDownload(
@@ -937,16 +950,27 @@ fun DetailScreen(
             target = target,
             onSelectStream = { stream ->
                 downloadTarget = null
-                onDownload(
-                    target.title,
-                    target.subtitle,
-                    target.posterUrl,
-                    stream.label,
-                    stream.effectiveAudioTag,
-                    stream.url
-                ) { ok ->
-                    scope.launch {
-                        snackbarHostState.showSnackbar(if (ok) downloadStartedMsg else noDownloadMsg)
+                val downloadStream = bestDownloadableStream(stream, target.streams)
+                if (downloadStream == null) {
+                    scope.launch { snackbarHostState.showSnackbar(noDownloadMsg) }
+                } else {
+                    onDownload(
+                        target.title,
+                        target.subtitle,
+                        target.posterUrl,
+                        downloadStream.label,
+                        downloadStream.effectiveAudioTag,
+                        downloadStream.url
+                    ) { ok ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                when {
+                                    !ok -> noDownloadMsg
+                                    downloadStream.url != stream.url -> downloadFallbackMsg
+                                    else -> downloadStartedMsg
+                                }
+                            )
+                        }
                     }
                 }
             },

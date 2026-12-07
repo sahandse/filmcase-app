@@ -1,6 +1,11 @@
 package com.example.features.settings
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +34,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
@@ -65,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import coil.Coil
 import coil.annotation.ExperimentalCoilApi
 import com.example.BuildConfig
@@ -96,6 +103,9 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val secretTap = rememberSecretTapTrigger(onTriggered = onOpenDebug)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { }
     var cacheSizeBytes by remember { mutableLongStateOf(0L) }
     var showChangePinDialog by remember { mutableStateOf(false) }
     val cacheClearedMsg = stringResource(R.string.settings_cache_cleared)
@@ -209,7 +219,32 @@ fun SettingsScreen(
                     )
                 }
 
-                // 2.5 Kids Mode & Parental PIN
+                // 2.5 New Episode Notifications
+                SettingsSectionCard(
+                    icon = Icons.Rounded.Notifications,
+                    title = stringResource(R.string.settings_notifications_section)
+                ) {
+                    SettingsToggleRow(
+                        title = stringResource(R.string.settings_new_episodes_notifications),
+                        subtitle = stringResource(R.string.settings_new_episodes_notifications_desc),
+                        checked = preferences.newEpisodesNotifications,
+                        onCheckedChange = { enabled ->
+                            onUpdatePreferences { it.copy(newEpisodesNotifications = enabled) }
+                            if (enabled &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        testTag = "settings_new_episodes_switch"
+                    )
+                }
+
+                // 2.6 Kids Mode & Parental PIN
                 SettingsSectionCard(
                     icon = Icons.Rounded.ChildCare,
                     title = stringResource(R.string.kids_mode_title)

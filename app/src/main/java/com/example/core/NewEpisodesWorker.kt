@@ -20,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.MainActivity
 import com.example.R
+import com.example.data.library.UserLibraryRepository
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
@@ -36,6 +37,11 @@ class NewEpisodesWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        // Respect the user's toggle even if the periodic worker was enqueued before it was turned off.
+        val library = UserLibraryRepository(applicationContext)
+        library.loadAll()
+        if (!library.preferences.value.newEpisodesNotifications) return Result.success()
+
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
         val body = runCatching {
@@ -146,6 +152,16 @@ class NewEpisodesWorker(
         private const val CHANNEL_ID = "new_episodes"
         private const val NOTIF_ID = 4101
         private const val WORK_NAME = "filmcase_new_episodes_check"
+
+        fun setEnabled(context: Context, enabled: Boolean) {
+            if (enabled) {
+                schedule(context)
+            } else {
+                runCatching {
+                    WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+                }
+            }
+        }
 
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<NewEpisodesWorker>(12, TimeUnit.HOURS)

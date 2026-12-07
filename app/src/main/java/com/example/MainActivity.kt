@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.lifecycle.lifecycleScope
 import com.example.core.ApiClient
 import com.example.core.NetworkMonitor
 import com.example.core.NewEpisodesWorker
@@ -21,6 +22,7 @@ import com.example.data.repository.FilmCaseRepository
 import com.example.data.repository.ImdbRepository
 import com.example.ui.FilmCaseApp
 import com.example.ui.theme.FilmCaseTheme
+import kotlinx.coroutines.launch
 
 private object FilmCaseServiceLocator {
     @Volatile
@@ -102,8 +104,12 @@ class MainActivity : ComponentActivity() {
         val userLibrary = FilmCaseServiceLocator.provideUserLibrary(applicationContext)
         val networkMonitor = FilmCaseServiceLocator.provideNetworkMonitor(applicationContext)
         val deepLinkKey = extractDeepLinkKey(intent)
-        NewEpisodesWorker.schedule(applicationContext)
-        requestNotificationPermissionIfNeeded()
+        lifecycleScope.launch {
+            userLibrary.loadAll()
+            val notificationsEnabled = userLibrary.preferences.value.newEpisodesNotifications
+            NewEpisodesWorker.setEnabled(applicationContext, notificationsEnabled)
+            if (notificationsEnabled) requestNotificationPermissionIfNeeded()
+        }
 
         setContent {
             FilmCaseTheme {

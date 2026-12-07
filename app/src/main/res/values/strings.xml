@@ -118,6 +118,8 @@
     <string name="download_sheet_title">انتخاب کیفیت و نسخه برای دانلود</string>
     <string name="download_started">دانلود در صف قرار گرفت</string>
     <string name="download_no_links">لینک قابل دانلودی از سرور دریافت نشد.</string>
+    <string name="download_hls_auto_note">پخش آنلاین (HLS)؛ هنگام دانلود به‌طور خودکار بهترین نسخهٔ MP4/MKV انتخاب می‌شود</string>
+    <string name="download_fallback_mp4">این کیفیت HLS بود؛ بهترین لینک MP4/MKV انتخاب شد و دانلود آغاز می‌شود</string>
     <string name="download_filter_all">همه</string>
     <string name="download_filter_active">در حال دانلود</string>
     <string name="download_filter_completed">تکمیل شده</string>
@@ -175,6 +177,9 @@
     <string name="settings_downloads_section">دانلود و اینترنت</string>
     <string name="settings_wifi_only">دانلود فقط با Wi-Fi</string>
     <string name="settings_wifi_only_desc">جلوگیری از مصرف اینترنت همراه هنگام دانلود فیلم و سریال</string>
+    <string name="settings_notifications_section">نوتیفیکیشن‌ها</string>
+    <string name="settings_new_episodes_notifications">اطلاع از قسمت‌های جدید</string>
+    <string name="settings_new_episodes_notifications_desc">وقتی قسمت تازه‌ای از سریال‌ها منتشر شود، اعلان دریافت کنید</string>
     <string name="settings_subtitle_section">تنظیمات زیرنویس فارسی</string>
     <string name="settings_subtitle_size">اندازه فونت</string>
     <string name="settings_subtitle_color">رنگ متن</string>

@@ -61,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -76,6 +77,7 @@ import androidx.navigation.navArgument
 import com.example.R
 import com.example.core.NavRoutes
 import com.example.core.NetworkMonitor
+import com.example.core.NewEpisodesWorker
 import com.example.data.download.DownloadRepository
 import com.example.data.library.UserLibraryRepository
 import com.example.data.model.ImdbHubTab
@@ -570,10 +572,16 @@ fun FilmCaseApp(
                             }
 
                             composable(NavRoutes.ROUTE_SETTINGS) {
+                                val appContext = LocalContext.current.applicationContext
                                 SettingsScreen(
                                     preferences = preferences,
                                     onUpdatePreferences = { transform ->
+                                        val next = transform(preferences)
                                         scope.launch { userLibrary.updatePreferences(transform) }
+                                        NewEpisodesWorker.setEnabled(
+                                            appContext,
+                                            next.newEpisodesNotifications
+                                        )
                                     },
                                     onToggleKidsMode = ::handleToggleKidsMode,
                                     onClearApiCache = { repository.clearCache() },

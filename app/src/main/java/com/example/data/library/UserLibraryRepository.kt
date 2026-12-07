@@ -382,6 +382,7 @@ class UserLibraryRepository(private val context: Context) {
             put("subBg", p.subtitleBg.name)
             put("kidsMode", p.kidsModeEnabled)
             put("parentalPin", p.parentalPin)
+            put("newEpisodesNotify", p.newEpisodesNotifications)
         }.toString()
     }
 
@@ -399,7 +400,8 @@ class UserLibraryRepository(private val context: Context) {
                 SubtitleBgPreset.valueOf(o.optString("subBg", SubtitleBgPreset.SEMI_DARK.name))
             }.getOrDefault(SubtitleBgPreset.SEMI_DARK),
             kidsModeEnabled = o.optBoolean("kidsMode", false),
-            parentalPin = o.optString("parentalPin", "1234").takeIf { it.length == 4 } ?: "1234"
+            parentalPin = o.optString("parentalPin", "1234").takeIf { it.length == 4 } ?: "1234",
+            newEpisodesNotifications = o.optBoolean("newEpisodesNotify", true)
         )
     }.getOrDefault(AppPreferences())
 
