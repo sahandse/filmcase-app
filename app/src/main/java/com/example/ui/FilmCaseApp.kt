@@ -271,7 +271,9 @@ fun FilmCaseApp(
     val tabContentModifier = if (showOfflineBanner) Modifier else Modifier.statusBarsPadding()
 
     val context = LocalContext.current
-    val isTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val systemTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    // TV mode can be forced on by the user (e.g. for testing 10-foot UI on a phone/tablet).
+    val isTv = preferences.forceTvMode || systemTv
     val firstTabFocusRequester = remember { FocusRequester() }
     LaunchedEffect(isTv) {
         if (isTv) runCatching { firstTabFocusRequester.requestFocus() }

@@ -416,6 +416,22 @@ fun SettingsScreen(
                     }
                 }
 
+                // 2.7 TV / 10-foot UI mode
+                SettingsSectionCard(
+                    icon = Icons.Rounded.Info,
+                    title = "حالت تلویزیون (TV)"
+                ) {
+                    SettingsToggleRow(
+                        title = "فعال‌سازی رابط ۱۰ فوتی",
+                        subtitle = "فوکوس و حاشیه‌های D-pad را روی هر دستگاهی فعال می‌کند",
+                        checked = preferences.forceTvMode,
+                        onCheckedChange = { enabled ->
+                            onUpdatePreferences { it.copy(forceTvMode = enabled) }
+                        },
+                        testTag = "settings_force_tv_mode_switch"
+                    )
+                }
+
                 // 3. Persian Subtitle Styling
                 SettingsSectionCard(
                     icon = Icons.Rounded.Subtitles,

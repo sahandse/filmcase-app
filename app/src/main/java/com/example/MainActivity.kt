@@ -15,6 +15,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.lifecycleScope
 import com.example.core.ApiClient
 import com.example.core.NetworkMonitor
+import com.example.core.WatchNextChannel
 import com.example.core.NewEpisodesWorker
 import com.example.data.cache.SimpleDiskCache
 import com.example.data.download.DownloadRepository
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
             val notificationsEnabled = userLibrary.preferences.value.newEpisodesNotifications
             NewEpisodesWorker.setEnabled(applicationContext, notificationsEnabled)
             if (notificationsEnabled) requestNotificationPermissionIfNeeded()
+            WatchNextChannel.observeAndSync(applicationContext, userLibrary)
         }
 
         setContent {

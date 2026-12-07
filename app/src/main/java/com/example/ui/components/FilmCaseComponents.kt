@@ -59,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -273,27 +275,33 @@ fun DubSubBadgeRow(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun PosterCard(
-    item: MediaTitle,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    showSubtitleMeta: Boolean = true,
-    onLongClick: (() -> Unit)? = null,
-    isBookmarked: Boolean = false,
-    isWatched: Boolean = false,
-    onToggleBookmark: (() -> Unit)? = null
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PosterCard(
+    item: MediaTitle,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showSubtitleMeta: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
+    isBookmarked: Boolean = false,
+    isWatched: Boolean = false,
+    onToggleBookmark: (() -> Unit)? = null,
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    onFocusChangedCallback: ((Boolean) -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     Column(
         modifier = modifier
-            .bringIntoViewRequester(bringIntoViewRequester)
-            .clip(CardShape)
-            .tvFocusBorder(CardShape)
-            .onFocusChanged { if (it.isFocused) scope.launch { runCatching { bringIntoViewRequester.bringIntoView() } } }
+                        .bringIntoViewRequester(bringIntoViewRequester)
+            .clip(CardShape)
+            .tvFocusBorder(CardShape)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { state ->
+                onFocusChangedCallback?.invoke(state.isFocused)
+                if (state.isFocused) scope.launch { runCatching { bringIntoViewRequester.bringIntoView() } }
+            }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick

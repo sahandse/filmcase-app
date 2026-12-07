@@ -60,7 +60,9 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
@@ -78,6 +80,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.ImageLoader
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.example.R
@@ -127,6 +130,27 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val secretTap = rememberSecretTapTrigger(onTriggered = onOpenDebug)
+
+    // Prefetch poster images for the home feed to improve perceived scroll performance.
+    val context = LocalContext.current
+    LaunchedEffect(uiState) {
+        val state = uiState as? UiState.Success<HomeFeed> ?: return@LaunchedEffect
+        val feed = state.data
+        val urls = (feed.banners + feed.rows.flatMap { it.items })
+            .mapNotNull { it.bestPosterImage ?: it.bestBannerImage }
+            .distinct()
+            .take(24)
+        val loader = coil.ImageLoader(context)
+        urls.forEach { url ->
+            runCatching {
+                loader.enqueue(
+                    coil.request.ImageRequest.Builder(context)
+                        .data(url)
+                        .build()
+                )
+            }
+        }
+    }
     val listState = rememberLazyListState()
     val isScrolled by remember {
         derivedStateOf {
@@ -285,6 +309,8 @@ private fun HomeFeedContent(
     onSeeAllClick: (HomeRow) -> Unit
 ) {
     var selectedMood by remember { mutableStateOf(HomeMoodFilter.ALL) }
+    // Remember the last focused card so focus can be restored after back navigation.
+    var lastFocusedKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val visibleBanners = remember(feed.banners, isKidsMode, selectedMood) {
         val base = if (isKidsMode) feed.banners.filter { it.isKidsFriendly } else feed.banners
@@ -379,7 +405,9 @@ private fun HomeFeedContent(
                 ContinueWatchingSection(
                     entries = continueWatching,
                     onResumeClick = onResumeWatching,
-                    onRemoveClick = onRemoveContinueWatching
+                    onRemoveClick = onRemoveContinueWatching,
+                    lastFocusedKey = lastFocusedKey,
+                    onFocusedKeyChange = { lastFocusedKey = it }
                 )
             }
         }
@@ -412,7 +440,9 @@ private fun HomeFeedContent(
                                 items = personalizedRecommendations
                             )
                         )
-                    }
+                    },
+                    lastFocusedKey = lastFocusedKey,
+                    onFocusedKeyChange = { lastFocusedKey = it }
                 )
             }
         }
@@ -427,7 +457,9 @@ private fun HomeFeedContent(
                         items = visibleWatchlist.take(10)
                     ),
                     onTitleClick = onTitleClick,
-                    onSeeAllClick = onOpenWatchlist
+                    onSeeAllClick = onOpenWatchlist,
+                    lastFocusedKey = lastFocusedKey,
+                    onFocusedKeyChange = { lastFocusedKey = it }
                 )
             }
         }
@@ -459,7 +491,9 @@ private fun HomeFeedContent(
                 HomeRowSection(
                     row = row,
                     onTitleClick = onTitleClick,
-                    onSeeAllClick = { onSeeAllClick(row) }
+                    onSeeAllClick = { onSeeAllClick(row) },
+                    lastFocusedKey = lastFocusedKey,
+                    onFocusedKeyChange = { lastFocusedKey = it }
                 )
             }
         }
@@ -470,7 +504,9 @@ private fun HomeFeedContent(
 private fun ContinueWatchingSection(
     entries: List<WatchProgressEntry>,
     onResumeClick: (WatchProgressEntry) -> Unit,
-    onRemoveClick: (String) -> Unit
+    onRemoveClick: (String) -> Unit,
+    lastFocusedKey: String?,
+    onFocusedKeyChange: (String?) -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -490,10 +526,16 @@ private fun ContinueWatchingSection(
             modifier = Modifier.testTag("continue_watching_list")
         ) {
             items(items = entries, key = { it.titleKey }) { entry ->
+                val fr = remember { FocusRequester() }
+                LaunchedEffect(lastFocusedKey) {
+                    if (lastFocusedKey == entry.titleKey) runCatching { fr.requestFocus() }
+                }
                 ContinueWatchingCard(
                     entry = entry,
                     onClick = { onResumeClick(entry) },
-                    onRemove = { onRemoveClick(entry.titleKey) }
+                    onRemove = { onRemoveClick(entry.titleKey) },
+                    focusRequester = fr,
+                    onFocusChangedCallback = { focused -> if (focused) onFocusedKeyChange(entry.titleKey) }
                 )
             }
         }
@@ -505,7 +547,9 @@ private fun ContinueWatchingSection(
 private fun ContinueWatchingCard(
     entry: WatchProgressEntry,
     onClick: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
+    onFocusChangedCallback: ((Boolean) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -518,7 +562,11 @@ private fun ContinueWatchingCard(
             .bringIntoViewRequester(bringIntoViewRequester)
             .clip(CardShape)
             .tvFocusBorder(CardShape)
-            .onFocusChanged { if (it.isFocused) scope.launch { runCatching { bringIntoViewRequester.bringIntoView() } } }
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { state ->
+                onFocusChangedCallback?.invoke(state.isFocused)
+                if (state.isFocused) scope.launch { runCatching { bringIntoViewRequester.bringIntoView() } }
+            }
             .clickable(onClick = onClick)
             .testTag("continue_card_${entry.titleKey}")
     ) {
@@ -918,7 +966,9 @@ private fun HeroBannerCard(
 private fun HomeRowSection(
     row: HomeRow,
     onTitleClick: (MediaTitle) -> Unit,
-    onSeeAllClick: () -> Unit
+    onSeeAllClick: () -> Unit,
+    lastFocusedKey: String? = null,
+    onFocusedKeyChange: (String?) -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -969,10 +1019,16 @@ private fun HomeRowSection(
                 key = { "${row.id}_${it.detailKey}" }
             ) { item ->
                 val posterWidth = if (LocalTvMode.current) 180.dp else 126.dp
+                val fr = remember { FocusRequester() }
+                LaunchedEffect(lastFocusedKey) {
+                    if (lastFocusedKey == item.detailKey) runCatching { fr.requestFocus() }
+                }
                 PosterCard(
                     item = item,
                     onClick = { onTitleClick(item) },
-                    modifier = Modifier.width(posterWidth)
+                    modifier = Modifier.width(posterWidth),
+                    focusRequester = fr,
+                    onFocusChangedCallback = { focused -> if (focused) onFocusedKeyChange(item.detailKey) }
                 )
             }
         }

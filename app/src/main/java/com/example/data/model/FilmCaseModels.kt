@@ -285,7 +285,8 @@ data class AppPreferences(
     val subtitleBg: SubtitleBgPreset = SubtitleBgPreset.SEMI_DARK,
     val kidsModeEnabled: Boolean = false,
     val parentalPin: String = "1234",
-    val newEpisodesNotifications: Boolean = true
+    val newEpisodesNotifications: Boolean = true,
+    val forceTvMode: Boolean = false
 )
 
 enum class DownloadStatus {
