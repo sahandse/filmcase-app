@@ -425,11 +425,12 @@ private fun HomeFeedContent(
 
         // Local Taste-Based Personalized Recommendations
         if (personalizedRecommendations.size >= 3 && selectedMood == HomeMoodFilter.ALL) {
+            val forYouTitle = stringResource(R.string.home_for_you_title)
             item(key = "for_you_row") {
                 HomeRowSection(
                     row = HomeRow(
                         id = "for_you_taste",
-                        title = stringResource(R.string.home_for_you_title),
+                        title = forYouTitle,
                         items = personalizedRecommendations
                     ),
                     onTitleClick = onTitleClick,
@@ -437,7 +438,7 @@ private fun HomeFeedContent(
                         onSeeAllClick(
                             HomeRow(
                                 id = "for_you_taste",
-                                title = stringResource(R.string.home_for_you_title),
+                                title = forYouTitle,
                                 items = personalizedRecommendations
                             )
                         )
