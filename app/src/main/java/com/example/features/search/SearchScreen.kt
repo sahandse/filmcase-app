@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,11 +57,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
@@ -68,6 +74,7 @@ import com.example.data.model.MediaTitle
 import com.example.ui.components.CardShape
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
+import com.example.ui.components.LocalTvMode
 import com.example.ui.components.PosterCard
 import com.example.ui.components.PosterGridSkeleton
 import com.example.ui.viewmodel.SearchTypeFilter
@@ -97,7 +104,27 @@ fun SearchScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val isTv = LocalTvMode.current
     var localPreset by remember { mutableStateOf(SearchLocalPreset.ALL) }
+
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+        val spoken = matches?.firstOrNull()?.trim()
+        if (!spoken.isNullOrBlank()) {
+            viewModel.onQueryChange(spoken)
+        }
+    }
+
+    val suggestions = remember(state.query, recentSearches, cachedPool) {
+        val q = state.query.trim().lowercase()
+        if (q.length < 1) emptyList()
+        else {
+            val fromRecent = recentSearches.filter { it.lowercase().contains(q) }
+            val fromTitles = cachedPool.map { it.displayTitle }.distinct().filter { it.lowercase().contains(q) }
+            (fromRecent + fromTitles).distinct().take(8)
+        }
+    }
     var selectedGenre by remember { mutableStateOf<String?>(null) }
     var minYear by remember { mutableIntStateOf(0) }
 
@@ -145,6 +172,7 @@ fun SearchScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .padding(if (isTv) 24.dp else 0.dp)
     ) {
         Text(
             text = stringResource(R.string.nav_search),
@@ -172,16 +200,37 @@ fun SearchScreen(
                 )
             },
             trailingIcon = {
-                if (state.query.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
-                        onClick = { viewModel.onQueryChange("") },
-                        modifier = Modifier.testTag("search_clear_button")
+                        onClick = {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, stringResource(R.string.search_placeholder))
+                            }
+                            try {
+                                speechLauncher.launch(intent)
+                            } catch (_: Exception) { }
+                        },
+                        modifier = Modifier.testTag("search_voice_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.action_clear),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = "جستجوی صوتی",
+                            tint = MaterialTheme.colorScheme.primary
                         )
+                    }
+                    if (state.query.isNotEmpty()) {
+                        IconButton(
+                            onClick = { viewModel.onQueryChange("") },
+                            modifier = Modifier.testTag("search_clear_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.action_clear),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             },
@@ -207,6 +256,52 @@ fun SearchScreen(
                 .padding(horizontal = 16.dp)
                 .testTag("search_input_field")
         )
+
+        // Live suggestions (recent searches + matching titles) while typing
+        if (suggestions.isNotEmpty() && state.query.trim().isNotEmpty()) {
+            Surface(
+                shape = CardShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTv) 0.dp else 16.dp)
+            ) {
+                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    suggestions.forEach { suggestion ->
+                        Surface(
+                            onClick = { viewModel.onQueryChange(suggestion) },
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvFocusBorder(RoundedCornerShape(8.dp))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = if (isTv) 12.dp else 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = suggestion,
+                                    style = if (isTv) MaterialTheme.typography.titleMedium
+                                    else MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
 
         Spacer(Modifier.height(10.dp))
 
