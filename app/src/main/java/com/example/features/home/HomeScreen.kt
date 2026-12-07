@@ -560,7 +560,7 @@ private fun ContinueWatchingCard(
         shape = CardShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
-            .width(if (LocalTvMode.current) 300.dp else 214.dp)
+            .width(if (LocalTvMode.current) 340.dp else 214.dp)
             .bringIntoViewRequester(bringIntoViewRequester)
             .clip(CardShape)
             .tvFocusBorder(CardShape)
@@ -1020,7 +1020,7 @@ private fun HomeRowSection(
                 items = row.items,
                 key = { "${row.id}_${it.detailKey}" }
             ) { item ->
-                val posterWidth = if (LocalTvMode.current) 180.dp else 126.dp
+                val posterWidth = if (LocalTvMode.current) 210.dp else 126.dp
                 val fr = remember { FocusRequester() }
                 LaunchedEffect(lastFocusedKey) {
                     if (lastFocusedKey == item.detailKey) runCatching { fr.requestFocus() }
