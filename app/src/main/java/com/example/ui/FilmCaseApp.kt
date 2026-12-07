@@ -573,6 +573,11 @@ fun FilmCaseApp(
 
                             composable(NavRoutes.ROUTE_SETTINGS) {
                                 val appContext = LocalContext.current.applicationContext
+                                val authRepository = remember(appContext) { com.example.data.auth.AuthRepository(appContext) }
+                                val syncRepository = remember(authRepository) {
+                                    com.example.data.sync.SyncRepository(appContext, authRepository, userLibrary)
+                                }
+                                var authRefresh by remember { mutableStateOf(0) }
                                 SettingsScreen(
                                     preferences = preferences,
                                     onUpdatePreferences = { transform ->
@@ -586,7 +591,11 @@ fun FilmCaseApp(
                                     onToggleKidsMode = ::handleToggleKidsMode,
                                     onClearApiCache = { repository.clearCache() },
                                     onOpenDebug = { navController.navigate(NavRoutes.ROUTE_DEBUG) },
-                                    onBack = { navController.popBackStack() }
+                                    onBack = { navController.popBackStack() },
+                                    authRepository = authRepository,
+                                    syncRepository = syncRepository,
+                                    onAuthChanged = { authRefresh++ },
+                                    authVersion = authRefresh
                                 )
                             }
 

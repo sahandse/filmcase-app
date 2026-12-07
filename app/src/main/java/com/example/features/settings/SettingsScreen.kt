@@ -34,7 +34,9 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
@@ -44,6 +46,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -77,8 +80,10 @@ import coil.annotation.ExperimentalCoilApi
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.model.AppPreferences
+import com.example.data.auth.AuthRepository
 import com.example.data.model.SubtitleBgPreset
 import com.example.data.model.SubtitleColorPreset
+import com.example.data.sync.SyncRepository
 import com.example.ui.components.CardShape
 import com.example.ui.components.ParentalPinDialog
 import com.example.ui.components.rememberSecretTapTrigger
@@ -97,7 +102,11 @@ fun SettingsScreen(
     onToggleKidsMode: () -> Unit,
     onClearApiCache: suspend () -> Unit,
     onOpenDebug: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    authRepository: AuthRepository,
+    syncRepository: SyncRepository,
+    onAuthChanged: () -> Unit,
+    authVersion: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -108,6 +117,14 @@ fun SettingsScreen(
     ) { }
     var cacheSizeBytes by remember { mutableLongStateOf(0L) }
     var showChangePinDialog by remember { mutableStateOf(false) }
+    var accountEmail by remember { mutableStateOf(authRepository.email().orEmpty()) }
+    var accountPassword by remember { mutableStateOf("") }
+    var accountName by remember { mutableStateOf(authRepository.name().orEmpty()) }
+    var accountBusy by remember { mutableStateOf(false) }
+    var accountMessage by remember { mutableStateOf<String?>(null) }
+    val isLoggedIn = remember(authVersion) { authRepository.isLoggedIn() }
+    val authEmail = remember(authVersion) { authRepository.email().orEmpty() }
+    val authName = remember(authVersion) { authRepository.name().orEmpty() }
     val cacheClearedMsg = stringResource(R.string.settings_cache_cleared)
     val pinSavedMsg = stringResource(R.string.kids_pin_saved)
 
@@ -158,6 +175,123 @@ fun SettingsScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // 0. Account & Sync
+                SettingsSectionCard(
+                    icon = Icons.Rounded.Person,
+                    title = "حساب کاربری و همگام‌سازی"
+                ) {
+                    if (isLoggedIn) {
+                        Text(
+                            text = "وارد شده: $authEmail",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        authRepository.logout()
+                                        accountMessage = "خروج انجام شد."
+                                        onAuthChanged()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                )
+                            ) {
+                                Text("خروج")
+                            }
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        accountBusy = true
+                                        val result = syncRepository.pushAll()
+                                        accountBusy = false
+                                        accountMessage = result.fold(
+                                            { "همگام‌سازی انجام شد ($it مورد)." },
+                                            { "خطا: ${it.message}" }
+                                        )
+                                    }
+                                },
+                                enabled = !accountBusy
+                            ) {
+                                Text(if (accountBusy) "در حال..." else "همگام‌سازی")
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = accountName.ifBlank { authName },
+                            onValueChange = { accountName = it },
+                            label = { Text("نام") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = accountEmail,
+                            onValueChange = { accountEmail = it },
+                            label = { Text("ایمیل") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = accountPassword,
+                            onValueChange = { accountPassword = it },
+                            label = { Text("رمز عبور") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        accountBusy = true
+                                        val result = authRepository.login(accountEmail, accountPassword)
+                                        accountBusy = false
+                                        accountMessage = result.fold(
+                                            { "ورود موفق: ${it.name}" },
+                                            { "خطا: ${it.message}" }
+                                        )
+                                        if (result.isSuccess) onAuthChanged()
+                                    }
+                                },
+                                enabled = !accountBusy
+                            ) {
+                                Text(if (accountBusy) "..." else "ورود")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        accountBusy = true
+                                        val result = authRepository.register(accountName, accountEmail, accountPassword)
+                                        accountBusy = false
+                                        accountMessage = result.fold(
+                                            { "ثبت‌نام موفق: ${it.name}" },
+                                            { "خطا: ${it.message}" }
+                                        )
+                                        if (result.isSuccess) onAuthChanged()
+                                    }
+                                },
+                                enabled = !accountBusy
+                            ) {
+                                Text("ثبت‌نام")
+                            }
+                        }
+                    }
+                    accountMessage?.let { msg ->
+                        Text(
+                            text = msg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
                 // 1. Playback & Quality
                 SettingsSectionCard(
                     icon = Icons.Rounded.HighQuality,
