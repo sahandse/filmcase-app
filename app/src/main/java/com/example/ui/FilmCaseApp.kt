@@ -102,6 +102,8 @@ import com.example.features.search.SearchScreen
 import com.example.features.settings.SettingsScreen
 import com.example.features.splash.SplashScreen
 import com.example.features.watchlist.WatchlistScreen
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.ui.components.LocalTvMode
 import com.example.ui.components.ParentalPinDialog
 import com.example.ui.viewmodel.BrowseViewModel
 import com.example.ui.viewmodel.DebugViewModel
@@ -266,6 +268,7 @@ fun FilmCaseApp(
         if (isTv) runCatching { firstTabFocusRequester.requestFocus() }
     }
 
+    CompositionLocalProvider(LocalTvMode provides isTv) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -743,6 +746,7 @@ fun FilmCaseApp(
                 }
             }
         }
+    }
     }
 
     if (showKidsExitPinDialog) {

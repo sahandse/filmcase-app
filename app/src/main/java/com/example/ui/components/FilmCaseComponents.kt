@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.runtime.compositionLocalOf
+
+val LocalTvMode = compositionLocalOf { false }
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -49,11 +53,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -261,10 +267,18 @@ fun PosterCard(
     onToggleBookmark: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val isTv = LocalTvMode.current
+    val focused = remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .clip(CardShape)
+            .onFocusChanged { focused.value = it.isFocused }
+            .border(
+                width = if (focused.value) 3.dp else 0.dp,
+                color = MaterialTheme.colorScheme.primary,
+                shape = CardShape
+            )
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
