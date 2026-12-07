@@ -61,6 +61,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import android.content.pm.PackageManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -256,12 +259,19 @@ fun FilmCaseApp(
 
     val tabContentModifier = if (showOfflineBanner) Modifier else Modifier.statusBarsPadding()
 
+    val context = LocalContext.current
+    val isTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    val firstTabFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(isTv) {
+        if (isTv) runCatching { firstTabFocusRequester.requestFocus() }
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        val useRail = maxWidth >= 600.dp
+        val useRail = maxWidth >= 600.dp || isTv
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (showChrome && useRail) {
@@ -296,7 +306,15 @@ fun FilmCaseApp(
                                 unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                             ),
-                            modifier = Modifier.testTag(tab.testTag)
+                            modifier = Modifier
+                                .testTag(tab.testTag)
+                                .then(
+                                    if (isTv && tab == TopLevelTabs.first()) {
+                                        Modifier.focusRequester(firstTabFocusRequester)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                         )
                     }
                 }
@@ -346,7 +364,15 @@ fun FilmCaseApp(
                                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                         ),
-                                        modifier = Modifier.testTag(tab.testTag)
+                                        modifier = Modifier
+                                            .testTag(tab.testTag)
+                                            .then(
+                                                if (isTv && tab == TopLevelTabs.first()) {
+                                                    Modifier.focusRequester(firstTabFocusRequester)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
                                     )
                                 }
                             }
