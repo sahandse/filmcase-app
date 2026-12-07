@@ -52,10 +52,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -282,10 +285,14 @@ fun PosterCard(
     onToggleBookmark: (() -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
     Column(
         modifier = modifier
+            .bringIntoViewRequester(bringIntoViewRequester)
             .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .onFocusChanged { if (it.isFocused) scope.launch { runCatching { bringIntoViewRequester.bringIntoView() } } }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick

@@ -86,3 +86,19 @@ val FilmCaseTypography = Typography(
         lineHeight = 14.sp
     )
 )
+
+// Scaled-up typography for 10-foot TV UI (~1.2x)
+val FilmCaseTvTypography = Typography(
+    displaySmall = FilmCaseTypography.displaySmall.copy(fontSize = 36.sp, lineHeight = 48.sp),
+    headlineMedium = FilmCaseTypography.headlineMedium.copy(fontSize = 29.sp, lineHeight = 40.sp),
+    headlineSmall = FilmCaseTypography.headlineSmall.copy(fontSize = 24.sp, lineHeight = 34.sp),
+    titleLarge = FilmCaseTypography.titleLarge.copy(fontSize = 22.sp, lineHeight = 32.sp),
+    titleMedium = FilmCaseTypography.titleMedium.copy(fontSize = 19.sp, lineHeight = 28.sp),
+    titleSmall = FilmCaseTypography.titleSmall.copy(fontSize = 17.sp, lineHeight = 24.sp),
+    bodyLarge = FilmCaseTypography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 28.sp),
+    bodyMedium = FilmCaseTypography.bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp),
+    bodySmall = FilmCaseTypography.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+    labelLarge = FilmCaseTypography.labelLarge.copy(fontSize = 17.sp, lineHeight = 24.sp),
+    labelMedium = FilmCaseTypography.labelMedium.copy(fontSize = 14.sp, lineHeight = 18.sp),
+    labelSmall = FilmCaseTypography.labelSmall.copy(fontSize = 13.sp, lineHeight = 16.sp)
+)

@@ -170,7 +170,8 @@ fun FilmCaseApp(
     downloadRepository: DownloadRepository,
     userLibrary: UserLibraryRepository,
     networkMonitor: NetworkMonitor,
-    initialDeepLinkKey: String? = null
+    initialDeepLinkKey: String? = null,
+    initialSearchQuery: String? = null
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -225,6 +226,13 @@ fun FilmCaseApp(
         key = "search_vm",
         factory = remember(repository) { SimpleViewModelFactory { SearchViewModel(repository) } }
     )
+
+    LaunchedEffect(initialSearchQuery) {
+        if (!initialSearchQuery.isNullOrBlank()) {
+            selectTab(NavRoutes.ROUTE_SEARCH)
+            searchViewModel.onQueryChange(initialSearchQuery)
+        }
+    }
     val downloadsViewModel: DownloadsViewModel = viewModel(
         key = "downloads_vm",
         factory = remember(downloadRepository) {
@@ -277,7 +285,7 @@ fun FilmCaseApp(
     ) {
         val useRail = maxWidth >= 600.dp || isTv
 
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = Modifier.fillMaxSize().padding(if (isTv) 32.dp else 0.dp)) {
             if (showChrome && useRail) {
                 NavigationRail(
                     containerColor = MaterialTheme.colorScheme.surface,

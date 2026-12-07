@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">فیلم‌کیس</string>
+    <string name="search_hint">جستجوی فیلم و سریال…</string>
     <string name="brand_english">FilmCase</string>
     <string name="brand_tagline">سینمای مینیمال، همیشه همراه شما</string>
 

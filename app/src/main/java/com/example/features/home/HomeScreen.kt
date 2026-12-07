@@ -49,7 +49,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -57,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -499,14 +504,18 @@ private fun ContinueWatchingCard(
     onClick: () -> Unit,
     onRemove: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = CardShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .width(if (LocalTvMode.current) 300.dp else 214.dp)
+            .bringIntoViewRequester(bringIntoViewRequester)
             .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .onFocusChanged { if (it.isFocused) scope.launch { runCatching { bringIntoViewRequester.bringIntoView() } } }
             .clickable(onClick = onClick)
             .testTag("continue_card_${entry.titleKey}")
     ) {

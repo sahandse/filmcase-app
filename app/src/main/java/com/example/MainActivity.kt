@@ -2,6 +2,7 @@ package com.example
 
 import android.Manifest
 import android.content.Context
+import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
         val userLibrary = FilmCaseServiceLocator.provideUserLibrary(applicationContext)
         val networkMonitor = FilmCaseServiceLocator.provideNetworkMonitor(applicationContext)
         val deepLinkKey = extractDeepLinkKey(intent)
+        val initialSearchQuery = extractSearchQuery(intent)
         lifecycleScope.launch {
             userLibrary.loadAll()
             val notificationsEnabled = userLibrary.preferences.value.newEpisodesNotifications
@@ -119,7 +121,8 @@ class MainActivity : ComponentActivity() {
                     downloadRepository = downloadRepository,
                     userLibrary = userLibrary,
                     networkMonitor = networkMonitor,
-                    initialDeepLinkKey = deepLinkKey
+                    initialDeepLinkKey = deepLinkKey,
+                    initialSearchQuery = initialSearchQuery
                 )
             }
         }
@@ -131,6 +134,16 @@ class MainActivity : ComponentActivity() {
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4101)
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    private fun extractSearchQuery(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEARCH) return null
+        return intent.getStringExtra(SearchManager.QUERY)
     }
 
     private fun extractDeepLinkKey(intent: Intent?): String? {

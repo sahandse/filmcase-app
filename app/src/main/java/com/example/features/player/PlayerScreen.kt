@@ -72,6 +72,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -156,7 +161,38 @@ fun PlayerScreen(
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
 
+        // Request audio focus so playback coexists with other apps / TV system sounds
+        val audioFocusRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val focusListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+                when (focusChange) {
+                    AudioManager.AUDIOFOCUS_LOSS,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> exoPlayer.pause()
+                }
+            }
+            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(focusListener)
+                .build()
+        } else null
+        val focusResult = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+            audioManager.requestAudioFocus(audioFocusRequest)
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        }
+
         onDispose {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest)
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.abandonAudioFocus(null)
+            }
             controller?.show(WindowInsetsCompat.Type.systemBars())
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity?.requestedOrientation = prevOrientation
@@ -628,6 +664,59 @@ fun PlayerScreen(
                     },
                     onDragCancel = { gestureHudVisible = false }
                 )
+            }
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (event.key) {
+                    Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> {
+                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                        true
+                    }
+                    Key.MediaFastForward -> {
+                        val target = exoPlayer.currentPosition + 10_000L
+                        exoPlayer.seekTo(if (durationMs > 0) target.coerceAtMost(durationMs) else target)
+                        feedbackPillText = "+۱۰ ثانیه"
+                        true
+                    }
+                    Key.MediaRewind -> {
+                        exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                        feedbackPillText = "-۱۰ ثانیه"
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        if (!controlsVisible) {
+                            val target = exoPlayer.currentPosition + 10_000L
+                            exoPlayer.seekTo(if (durationMs > 0) target.coerceAtMost(durationMs) else target)
+                            feedbackPillText = "+۱۰ ثانیه"
+                            true
+                        } else false
+                    }
+                    Key.DirectionLeft -> {
+                        if (!controlsVisible) {
+                            exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                            feedbackPillText = "-۱۰ ثانیه"
+                            true
+                        } else false
+                    }
+                    Key.Back -> {
+                        if (activeSheet != PlayerSheetType.NONE) {
+                            activeSheet = PlayerSheetType.NONE
+                            true
+                        } else if (controlsVisible) {
+                            controlsVisible = false
+                            true
+                        } else {
+                            persistCurrentProgress()
+                            onBack()
+                            true
+                        }
+                    }
+                    Key.MediaNext, Key.MediaSkipForward -> {
+                        if (currentPayload.nextEpisodes.isNotEmpty()) advanceToNextEpisode()
+                        true
+                    }
+                    else -> false
+                }
             }
             .testTag("player_root_container")
     ) {
