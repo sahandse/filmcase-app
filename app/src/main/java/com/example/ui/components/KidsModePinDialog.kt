@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -101,6 +104,8 @@ fun ParentalPinDialog(
     var entered by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
     val wrongMsg = stringResource(R.string.kids_pin_wrong)
+    val pinFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { pinFocusRequester.requestFocus() } }
 
     fun appendDigit(d: String) {
         if (entered.length >= 4) return
@@ -216,7 +221,8 @@ fun ParentalPinDialog(
                                 row.forEach { digit ->
                                     PinKeyButton(
                                         label = digit,
-                                        onClick = { appendDigit(digit) }
+                                        onClick = { appendDigit(digit) },
+                                        focusRequester = if (digit == "1") pinFocusRequester else null
                                     )
                                 }
                             }
@@ -276,7 +282,8 @@ fun ParentalPinDialog(
 @Composable
 private fun PinKeyButton(
     label: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null
 ) {
     Surface(
         onClick = onClick,
@@ -285,6 +292,7 @@ private fun PinKeyButton(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .size(62.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .testTag("pin_key_$label")
     ) {
         Box(contentAlignment = Alignment.Center) {

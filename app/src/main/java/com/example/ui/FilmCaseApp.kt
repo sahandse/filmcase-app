@@ -68,6 +68,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -782,15 +783,20 @@ fun FilmCaseApp(
     }
 
     if (showExitDialog) {
+        val exitFocusRequester = remember { FocusRequester() }
+        LaunchedEffect(showExitDialog) { runCatching { exitFocusRequester.requestFocus() } }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showExitDialog = false },
             title = { Text(text = stringResource(R.string.app_name)) },
             text = { Text(text = "از فیلم‌کیس خارج می‌شوید؟") },
             confirmButton = {
-                TextButton(onClick = {
-                    showExitDialog = false
-                    (context as? Activity)?.finish()
-                }) { Text(text = "خروج") }
+                TextButton(
+                    onClick = {
+                        showExitDialog = false
+                        (context as? Activity)?.finish()
+                    },
+                    modifier = Modifier.focusRequester(exitFocusRequester)
+                ) { Text(text = "خروج") }
             },
             dismissButton = {
                 TextButton(onClick = { showExitDialog = false }) { Text(text = stringResource(R.string.action_close)) }
