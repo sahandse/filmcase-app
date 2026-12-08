@@ -761,7 +761,7 @@ fun DetailScreen(
                             title = "${item.displayTitle} — پیش‌نمایش",
                             posterUrl = item.bestPosterImage,
                             backdropUrl = item.bestBannerImage,
-                            streams = listOf(StreamSource("پیش‌نمایش", item.trailerUrl))
+                            streams = listOf(StreamSource("پیش‌نمایش", item.trailerUrl.orEmpty()))
                         )
                     )
                 },
