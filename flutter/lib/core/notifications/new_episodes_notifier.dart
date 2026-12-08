@@ -21,7 +21,7 @@ void newEpisodesCallbackDispatcher() {
         return true;
       }
 
-      final dio = Dio(const BaseOptions(
+      final dio = Dio(BaseOptions(
         connectTimeout: Duration(seconds: ApiConstants.connectTimeoutSeconds),
         receiveTimeout: Duration(seconds: ApiConstants.readTimeoutSeconds),
       ));
