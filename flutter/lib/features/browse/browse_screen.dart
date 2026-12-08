@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
+import '../../core/theme/app_theme.dart';
 
 class BrowseScreen extends StatefulWidget {
   const BrowseScreen({super.key, required this.type});
@@ -82,12 +83,12 @@ class _BrowseScreenState extends State<BrowseScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.type == 'movie' ? 'فیلم‌ها' : 'سریال‌ها')),
       body: GridView.builder(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
-          childAspectRatio: 0.62,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
+          childAspectRatio: 0.60,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 14,
         ),
         itemCount: _items.length,
         itemBuilder: (_, i) {
@@ -103,17 +104,22 @@ class _BrowseScreenState extends State<BrowseScreen> {
               children: [
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
                     child: CachedNetworkImage(
                       imageUrl: t.posterUrl ?? '',
                       fit: BoxFit.cover,
                       width: double.infinity,
-                      errorWidget: (_, __, ___) => Container(color: Colors.grey.shade800),
+                      errorWidget: (_, __, ___) => Container(color: AppColors.surface),
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(t.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                const SizedBox(height: 6),
+                Text(
+                  t.displayTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ],
             ),
           );

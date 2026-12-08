@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/di/service_locator.dart';
 import '../../core/models/download_models.dart';
+import '../../core/theme/app_theme.dart';
 import 'download_repository.dart';
 
 enum DownloadListFilter { all, active, completed }
@@ -156,27 +157,38 @@ class _DownloadCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                if (entry.posterUrl != null && entry.posterUrl!.isNotEmpty)
-                  CachedNetworkImage(
-                    imageUrl: entry.posterUrl!,
-                    width: 50,
-                    height: 75,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => const SizedBox(width: 50, height: 75),
+                if (entry.posterUrl != null && entry.posterUrl!.isNotEmpty) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: CachedNetworkImage(
+                      imageUrl: entry.posterUrl!,
+                      width: 48,
+                      height: 70,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => Container(width: 48, height: 70, color: AppColors.background),
+                    ),
                   ),
-                const SizedBox(width: 12),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(entry.title, style: const TextStyle(fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(entry.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
                       if (entry.subtitle != null && entry.subtitle!.isNotEmpty)
-                        Text(entry.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text('${entry.qualityLabel}${entry.audioTag != null ? ' • ${entry.audioTag}' : ''}'),
+                        Text(entry.subtitle!, style: const TextStyle(fontSize: 12, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${entry.qualityLabel}${entry.audioTag != null ? ' • ${entry.audioTag}' : ''}',
+                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      ),
                     ],
                   ),
                 ),
-                IconButton(icon: const Icon(Icons.delete_outline), onPressed: onDelete),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.muted),
+                  onPressed: onDelete,
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -223,10 +235,13 @@ class _DownloadCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (entry.totalBytes > 0)
-                    LinearProgressIndicator(value: entry.progressFraction)
-                  else
-                    const LinearProgressIndicator(),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: entry.totalBytes > 0
+                        ? LinearProgressIndicator(value: entry.progressFraction, minHeight: 2.5)
+                        : const LinearProgressIndicator(minHeight: 2.5),
+                  ),
                 ],
               ),
           ],

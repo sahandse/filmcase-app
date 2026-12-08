@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
+import '../../core/theme/app_theme.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -65,18 +66,19 @@ class _SearchScreenState extends State<SearchScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(hintText: 'جستجوی فیلم یا سریال'),
-                    onSubmitted: (_) => _search(),
-                  ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: TextField(
+              controller: _controller,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'جستجوی فیلم یا سریال...',
+                prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.muted),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.arrow_forward, size: 18),
+                  onPressed: _search,
                 ),
-                IconButton(onPressed: _search, icon: const Icon(Icons.search)),
-              ],
+              ),
+              onSubmitted: (_) => _search(),
             ),
           ),
           if (_loading) const Expanded(child: Center(child: CircularProgressIndicator())),
@@ -84,12 +86,12 @@ class _SearchScreenState extends State<SearchScreen> {
           if (!_loading && _error == null)
             Expanded(
               child: GridView.builder(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(16),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
-                  childAspectRatio: 0.62,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
+                  childAspectRatio: 0.60,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 14,
                 ),
                 itemCount: _results.length,
                 itemBuilder: (_, i) {
@@ -103,17 +105,22 @@ class _SearchScreenState extends State<SearchScreen> {
                       children: [
                         Expanded(
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             child: CachedNetworkImage(
                               imageUrl: t.posterUrl ?? '',
                               fit: BoxFit.cover,
                               width: double.infinity,
-                              errorWidget: (_, __, ___) => Container(color: Colors.grey.shade800),
+                              errorWidget: (_, __, ___) => Container(color: AppColors.surface),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(t.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                        const SizedBox(height: 6),
+                        Text(
+                          t.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ],
                     ),
                   );

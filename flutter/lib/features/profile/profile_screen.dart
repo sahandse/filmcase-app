@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/di/service_locator.dart';
 import '../../core/storage/auth_storage.dart';
+import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -57,26 +58,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('پروفایل')),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('کاربر: ${_name ?? (_loggedIn ? 'کاربر' : 'مهمان')}'),
-            if (_email != null) ...[
-              const SizedBox(height: 8),
-              Text('ایمیل: $_email'),
-            ],
-            const SizedBox(height: 24),
-            if (_loggedIn)
-              ElevatedButton(onPressed: _logout, child: const Text('خروج'))
-            else
-              ElevatedButton(
-                onPressed: () => context.go('/auth'),
-                child: const Text('ورود / ثبت‌نام'),
-              ),
-          ],
-        ),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border, width: 0.8),
+            ),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 22,
+                  backgroundColor: AppColors.background,
+                  child: Icon(Icons.person_outline, color: AppColors.onSurface),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _name ?? (_loggedIn ? 'کاربر' : 'کاربر مهمان'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                      if (_email != null) ...[
+                        const SizedBox(height: 2),
+                        Text(_email!, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            leading: const Icon(Icons.bookmark_outline, size: 22),
+            title: const Text('لیست تماشا', style: TextStyle(fontSize: 14)),
+            trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+            onTap: () => context.push('/watchlist'),
+          ),
+          const Divider(),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            leading: const Icon(Icons.settings_outlined, size: 22),
+            title: const Text('تنظیمات', style: TextStyle(fontSize: 14)),
+            trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
+            onTap: () => context.push('/settings'),
+          ),
+          const Divider(),
+          const SizedBox(height: 24),
+          if (_loggedIn)
+            OutlinedButton(onPressed: _logout, child: const Text('خروج از حساب'))
+          else
+            ElevatedButton(
+              onPressed: () => context.go('/auth'),
+              child: const Text('ورود / ثبت‌نام'),
+            ),
+        ],
       ),
     );
   }

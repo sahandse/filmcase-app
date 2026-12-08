@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_client.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
+import '../../core/theme/app_theme.dart';
 import '../downloads/download_repository.dart';
 
 class DetailScreen extends StatefulWidget {
@@ -191,89 +192,157 @@ class _DetailScreenState extends State<DetailScreen> {
     if (t == null) {
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('یافت نشد')));
     }
+    final meta = <String>[
+      if (t.year != null) '${t.year}',
+      if (t.runtime != null) '${t.runtime} دقیقه',
+      if (t.rating != null) '★ ${t.rating}',
+    ].join('  •  ');
+
     return Scaffold(
-      appBar: AppBar(title: Text(t.displayTitle)),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        title: const SizedBox.shrink(),
+      ),
       body: ListView(
+        padding: EdgeInsets.zero,
         children: [
           if (t.backdropUrl != null || t.posterUrl != null)
-            CachedNetworkImage(
-              imageUrl: t.backdropUrl ?? t.posterUrl ?? '',
-              height: 220,
-              width: double.infinity,
-              fit: BoxFit.cover,
-              errorWidget: (_, __, ___) => Container(height: 220, color: Colors.grey.shade800),
-            ),
+            Stack(
+              children: [
+                CachedNetworkImage(
+                  imageUrl: t.backdropUrl ?? t.posterUrl ?? '',
+                  height: 280,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => Container(height: 280, color: AppColors.surface),
+                ),
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.45),
+                          Colors.transparent,
+                          AppColors.background,
+                        ],
+                        stops: const [0.0, 0.45, 1.0],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else
+            const SizedBox(height: 88),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.displayTitle, style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                if (t.rating != null) Text('امتیاز: ${t.rating}'),
-                if (t.year != null) Text('سال: ${t.year}'),
-                if (t.runtime != null) Text('مدت زمان: ${t.runtime} دقیقه'),
+                Text(
+                  t.displayTitle,
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3),
+                ),
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(meta, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                ],
                 if (t.genres.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
                     children: [
-                      for (final g in t.genres) Chip(label: Text(g.name)),
+                      for (final g in t.genres)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.border, width: 0.8),
+                          ),
+                          child: Text(g.name, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+                        ),
                     ],
                   ),
                 ],
-                const SizedBox(height: 12),
-                if (t.overview != null && t.overview!.isNotEmpty) Text(t.overview!),
-                const SizedBox(height: 16),
-                if (t.streams.isNotEmpty || t.seasons.isEmpty)
+                if (t.streams.isNotEmpty || t.seasons.isEmpty) ...[
+                  const SizedBox(height: 18),
                   Row(
                     children: [
-                      ElevatedButton.icon(
-                        onPressed: () => _startPlay(t),
-                        icon: const Icon(Icons.play_arrow),
-                        label: const Text('پخش'),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _startPlay(t),
+                          icon: const Icon(Icons.play_arrow, size: 20),
+                          label: const Text('پخش'),
+                        ),
                       ),
-                      const SizedBox(width: 12),
-                      ElevatedButton.icon(
-                        onPressed: () => _startDownload(t),
-                        icon: const Icon(Icons.download),
-                        label: const Text('دانلود'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _startDownload(t),
+                          icon: const Icon(Icons.download_outlined, size: 20),
+                          label: const Text('دانلود'),
+                        ),
                       ),
                     ],
                   ),
+                ],
+                if (t.overview != null && t.overview!.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  Text(
+                    t.overview!,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.7,
+                      color: AppColors.onSurface.withValues(alpha: 0.84),
+                    ),
+                  ),
+                ],
                 if (t.seasons.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  Text('فصل‌ها و قسمت‌ها', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 24),
+                  const Text('فصل‌ها و قسمت‌ها', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   for (final season in t.seasons)
-                    ExpansionTile(
-                      title: Text(season.displayName),
-                      initiallyExpanded: t.seasons.length == 1,
-                      children: [
-                        for (final ep in season.episodes)
-                          ListTile(
-                            title: Text(ep.displayLabel),
-                            subtitle: ep.name != null && ep.name!.isNotEmpty ? Text(ep.name!) : null,
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.play_arrow),
-                                  onPressed: () => _startPlay(t, streams: ep.streams),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.download),
-                                  onPressed: () => _startDownload(
-                                    t,
-                                    streams: ep.streams,
-                                    episodeLabel: '${season.displayName} - ${ep.displayLabel}',
+                    Theme(
+                      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(season.displayName, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        initiallyExpanded: t.seasons.length == 1,
+                        children: [
+                          for (final ep in season.episodes) ...[
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(ep.displayLabel, style: const TextStyle(fontSize: 13.5)),
+                              subtitle: ep.name != null && ep.name!.isNotEmpty
+                                  ? Text(ep.name!, style: const TextStyle(fontSize: 12, color: AppColors.muted))
+                                  : null,
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.play_arrow_outlined, size: 22),
+                                    onPressed: () => _startPlay(t, streams: ep.streams),
                                   ),
-                                ),
-                              ],
+                                  IconButton(
+                                    icon: const Icon(Icons.download_outlined, size: 20),
+                                    onPressed: () => _startDownload(
+                                      t,
+                                      streams: ep.streams,
+                                      episodeLabel: '${season.displayName} - ${ep.displayLabel}',
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                      ],
+                            const Divider(),
+                          ],
+                        ],
+                      ),
                     ),
                 ],
               ],

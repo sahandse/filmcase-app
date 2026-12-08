@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
+import '../../core/theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -90,19 +91,14 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('FilmCase'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.search),
+            icon: const Icon(Icons.search, size: 22),
             tooltip: 'جستجو',
             onPressed: () => context.push('/search'),
           ),
           IconButton(
-            icon: const Icon(Icons.person_outline),
+            icon: const Icon(Icons.person_outline, size: 22),
             tooltip: 'پروفایل',
             onPressed: () => context.push('/profile'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: 'تنظیمات',
-            onPressed: () => context.push('/settings'),
           ),
         ],
       ),
@@ -111,46 +107,47 @@ class _HomeScreenState extends State<HomeScreen> {
               onRefresh: _load,
               child: ListView(
                 children: const [
-                  SizedBox(height: 160),
-                  Center(child: Text('داده‌ای یافت نشد')),
+                  SizedBox(height: 180),
+                  Center(child: Text('داده‌ای یافت نشد', style: TextStyle(color: AppColors.muted))),
                 ],
               ),
             )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
+                padding: const EdgeInsets.only(bottom: 24),
                 children: [
                   if (feed.banners.isNotEmpty) _BannerRow(items: feed.banners),
                   for (final s in feed.sections) _Section(title: s.title, items: s.items),
-                  const SizedBox(height: 16),
                 ],
               ),
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 0,
-        onDestinationSelected: (idx) {
-          switch (idx) {
-            case 1:
-              context.push('/movies');
-              break;
-            case 2:
-              context.push('/series');
-              break;
-            case 3:
-              context.push('/downloads');
-              break;
-            case 4:
-              context.push('/watchlist');
-              break;
-          }
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-          NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'فیلم‌ها'),
-          NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'سریال‌ها'),
-          NavigationDestination(icon: Icon(Icons.download_outlined), label: 'دانلودها'),
-          NavigationDestination(icon: Icon(Icons.bookmark_outline), label: 'لیست تماشا'),
-        ],
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppColors.border, width: 0.7)),
+        ),
+        child: NavigationBar(
+          selectedIndex: 0,
+          onDestinationSelected: (idx) {
+            switch (idx) {
+              case 1:
+                context.push('/movies');
+                break;
+              case 2:
+                context.push('/series');
+                break;
+              case 3:
+                context.push('/downloads');
+                break;
+            }
+          },
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
+            NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'فیلم‌ها'),
+            NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'سریال‌ها'),
+            NavigationDestination(icon: Icon(Icons.download_outlined), label: 'دانلودها'),
+          ],
+        ),
       ),
     );
   }
@@ -162,14 +159,15 @@ class _BannerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 200,
+      height: 204,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
         itemBuilder: (context, i) {
           final t = items[i];
+          final cardWidth = MediaQuery.of(context).size.width - 32;
           return GestureDetector(
             onTap: () {
               if (t.slug != null && t.slug!.isNotEmpty) {
@@ -177,27 +175,64 @@ class _BannerRow extends StatelessWidget {
               }
             },
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(14),
               child: Stack(
                 alignment: Alignment.bottomRight,
                 children: [
                   CachedNetworkImage(
                     imageUrl: t.backdropUrl ?? t.posterUrl ?? '',
-                    width: 300,
-                    height: 200,
+                    width: cardWidth,
+                    height: 188,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(width: 300, color: Colors.grey.shade800),
+                    errorWidget: (_, __, ___) => Container(width: cardWidth, color: AppColors.surface),
+                  ),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.78),
+                          ],
+                          stops: const [0.45, 1.0],
+                        ),
+                      ),
+                    ),
                   ),
                   if (t.displayTitle.isNotEmpty)
-                    Container(
-                      width: 300,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      color: Colors.black54,
-                      child: Text(
-                        t.displayTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    SizedBox(
+                      width: cardWidth,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.displayTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (t.year != null || t.rating != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  [
+                                    if (t.year != null) '${t.year}',
+                                    if (t.rating != null) '★ ${t.rating}',
+                                  ].join(' • '),
+                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                 ],
@@ -221,16 +256,19 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
         ),
         SizedBox(
-          height: 180,
+          height: 196,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, i) {
               final t = items[i];
               return GestureDetector(
@@ -240,27 +278,27 @@ class _Section extends StatelessWidget {
                   }
                 },
                 child: SizedBox(
-                  width: 110,
+                  width: 112,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(10),
                           child: CachedNetworkImage(
                             imageUrl: t.posterUrl ?? '',
                             fit: BoxFit.cover,
                             width: double.infinity,
-                            errorWidget: (_, __, ___) => Container(color: Colors.grey.shade800),
+                            errorWidget: (_, __, ___) => Container(color: AppColors.surface),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 6),
                       Text(
                         t.displayTitle,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 12, color: AppColors.onSurface),
                       ),
                     ],
                   ),
