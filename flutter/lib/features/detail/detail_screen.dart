@@ -74,28 +74,91 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  Future<void> _startDownload(MediaTitle t) async {
-    Map<String, dynamic>? stream;
-    for (final s in t.streams) {
+  Future<Map<String, dynamic>?> _pickStream(
+    List<Map<String, dynamic>> streams, {
+    required bool forDownload,
+  }) async {
+    final valid = streams.where((s) {
       final url = s['url']?.toString() ?? '';
-      if (url.isNotEmpty && s['downloadable'] != false) {
-        stream = s;
-        break;
-      }
+      if (url.isEmpty) return false;
+      if (forDownload) return s['downloadable'] != false && !isHlsStreamUrl(url);
+      return s['playable'] != false;
+    }).toList();
+
+    if (valid.isEmpty) return null;
+    if (valid.length == 1) return valid.first;
+
+    return showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                forDownload ? 'انتخاب کیفیت دانلود' : 'انتخاب کیفیت پخش',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+            ),
+            for (final s in valid)
+              ListTile(
+                leading: Icon(forDownload ? Icons.download : Icons.play_arrow),
+                title: Text((s['quality_label'] ?? s['quality'] ?? 'اصلی').toString()),
+                subtitle: s['audio_tag'] != null ? Text(s['audio_tag'].toString()) : null,
+                trailing: s['size'] != null ? Text(s['size'].toString()) : null,
+                onTap: () => Navigator.of(ctx).pop(s),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startPlay(MediaTitle t, {List<Map<String, dynamic>>? streams}) async {
+    final sourceStreams = streams ?? t.streams;
+    final hasAnyPlayable = sourceStreams.any(
+      (s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false,
+    );
+    if (!hasAnyPlayable) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لینک پخشی موجود نیست')),
+      );
+      return;
     }
-    if (stream == null) {
+    final stream = await _pickStream(sourceStreams, forDownload: false);
+    if (stream == null || !mounted) return;
+    final url = stream['url'].toString();
+    context.push('/player?url=${Uri.encodeComponent(url)}');
+  }
+
+  Future<void> _startDownload(
+    MediaTitle t, {
+    List<Map<String, dynamic>>? streams,
+    String? episodeLabel,
+  }) async {
+    final sourceStreams = streams ?? t.streams;
+    final hasAnyDownloadable = sourceStreams.any((s) {
+      final url = s['url']?.toString() ?? '';
+      return url.isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(url);
+    });
+    if (!hasAnyDownloadable) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('لینک دانلودی موجود نیست')),
       );
       return;
     }
+    final stream = await _pickStream(sourceStreams, forDownload: true);
+    if (stream == null) return;
+
     final url = stream['url'].toString();
     final qualityLabel = (stream['quality_label'] ?? stream['quality'] ?? 'اصلی').toString();
     final audioTag = stream['audio_tag']?.toString();
     final subtitleUrl = stream['subtitle_url']?.toString() ?? stream['subtitleUrl']?.toString();
     final entry = await _downloads.enqueueDownload(
-      title: t.displayTitle,
+      title: episodeLabel != null ? '${t.displayTitle} - $episodeLabel' : t.displayTitle,
       subtitle: t.year?.toString(),
       posterUrl: t.posterUrl,
       qualityLabel: qualityLabel,
@@ -149,24 +212,70 @@ class _DetailScreenState extends State<DetailScreen> {
                 const SizedBox(height: 8),
                 if (t.rating != null) Text('امتیاز: ${t.rating}'),
                 if (t.year != null) Text('سال: ${t.year}'),
+                if (t.runtime != null) Text('مدت زمان: ${t.runtime} دقیقه'),
+                if (t.genres.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final g in t.genres) Chip(label: Text(g.name)),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 12),
-                if (t.overview != null) Text(t.overview!),
+                if (t.overview != null && t.overview!.isNotEmpty) Text(t.overview!),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () => context.push('/player?url=${Uri.encodeComponent(t.posterUrl ?? '')}'),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('پخش'),
+                if (t.streams.isNotEmpty || t.seasons.isEmpty)
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => _startPlay(t),
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('پخش'),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton.icon(
+                        onPressed: () => _startDownload(t),
+                        icon: const Icon(Icons.download),
+                        label: const Text('دانلود'),
+                      ),
+                    ],
+                  ),
+                if (t.seasons.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Text('فصل‌ها و قسمت‌ها', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  for (final season in t.seasons)
+                    ExpansionTile(
+                      title: Text(season.displayName),
+                      initiallyExpanded: t.seasons.length == 1,
+                      children: [
+                        for (final ep in season.episodes)
+                          ListTile(
+                            title: Text(ep.displayLabel),
+                            subtitle: ep.name != null && ep.name!.isNotEmpty ? Text(ep.name!) : null,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.play_arrow),
+                                  onPressed: () => _startPlay(t, streams: ep.streams),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.download),
+                                  onPressed: () => _startDownload(
+                                    t,
+                                    streams: ep.streams,
+                                    episodeLabel: '${season.displayName} - ${ep.displayLabel}',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      onPressed: () => _startDownload(t),
-                      icon: const Icon(Icons.download),
-                      label: const Text('دانلود'),
-                    ),
-                  ],
-                ),
+                ],
               ],
             ),
           ),

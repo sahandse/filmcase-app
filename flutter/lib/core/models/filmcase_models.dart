@@ -35,6 +35,81 @@ class Genre {
       );
 }
 
+class MediaEpisode {
+  MediaEpisode({
+    required this.id,
+    this.number,
+    this.label,
+    this.name,
+    this.stillUrl,
+    this.streams = const [],
+  });
+
+  final int id;
+  final int? number;
+  final String? label;
+  final String? name;
+  final String? stillUrl;
+  final List<Map<String, dynamic>> streams;
+
+  String get displayLabel {
+    final lbl = label?.trim();
+    if (lbl != null && lbl.isNotEmpty) return lbl;
+    if (number != null) return 'قسمت $number';
+    return name ?? 'قسمت';
+  }
+
+  factory MediaEpisode.fromJson(Map<String, dynamic> json) => MediaEpisode(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        number: (json['number'] as num?)?.toInt(),
+        label: json['label']?.toString(),
+        name: json['name']?.toString(),
+        stillUrl: json['still_url']?.toString(),
+        streams: MediaTitle.parseStreams(json['streams']),
+      );
+}
+
+class MediaSeason {
+  MediaSeason({
+    required this.id,
+    this.number,
+    this.name,
+    this.year,
+    this.episodes = const [],
+  });
+
+  final int id;
+  final int? number;
+  final String? name;
+  final int? year;
+  final List<MediaEpisode> episodes;
+
+  String get displayName {
+    final n = name?.trim();
+    if (n != null && n.isNotEmpty) return n;
+    return 'فصل ${number ?? 1}';
+  }
+
+  factory MediaSeason.fromJson(Map<String, dynamic> json) {
+    final epsRaw = json['episodes'];
+    final episodes = <MediaEpisode>[];
+    if (epsRaw is List) {
+      for (final e in epsRaw) {
+        if (e is Map) {
+          episodes.add(MediaEpisode.fromJson(Map<String, dynamic>.from(e)));
+        }
+      }
+    }
+    return MediaSeason(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      number: (json['number'] as num?)?.toInt(),
+      name: json['name']?.toString(),
+      year: (json['year'] as num?)?.toInt(),
+      episodes: episodes,
+    );
+  }
+}
+
 class MediaTitle {
   MediaTitle({
     this.id,
@@ -51,6 +126,7 @@ class MediaTitle {
     this.runtime,
     this.status,
     this.streams = const [],
+    this.seasons = const [],
   });
 
   final int? id;
@@ -67,6 +143,7 @@ class MediaTitle {
   final int? runtime;
   final String? status;
   final List<Map<String, dynamic>> streams;
+  final List<MediaSeason> seasons;
 
   String get displayTitle => title ?? originalTitle ?? '';
 
@@ -75,26 +152,52 @@ class MediaTitle {
     final genres = <Genre>[];
     if (genresRaw is List) {
       for (final g in genresRaw) {
-        if (g is Map<String, dynamic>) genres.add(Genre.fromJson(g));
-        if (g is Map) genres.add(Genre.fromJson(Map<String, dynamic>.from(g)));
+        if (g is Map) {
+          genres.add(Genre.fromJson(Map<String, dynamic>.from(g)));
+        }
+      }
+    }
+    final seasonsRaw = json['seasons'];
+    final seasons = <MediaSeason>[];
+    if (seasonsRaw is List) {
+      for (final s in seasonsRaw) {
+        if (s is Map) {
+          seasons.add(MediaSeason.fromJson(Map<String, dynamic>.from(s)));
+        }
       }
     }
     return MediaTitle(
       id: (json['id'] as num?)?.toInt(),
       slug: json['slug']?.toString() ?? json['id']?.toString(),
       title: json['title']?.toString() ?? json['name']?.toString(),
-      originalTitle: json['original_title']?.toString() ?? json['originalTitle']?.toString(),
+      originalTitle: json['original_name']?.toString() ??
+          json['original_title']?.toString() ??
+          json['originalTitle']?.toString(),
       type: json['type']?.toString() ?? json['media_type']?.toString(),
-      posterUrl: json['poster']?.toString() ?? json['poster_url']?.toString() ?? json['image']?.toString(),
-      backdropUrl: json['backdrop']?.toString() ?? json['backdrop_url']?.toString() ?? json['cover']?.toString(),
-      rating: (json['rating'] as num?)?.toDouble() ?? (json['vote_average'] as num?)?.toDouble(),
-      year: (json['year'] as num?)?.toInt() ?? _parseYear(json['release_date']?.toString() ?? json['first_air_date']?.toString()),
+      posterUrl: json['poster_url']?.toString() ??
+          json['poster']?.toString() ??
+          json['image']?.toString(),
+      backdropUrl: json['backdrop_url']?.toString() ??
+          json['backdrop']?.toString() ??
+          json['cover']?.toString(),
+      rating: _parseDouble(json['score'] ?? json['rating'] ?? json['vote_average']),
+      year: (json['year'] as num?)?.toInt() ??
+          _parseYear(json['release_date']?.toString() ?? json['first_air_date']?.toString()),
       genres: genres,
-      overview: json['overview']?.toString() ?? json['description']?.toString(),
+      overview: json['synopsis']?.toString() ??
+          json['overview']?.toString() ??
+          json['description']?.toString(),
       runtime: (json['runtime'] as num?)?.toInt(),
       status: json['status']?.toString(),
-      streams: _parseStreams(json['streams']),
+      streams: parseStreams(json['streams']),
+      seasons: seasons,
     );
+  }
+
+  static double? _parseDouble(dynamic v) {
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v);
+    return null;
   }
 
   static int? _parseYear(String? s) {
@@ -102,17 +205,27 @@ class MediaTitle {
     return int.tryParse(s.substring(0, 4));
   }
 
-  static List<Map<String, dynamic>> _parseStreams(dynamic raw) {
+  static List<Map<String, dynamic>> parseStreams(dynamic raw) {
     final out = <Map<String, dynamic>>[];
     if (raw is List) {
       for (final e in raw) {
         if (e is Map) out.add(Map<String, dynamic>.from(e));
       }
     } else if (raw is Map) {
-      for (final v in raw.values) {
+      for (final entry in raw.entries) {
+        final variant = entry.key.toString();
+        final v = entry.value;
         if (v is List) {
           for (final e in v) {
-            if (e is Map) out.add(Map<String, dynamic>.from(e));
+            if (e is Map) {
+              final item = Map<String, dynamic>.from(e);
+              item.putIfAbsent('variant', () => variant);
+              item.putIfAbsent(
+                'audio_tag',
+                () => variant == 'dub' ? 'دوبله فارسی' : (variant == 'sub' ? 'زیرنویس' : variant),
+              );
+              out.add(item);
+            }
           }
         }
       }
@@ -149,8 +262,20 @@ class HomeFeed {
   final List<HomeSection> sections;
   final Map<String, dynamic>? raw;
 
+  static const Map<String, String> _knownSectionTitles = {
+    'movies': 'فیلم‌ها',
+    'series': 'سریال‌ها',
+    'dubbed': 'دوبله فارسی',
+    'subtitled': 'زیرنویس فارسی',
+    'top_rated': 'برترین‌ها',
+  };
+
   factory HomeFeed.fromJson(dynamic json) {
-    final map = json is Map<String, dynamic> ? json : (json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{});
+    final root = json is Map<String, dynamic>
+        ? json
+        : (json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{});
+    final map = root['data'] is Map ? Map<String, dynamic>.from(root['data'] as Map) : root;
+
     final bannersRaw = map['banners'] ?? map['slider'] ?? map['featured'];
     final banners = <MediaTitle>[];
     if (bannersRaw is List) {
@@ -158,26 +283,30 @@ class HomeFeed {
         if (b is Map) banners.add(MediaTitle.fromJson(Map<String, dynamic>.from(b)));
       }
     }
-    final sectionsRaw = map['sections'] ?? map['rows'] ?? map['data'];
+    if (banners.isEmpty && map['spotlight'] is Map) {
+      banners.add(MediaTitle.fromJson(Map<String, dynamic>.from(map['spotlight'] as Map)));
+    }
+
+    final sectionsRaw = map['sections'] ?? map['rows'];
     final sections = <HomeSection>[];
     if (sectionsRaw is List) {
       for (final s in sectionsRaw) {
         if (s is Map) sections.add(HomeSection.fromJson(Map<String, dynamic>.from(s)));
-        if (s is List) {
-          // fallback: treat as items
-        }
       }
     }
-    // If API returns top-level lists keyed by category
+
+    // If API returns top-level lists keyed by category (e.g. movies, series, dubbed, subtitled, top_rated)
     if (sections.isEmpty) {
       for (final entry in map.entries) {
+        if (entry.key == 'genres' || entry.key == 'latest_episodes') continue;
         if (entry.value is List) {
           final items = <MediaTitle>[];
           for (final it in entry.value as List) {
             if (it is Map) items.add(MediaTitle.fromJson(Map<String, dynamic>.from(it)));
           }
           if (items.isNotEmpty) {
-            sections.add(HomeSection(title: entry.key, items: items));
+            final sectionTitle = _knownSectionTitles[entry.key] ?? entry.key;
+            sections.add(HomeSection(title: sectionTitle, type: entry.key, items: items));
           }
         }
       }
@@ -224,10 +353,13 @@ class PaginatedTitles {
         if (it is Map) items.add(MediaTitle.fromJson(Map<String, dynamic>.from(it)));
       }
     }
+    final meta = map['meta'] is Map ? Map<String, dynamic>.from(map['meta'] as Map) : null;
     return PaginatedTitles(
       items: items,
       nextPageUrl: map['next_page_url']?.toString() ?? map['nextPageUrl']?.toString() ?? map['next']?.toString(),
-      page: (map['page'] as num?)?.toInt() ?? (map['current_page'] as num?)?.toInt(),
+      page: (meta?['current_page'] as num?)?.toInt() ??
+          (map['page'] as num?)?.toInt() ??
+          (map['current_page'] as num?)?.toInt(),
     );
   }
 }

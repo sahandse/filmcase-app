@@ -18,6 +18,8 @@ class DownloadRepository {
   final List<DownloadEntry> _entries = [];
   final StreamController<List<DownloadEntry>> _controller =
       StreamController<List<DownloadEntry>>.broadcast();
+  bool _loaded = false;
+  int _idSeq = 0;
 
   static const String _prefsKey = 'filmcase_downloads';
 
@@ -25,22 +27,27 @@ class DownloadRepository {
   List<DownloadEntry> get current => List.unmodifiable(_entries);
 
   Future<void> loadPersistedAndSync() async {
-    final raw = _prefs.getString(_prefsKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        final arr = jsonDecode(raw) as List<dynamic>;
-        _entries
-          ..clear()
-          ..addAll(arr
-              .whereType<Map>()
-              .map((e) => DownloadEntry.fromJson(Map<String, dynamic>.from(e))));
-      } catch (_) {}
-    }
-    await syncStatuses();
-    for (final e in List<DownloadEntry>.from(_entries)) {
-      if (e.status == DownloadStatus.running) {
-        unawaited(startDownload(e.id));
+    if (!_loaded) {
+      _loaded = true;
+      final raw = _prefs.getString(_prefsKey);
+      if (raw != null && raw.isNotEmpty) {
+        try {
+          final arr = jsonDecode(raw) as List<dynamic>;
+          _entries
+            ..clear()
+            ..addAll(arr
+                .whereType<Map>()
+                .map((e) => DownloadEntry.fromJson(Map<String, dynamic>.from(e))));
+        } catch (_) {}
       }
+      await syncStatuses();
+      for (final e in List<DownloadEntry>.from(_entries)) {
+        if (e.status == DownloadStatus.running) {
+          unawaited(startDownload(e.id));
+        }
+      }
+    } else {
+      await syncStatuses();
     }
     _emit();
   }
@@ -327,7 +334,7 @@ class DownloadRepository {
     return s;
   }
 
-  String _uuid() => DateTime.now().microsecondsSinceEpoch.toString();
+  String _uuid() => '${DateTime.now().microsecondsSinceEpoch}_${_idSeq++}';
 
   Future<bool> _isMeteredNetwork() async {
     try {

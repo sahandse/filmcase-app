@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -20,18 +18,11 @@ class DownloadsScreen extends StatefulWidget {
 class _DownloadsScreenState extends State<DownloadsScreen> {
   late final DownloadRepository _repo = sl<DownloadRepository>();
   DownloadListFilter _filter = DownloadListFilter.all;
-  StreamSubscription? _sub;
 
   @override
   void initState() {
     super.initState();
     _repo.loadPersistedAndSync();
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
   }
 
   List<DownloadEntry> _filtered(List<DownloadEntry> entries) {
@@ -223,7 +214,13 @@ class _DownloadCard extends StatelessWidget {
                           onPressed: entry.status == DownloadStatus.paused ? onResume : onPause,
                           child: Text(entry.status == DownloadStatus.paused ? 'ادامه' : 'توقف'),
                         ),
-                      Text('${entry.progressPercent}%${entry.totalBytes > 0 ? ' (${formatBytes(entry.downloadedBytes)} / ${formatBytes(entry.totalBytes)})' : ''}'),
+                      Flexible(
+                        child: Text(
+                          '${entry.progressPercent}%${entry.totalBytes > 0 ? ' (${formatBytes(entry.downloadedBytes)} / ${formatBytes(entry.totalBytes)})' : ''}',
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                        ),
+                      ),
                     ],
                   ),
                   if (entry.totalBytes > 0)

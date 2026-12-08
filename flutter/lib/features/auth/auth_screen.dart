@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/di/service_locator.dart';
 import 'auth_repository.dart';
@@ -39,7 +40,11 @@ class _AuthScreenState extends State<AuthScreen> {
         await _repo.register(_name.text.trim(), _email.text.trim(), _password.text);
       }
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      if (context.canPop()) {
+        context.pop(true);
+      } else {
+        context.go('/home');
+      }
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -76,6 +81,10 @@ class _AuthScreenState extends State<AuthScreen> {
             TextButton(
               onPressed: _loading ? null : () => setState(() => _isLogin = !_isLogin),
               child: Text(_isLogin ? 'حساب ندارید؟ ثبت‌نام' : 'حساب دارید؟ ورود'),
+            ),
+            TextButton(
+              onPressed: _loading ? null : () => context.go('/home'),
+              child: const Text('ادامه به عنوان مهمان'),
             ),
           ],
         ),

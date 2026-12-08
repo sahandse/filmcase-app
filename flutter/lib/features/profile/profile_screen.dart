@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,6 +15,8 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   String? _name;
+  String? _email;
+  bool _loggedIn = false;
 
   @override
   void initState() {
@@ -22,8 +26,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _load() async {
     final storage = sl<AuthStorage>();
+    final token = await storage.readToken();
+    final raw = storage.readUserJson();
+    String? name;
+    String? email;
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          name = decoded['name']?.toString();
+          email = decoded['email']?.toString();
+        }
+      } catch (_) {}
+    }
+    if (!mounted) return;
     setState(() {
-      _name = storage.readUserJson();
+      _loggedIn = token != null && token.isNotEmpty;
+      _name = (name != null && name.isNotEmpty) ? name : null;
+      _email = (email != null && email.isNotEmpty) ? email : null;
     });
   }
 
@@ -42,9 +62,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('کاربر: ${_name ?? '-'}'),
+            Text('کاربر: ${_name ?? (_loggedIn ? 'کاربر' : 'مهمان')}'),
+            if (_email != null) ...[
+              const SizedBox(height: 8),
+              Text('ایمیل: $_email'),
+            ],
             const SizedBox(height: 24),
-            ElevatedButton(onPressed: _logout, child: const Text('خروج')),
+            if (_loggedIn)
+              ElevatedButton(onPressed: _logout, child: const Text('خروج'))
+            else
+              ElevatedButton(
+                onPressed: () => context.go('/auth'),
+                child: const Text('ورود / ثبت‌نام'),
+              ),
           ],
         ),
       ),
