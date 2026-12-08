@@ -8,10 +8,12 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import com.example.core.ApiClient
 import com.example.core.NetworkMonitor
@@ -94,6 +96,11 @@ private object FilmCaseServiceLocator {
 }
 
 class MainActivity : ComponentActivity() {
+    // Hold requests that can arrive again while the app is already running (the activity
+    // is singleTop). They live across onNewIntent so the UI reacts to the newest one.
+    private val pendingSearchQuery = mutableStateOf<String?>(null)
+    private val pendingDeepLinkKey = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -105,8 +112,8 @@ class MainActivity : ComponentActivity() {
         val downloadRepository = FilmCaseServiceLocator.provideDownloadRepository(applicationContext)
         val userLibrary = FilmCaseServiceLocator.provideUserLibrary(applicationContext)
         val networkMonitor = FilmCaseServiceLocator.provideNetworkMonitor(applicationContext)
-        val deepLinkKey = extractDeepLinkKey(intent)
-        val initialSearchQuery = extractSearchQuery(intent)
+        pendingDeepLinkKey.value = extractDeepLinkKey(intent)
+        pendingSearchQuery.value = extractSearchQuery(intent)
         lifecycleScope.launch {
             userLibrary.loadAll()
             val notificationsEnabled = userLibrary.preferences.value.newEpisodesNotifications
@@ -123,8 +130,9 @@ class MainActivity : ComponentActivity() {
                     downloadRepository = downloadRepository,
                     userLibrary = userLibrary,
                     networkMonitor = networkMonitor,
-                    initialDeepLinkKey = deepLinkKey,
-                    initialSearchQuery = initialSearchQuery
+                    initialDeepLinkKey = pendingDeepLinkKey.value,
+                    initialSearchQuery = pendingSearchQuery.value,
+                    onSearchQueryConsumed = { pendingSearchQuery.value = null }
                 )
             }
         }
@@ -141,11 +149,22 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // The activity is singleTop, so a search or a link fired while the app is open
+        // arrives here instead of a fresh onCreate.
+        extractSearchQuery(intent)?.let { pendingSearchQuery.value = it }
+        extractDeepLinkKey(intent)?.let { pendingDeepLinkKey.value = it }
     }
 
     private fun extractSearchQuery(intent: Intent?): String? {
-        if (intent?.action != Intent.ACTION_SEARCH) return null
-        return intent.getStringExtra(SearchManager.QUERY)
+        val action = intent?.action ?: return null
+        if (action != Intent.ACTION_SEARCH &&
+            action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH
+        ) {
+            return null
+        }
+        val query = intent.getStringExtra(SearchManager.QUERY)
+            ?: intent.getStringExtra(Intent.EXTRA_TEXT)
+        return query?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun extractDeepLinkKey(intent: Intent?): String? {

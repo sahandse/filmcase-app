@@ -176,7 +176,8 @@ fun FilmCaseApp(
     userLibrary: UserLibraryRepository,
     networkMonitor: NetworkMonitor,
     initialDeepLinkKey: String? = null,
-    initialSearchQuery: String? = null
+    initialSearchQuery: String? = null,
+    onSearchQueryConsumed: () -> Unit = {}
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -268,10 +269,23 @@ fun FilmCaseApp(
     }
 
     LaunchedEffect(initialSearchQuery) {
-        if (!initialSearchQuery.isNullOrBlank()) {
+        val query = initialSearchQuery
+        if (!query.isNullOrBlank()) {
             selectTab(NavRoutes.ROUTE_SEARCH)
-            searchViewModel.onQueryChange(initialSearchQuery)
+            searchViewModel.onQueryChange(query)
+            // Hand the request back so the same query can be sent again later.
+            onSearchQueryConsumed()
         }
+    }
+
+    // The startup link is consumed by the splash flow. A link that arrives later (activity
+    // is singleTop) replaces it, so route the new one instead of dropping it.
+    var handledDeepLinkKey by remember { mutableStateOf(initialDeepLinkKey) }
+    LaunchedEffect(initialDeepLinkKey) {
+        val key = initialDeepLinkKey ?: return@LaunchedEffect
+        if (key == handledDeepLinkKey) return@LaunchedEffect
+        handledDeepLinkKey = key
+        openDetail(MediaTitle(id = key, slug = key))
     }
 
     val tabContentModifier = if (showOfflineBanner) Modifier else Modifier.statusBarsPadding()
