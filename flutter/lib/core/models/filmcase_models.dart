@@ -50,6 +50,7 @@ class MediaTitle {
     this.overview,
     this.runtime,
     this.status,
+    this.streams = const [],
   });
 
   final int? id;
@@ -65,6 +66,7 @@ class MediaTitle {
   final String? overview;
   final int? runtime;
   final String? status;
+  final List<Map<String, dynamic>> streams;
 
   String get displayTitle => title ?? originalTitle ?? '';
 
@@ -91,12 +93,31 @@ class MediaTitle {
       overview: json['overview']?.toString() ?? json['description']?.toString(),
       runtime: (json['runtime'] as num?)?.toInt(),
       status: json['status']?.toString(),
+      streams: _parseStreams(json['streams']),
     );
   }
 
   static int? _parseYear(String? s) {
     if (s == null || s.length < 4) return null;
     return int.tryParse(s.substring(0, 4));
+  }
+
+  static List<Map<String, dynamic>> _parseStreams(dynamic raw) {
+    final out = <Map<String, dynamic>>[];
+    if (raw is List) {
+      for (final e in raw) {
+        if (e is Map) out.add(Map<String, dynamic>.from(e));
+      }
+    } else if (raw is Map) {
+      for (final v in raw.values) {
+        if (v is List) {
+          for (final e in v) {
+            if (e is Map) out.add(Map<String, dynamic>.from(e));
+          }
+        }
+      }
+    }
+    return out;
   }
 }
 

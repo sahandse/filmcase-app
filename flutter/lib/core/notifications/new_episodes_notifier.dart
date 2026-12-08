@@ -75,7 +75,7 @@ void newEpisodesCallbackDispatcher() {
 
 Future<void> _showNotification(List<String> fresh) async {
   final plugin = FlutterLocalNotificationsPlugin();
-  const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const androidInit = AndroidInitializationSettings('@android:drawable/ic_dialog_info');
   await plugin.initialize(const InitializationSettings(android: androidInit));
 
   final androidPlugin = plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();

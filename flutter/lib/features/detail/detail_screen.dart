@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_client.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
+import '../downloads/download_repository.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, this.slug});
@@ -17,6 +18,7 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   late final ApiClient _api = sl<ApiClient>();
+  late final DownloadRepository _downloads = sl<DownloadRepository>();
   MediaTitle? _title;
   bool _loading = true;
   String? _error;
@@ -72,6 +74,39 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
+  Future<void> _startDownload(MediaTitle t) async {
+    Map<String, dynamic>? stream;
+    for (final s in t.streams) {
+      final url = s['url']?.toString() ?? '';
+      if (url.isNotEmpty && s['downloadable'] != false) {
+        stream = s;
+        break;
+      }
+    }
+    if (stream == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لینک دانلودی موجود نیست')),
+      );
+      return;
+    }
+    final url = stream['url'].toString();
+    final qualityLabel = (stream['quality_label'] ?? stream['quality'] ?? 'اصلی').toString();
+    final audioTag = stream['audio_tag']?.toString();
+    final entry = await _downloads.enqueueDownload(
+      title: t.displayTitle,
+      subtitle: t.year?.toString(),
+      posterUrl: t.posterUrl,
+      qualityLabel: qualityLabel,
+      audioTag: audioTag,
+      sourceUrl: url,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(entry != null ? 'دانلود شروع شد' : 'دانلود ناموفق')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -115,10 +150,20 @@ class _DetailScreenState extends State<DetailScreen> {
                 const SizedBox(height: 12),
                 if (t.overview != null) Text(t.overview!),
                 const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: () => context.push('/player?url=${Uri.encodeComponent(t.posterUrl ?? '')}'),
-                  icon: const Icon(Icons.play_arrow),
-                  label: const Text('پخش'),
+                Row(
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => context.push('/player?url=${Uri.encodeComponent(t.posterUrl ?? '')}'),
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('پخش'),
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton.icon(
+                      onPressed: () => _startDownload(t),
+                      icon: const Icon(Icons.download),
+                      label: const Text('دانلود'),
+                    ),
+                  ],
                 ),
               ],
             ),
