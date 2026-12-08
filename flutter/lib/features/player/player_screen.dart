@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
@@ -22,7 +24,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _init() async {
     final url = widget.url;
     if (url == null || url.isEmpty) return;
-    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    VideoPlayerController controller;
+    if (url.startsWith('/') || url.startsWith('file:')) {
+      controller = VideoPlayerController.file(File(url.replaceFirst('file://', '')));
+    } else {
+      controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    }
     await controller.initialize();
     final chewie = ChewieController(
       videoPlayerController: controller,

@@ -41,6 +41,8 @@ dependencies:
   flutter_downloader: ^1.11.8
   permission_handler: ^11.3.1
   workmanager: ^0.10.0
+  path_provider: ^2.1.4
+  flutter_local_notifications: ^17.2.2
 
   # HTML scraping (IMDb)
   html: ^0.15.4

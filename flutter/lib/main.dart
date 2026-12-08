@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'core/di/service_locator.dart';
+import 'core/notifications/new_episodes_notifier.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await setupLocator();
+  await NewEpisodesNotifier.init();
   runApp(const FilmCaseApp());
 }
 
