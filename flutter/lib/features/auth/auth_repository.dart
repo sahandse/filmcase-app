@@ -1,0 +1,98 @@
+import 'dart:convert';
+
+import '../../core/api/api_client.dart';
+import '../../core/storage/auth_storage.dart';
+
+class AuthUser {
+  AuthUser({required this.id, required this.name, required this.email});
+  final int id;
+  final String name;
+  final String email;
+
+  factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        name: (json['name'] ?? '').toString(),
+        email: (json['email'] ?? '').toString(),
+      );
+}
+
+class AuthRepository {
+  AuthRepository({required ApiClient api, required AuthStorage storage})
+      : _api = api,
+        _storage = storage;
+
+  final ApiClient _api;
+  final AuthStorage _storage;
+
+  Future<String?> token() => _storage.readToken();
+  Future<bool> isLoggedIn() async => (await token())?.isNotEmpty == true;
+
+  Future<AuthUser> login(String email, String password) async {
+    final resp = await _api.postRaw('/auth/login', body: {
+      'email': email,
+      'password': password,
+    });
+    if (!resp.isSuccessful) {
+      throw Exception(resp.errorMessage ?? 'ورود ناموفق بود');
+    }
+    return _handleAuthResponse(resp.rawBody);
+  }
+
+  Future<AuthUser> register(String name, String email, String password) async {
+    final resp = await _api.postRaw('/auth/register', body: {
+      'name': name,
+      'email': email,
+      'password': password,
+      'password_confirmation': password,
+    });
+    if (!resp.isSuccessful) {
+      throw Exception(resp.errorMessage ?? 'ثبت‌نام ناموفق بود');
+    }
+    return _handleAuthResponse(resp.rawBody);
+  }
+
+  Future<AuthUser> _handleAuthResponse(String raw) async {
+    final decoded = jsonDecode(raw);
+    final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
+    final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
+    final token = data['token']?.toString();
+    if (token != null && token.isNotEmpty) {
+      await _storage.writeToken(token);
+    }
+    final userRaw = data['user'];
+    final user = userRaw is Map
+        ? AuthUser.fromJson(Map<String, dynamic>.from(userRaw))
+        : AuthUser(id: 0, name: '', email: '');
+    await _storage.writeUserJson(jsonEncode(userRaw ?? {}));
+    return user;
+  }
+
+  Future<void> logout() async {
+    final t = await token();
+    if (t != null && t.isNotEmpty) {
+      try {
+        await _api.postRaw('/auth/logout');
+      } catch (_) {}
+    }
+    await _storage.clearToken();
+  }
+
+  Future<AuthUser?> me() async {
+    final t = await token();
+    if (t == null || t.isEmpty) return null;
+    try {
+      final resp = await _api.getRaw('/auth/me');
+      if (!resp.isSuccessful) return null;
+      final decoded = jsonDecode(resp.rawBody);
+      final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
+      final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
+      final userRaw = data['user'] ?? data;
+      if (userRaw is Map) {
+        return AuthUser.fromJson(Map<String, dynamic>.from(userRaw));
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+}

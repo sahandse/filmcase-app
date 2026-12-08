@@ -120,6 +120,88 @@ class ApiClient {
     return result;
   }
 
+  Future<RawApiResponse> postRaw(
+    String pathOrUrl, {
+    Map<String, dynamic>? body,
+    Map<String, String> queryParams = const {},
+    String? recordKey,
+  }) async {
+    final start = DateTime.now().millisecondsSinceEpoch;
+    final endpointKey = recordKey ?? _normalizeEndpointKey(pathOrUrl, queryParams);
+    String fullUrl = _buildUrl(pathOrUrl);
+
+    RawApiResponse result;
+    try {
+      final response = await _dio.post<String>(
+        fullUrl,
+        data: body,
+        queryParameters: queryParams.isEmpty ? null : queryParams,
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+      final elapsed = DateTime.now().millisecondsSinceEpoch - start;
+      final rawBody = response.data ?? '';
+      String pretty = rawBody;
+      try {
+        pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(rawBody));
+      } catch (_) {}
+      result = RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: response.requestOptions.uri.toString(),
+        statusCode: response.statusCode ?? 0,
+        durationMs: elapsed,
+        rawBody: rawBody,
+        prettyBody: pretty,
+        errorMessage: (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300
+            ? null
+            : 'خطای سرور (${response.statusCode}). لطفاً دوباره تلاش کنید.',
+      );
+    } on DioException catch (e) {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - start;
+      String msg;
+      switch (e.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+          msg = 'پاسخ‌دهی سرور بیش از حد طول کشید. دوباره تلاش کنید.';
+          break;
+        case DioExceptionType.connectionError:
+          msg = 'اتصال اینترنت برقرار نیست یا آدرس سرور در دسترس نمی‌باشد.';
+          break;
+        default:
+          msg = e.message ?? 'خطای شبکه';
+      }
+      result = RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: fullUrl,
+        statusCode: e.response?.statusCode ?? 0,
+        durationMs: elapsed,
+        rawBody: e.response?.data?.toString() ?? '',
+        prettyBody: '',
+        errorMessage: msg,
+      );
+    } catch (e) {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - start;
+      result = RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: fullUrl,
+        statusCode: 0,
+        durationMs: elapsed,
+        rawBody: '',
+        prettyBody: '',
+        errorMessage: 'خطای غیرمنتظره: ${e.toString()}',
+      );
+    }
+
+    final current = Map<String, RawApiResponse>.from(rawResponses.value);
+    current.remove(endpointKey);
+    current[endpointKey] = result;
+    while (current.length > 12) {
+      current.remove(current.keys.first);
+    }
+    rawResponses.value = current;
+    return result;
+  }
+
   Future<T> getJson<T>(
     String path, {
     Map<String, String> queryParams = const {},
