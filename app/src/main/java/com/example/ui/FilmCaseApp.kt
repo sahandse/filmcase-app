@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Badge
@@ -300,10 +301,13 @@ fun FilmCaseApp(
 
         Row(modifier = Modifier.fillMaxSize().padding(if (isTv) 32.dp else 0.dp)) {
             if (showChrome && useRail) {
+                // Kelaket-style rail: icon-only on TV, selected item gets a filled
+                // blue-tinted rounded square, no divider against the page.
                 NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                     modifier = Modifier
                         .fillMaxHeight()
+                        .width(if (isTv) 96.dp else 80.dp)
                         .statusBarsPadding()
                 ) {
                     TopLevelTabs.forEach { tab ->
@@ -318,11 +322,13 @@ fun FilmCaseApp(
                                     activeDownloadCount = downloadsState.activeCount
                                 )
                             },
-                            label = {
-                                Text(
-                                    text = stringResource(tab.labelRes),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
+                            label = if (isTv) null else {
+                                {
+                                    Text(
+                                        text = stringResource(tab.labelRes),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
                             },
                             colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -333,11 +339,6 @@ fun FilmCaseApp(
                             ),
                             modifier = (Modifier
                                 .testTag(tab.testTag)
-                                .border(
-                                    width = if (selected) 2.dp else 0.dp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
                             ).then(
                                 if (isTv && tab == TopLevelTabs.first()) {
                                     Modifier.focusRequester(firstTabFocusRequester)
@@ -347,11 +348,34 @@ fun FilmCaseApp(
                             )
                         )
                     }
+                    if (isTv) {
+                        Spacer(Modifier.weight(1f))
+                        NavigationRailItem(
+                            selected = currentRoute == NavRoutes.ROUTE_PROFILE,
+                            onClick = { navController.navigate(NavRoutes.ROUTE_PROFILE) },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = stringResource(R.string.profile_title),
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            },
+                            label = null,
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                    }
                 }
-                VerticalDivider(
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                if (!isTv) {
+                    VerticalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
             }
 
             Scaffold(
@@ -898,6 +922,10 @@ private fun TabIconWithOptionalBadge(
             Icon(imageVector = iconVector, contentDescription = desc)
         }
     } else {
-        Icon(imageVector = iconVector, contentDescription = desc)
+        Icon(
+            imageVector = iconVector,
+            contentDescription = desc,
+            modifier = Modifier.size(if (LocalTvMode.current) 30.dp else 24.dp)
+        )
     }
 }

@@ -58,7 +58,7 @@ import com.example.data.model.AppConfig
 import com.example.ui.components.CardShape
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.rememberSecretTapTrigger
-import com.example.ui.theme.FilmCaseOrange
+import com.example.ui.theme.FilmCaseBlue
 import com.example.ui.viewmodel.SplashUiState
 import com.example.ui.viewmodel.SplashViewModel
 
@@ -120,7 +120,7 @@ fun SplashScreen(
                                 drawCircle(
                                     brush = Brush.radialGradient(
                                         colors = listOf(
-                                            FilmCaseOrange.copy(alpha = 0.22f),
+                                            FilmCaseBlue.copy(alpha = 0.22f),
                                             Color.Transparent
                                         ),
                                         center = Offset(size.width / 2f, size.height / 2f),

@@ -175,13 +175,17 @@ fun SearchScreen(
             .background(MaterialTheme.colorScheme.background)
             .padding(if (isTv) 24.dp else 0.dp)
     ) {
-        Text(
-            text = stringResource(R.string.nav_search),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-        )
+        if (!isTv) {
+            Text(
+                text = stringResource(R.string.nav_search),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+            )
+        } else {
+            Spacer(Modifier.height(20.dp))
+        }
 
         OutlinedTextField(
             value = state.query,
@@ -193,12 +197,31 @@ fun SearchScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
+            leadingIcon = if (isTv) {
+                {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
+            } else {
+                {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,7 +259,7 @@ fun SearchScreen(
                 }
             },
             singleLine = true,
-            shape = CardShape,
+            shape = RoundedCornerShape(14.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onBackground
             ),
@@ -254,7 +277,8 @@ fun SearchScreen(
             }),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = if (isTv) 0.dp else 16.dp)
+                .height(if (isTv) 64.dp else 52.dp)
                 .testTag("search_input_field")
         )
 
@@ -482,6 +506,7 @@ fun SearchScreen(
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val columns = when {
+                maxWidth >= 1400.dp -> 6
                 maxWidth >= 840.dp -> 5
                 maxWidth >= 600.dp -> 4
                 else -> 3

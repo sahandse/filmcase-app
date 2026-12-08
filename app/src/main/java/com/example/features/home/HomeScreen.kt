@@ -985,7 +985,8 @@ private fun HomeRowSection(
         ) {
             Text(
                 text = row.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = if (LocalTvMode.current) MaterialTheme.typography.titleLarge
+                else MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

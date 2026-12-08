@@ -391,11 +391,13 @@ fun BrowseScreen(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val columns = when (state.viewMode) {
                         BrowseViewMode.GRID_2 -> when {
+                            maxWidth >= 1400.dp -> 5
                             maxWidth >= 840.dp -> 4
                             maxWidth >= 600.dp -> 3
                             else -> 2
                         }
                         else -> when {
+                            maxWidth >= 1400.dp -> 6
                             maxWidth >= 840.dp -> 5
                             maxWidth >= 600.dp -> 4
                             else -> 3
@@ -1114,6 +1116,7 @@ fun SeeAllScreen(
         } else {
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 val columns = when {
+                    maxWidth >= 1400.dp -> 6
                     maxWidth >= 840.dp -> 5
                     maxWidth >= 600.dp -> 4
                     else -> 3

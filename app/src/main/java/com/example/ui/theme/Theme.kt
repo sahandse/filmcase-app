@@ -15,12 +15,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 private val FilmCaseDarkColorScheme = darkColorScheme(
-    primary = FilmCaseOrange,
-    onPrimary = OnFilmCaseOrange,
-    primaryContainer = FilmCaseOrangeContainer,
-    onPrimaryContainer = OnFilmCaseOrangeContainer,
-    secondary = FilmCaseOrangePressed,
-    onSecondary = OnFilmCaseOrange,
+    primary = FilmCaseBlue,
+    onPrimary = OnFilmCaseBlue,
+    primaryContainer = FilmCaseBlueContainer,
+    onPrimaryContainer = OnFilmCaseBlueContainer,
+    secondary = FilmCaseBluePressed,
+    onSecondary = OnFilmCaseBlue,
     secondaryContainer = SurfaceElevated,
     onSecondaryContainer = TextPrimary,
     tertiary = RatingGold,
@@ -45,10 +45,10 @@ private val FilmCaseDarkColorScheme = darkColorScheme(
 )
 
 val FilmCaseShapes = Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    small = RoundedCornerShape(6.dp),
+    medium = RoundedCornerShape(10.dp),
+    large = RoundedCornerShape(14.dp),
+    extraLarge = RoundedCornerShape(20.dp)
 )
 
 @Composable
