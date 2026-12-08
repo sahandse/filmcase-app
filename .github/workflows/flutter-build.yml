@@ -32,7 +32,14 @@ jobs:
         run: flutter pub get
 
       - name: Analyze
-        run: flutter analyze
+        run: |
+          set +e
+          flutter analyze > analyze.log 2>&1
+          status=$?
+          echo '===== ANALYZE SUMMARY ====='
+          grep -nE 'error|warning|info' analyze.log | head -60
+          echo '===== END ====='
+          exit $status
 
       - name: Build debug APK
         run: flutter build apk --debug

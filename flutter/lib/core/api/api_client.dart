@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import '../errors/app_error.dart';
 import '../models/filmcase_models.dart';
 import '../storage/auth_storage.dart';
 import 'api_constants.dart';
