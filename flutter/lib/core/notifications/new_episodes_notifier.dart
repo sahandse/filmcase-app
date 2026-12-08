@@ -8,7 +8,6 @@ import 'package:workmanager/workmanager.dart';
 import '../api/api_constants.dart';
 
 const String _prefKeyToggle = 'filmcase_new_episodes_notifications';
-const String _prefsName = 'filmcase_notifications';
 const String _keySeenIds = 'seen_episode_ids';
 const String _channelId = 'new_episodes';
 const String _workName = 'filmcase_new_episodes_check';
@@ -19,25 +18,25 @@ void newEpisodesCallbackDispatcher() {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!(prefs.getBool(_prefKeyToggle) ?? true)) {
-        return Future.value(true);
+        return true;
       }
 
-      final dio = Dio(BaseOptions(
+      final dio = Dio(const BaseOptions(
         connectTimeout: Duration(seconds: ApiConstants.connectTimeoutSeconds),
         receiveTimeout: Duration(seconds: ApiConstants.readTimeoutSeconds),
       ));
       final response = await dio.get<String>(
         '${ApiConstants.baseApiUrl}${ApiConstants.endpointHome}',
-        options: Options(headers: {'Accept': 'application/json'}),
+        options: Options(headers: const {'Accept': 'application/json'}),
       );
       final body = response.data ?? '';
-      if (body.isEmpty) return Future.value(true);
+      if (body.isEmpty) return true;
 
       final decoded = jsonDecode(body);
       final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
       final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
       final episodes = data['latest_episodes'];
-      if (episodes is! List) return Future.value(true);
+      if (episodes is! List) return true;
 
       final seenRaw = prefs.getString(_keySeenIds);
       final seen = (seenRaw == null || seenRaw.isEmpty)
@@ -64,13 +63,13 @@ void newEpisodesCallbackDispatcher() {
 
       await prefs.setString(_keySeenIds, ids.take(60).join(','));
 
-      if (fresh.isEmpty) return Future.value(true);
+      if (fresh.isEmpty) return true;
 
       await _showNotification(fresh);
     } catch (_) {
       // retry not critical
     }
-    return Future.value(true);
+    return true;
   });
 }
 
@@ -92,18 +91,17 @@ Future<void> _showNotification(List<String> fresh) async {
 
   final lines = fresh.take(4).toList();
   final title = fresh.length == 1 ? 'قسمت جدید منتشر شد' : '${fresh.length} قسمت جدید منتشر شد';
-  final body = lines.join('\n');
 
   await plugin.show(
     4101,
     title,
-    lines.isNotEmpty ? lines.first : body,
+    lines.isNotEmpty ? lines.first : title,
     NotificationDetails(
       android: AndroidNotificationDetails(
         _channelId,
         'قسمت‌های تازه',
         channelDescription: 'اطلاع از انتشار قسمت‌های جدید سریال‌ها',
-        styleInformation: BigTextStyleInformation(body),
+        styleInformation: BigTextStyleInformation(lines.join('\n')),
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       ),

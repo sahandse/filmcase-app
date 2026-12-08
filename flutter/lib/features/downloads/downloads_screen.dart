@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -73,10 +72,6 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         initialData: _repo.current,
         builder: (context, snapshot) {
           final entries = snapshot.data ?? const <DownloadEntry>[];
-          final activeCount = entries.where((e) =>
-              e.status == DownloadStatus.pending ||
-              e.status == DownloadStatus.running ||
-              e.status == DownloadStatus.paused).length;
           final completed = entries.where((e) => e.status == DownloadStatus.completed).toList();
           final totalCompleted = completed.fold<int>(0, (s, e) => s + (e.totalBytes > 0 ? e.totalBytes : e.downloadedBytes));
           final filtered = _filtered(entries);

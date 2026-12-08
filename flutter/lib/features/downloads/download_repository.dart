@@ -332,7 +332,7 @@ class DownloadRepository {
   Future<bool> _isMeteredNetwork() async {
     try {
       final results = await Connectivity().checkConnectivity();
-      final list = results is List ? results : [results];
+      final list = results;
       final hasGood = list.any((r) {
         final s = r.toString().toLowerCase();
         return s.contains('wifi') || s.contains('ethernet');

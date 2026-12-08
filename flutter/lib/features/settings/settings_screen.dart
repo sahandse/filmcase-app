@@ -47,8 +47,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('تنظیمات')),
       body: ListView(
         children: [
-          ListTile(title: const Text('کیفیت پیش‌فرض'), subtitle: const Text('AUTO')),
-          ListTile(title: const Text('دانلود فقط با Wi-Fi'), subtitle: const Text('خاموش')),
+          const ListTile(title: Text('کیفیت پیش‌فرض'), subtitle: Text('AUTO')),
+          const ListTile(title: Text('دانلود فقط با Wi-Fi'), subtitle: Text('خاموش')),
           SwitchListTile(
             title: const Text('اعلان قسمت‌های جدید'),
             subtitle: Text(_notifications ? 'روشن' : 'خاموش'),
