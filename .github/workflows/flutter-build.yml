@@ -40,6 +40,13 @@ jobs:
           grep -i 'error' analyze.log | head -40
           echo '===== END ====='
           exit $status
+      - name: Upload analyze log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analyze-log
+          path: flutter/analyze.log
+          if-no-files-found: ignore
 
       - name: Build debug APK
         run: flutter build apk --debug
