@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
@@ -128,6 +130,8 @@ fun SearchScreen(
     }
     var selectedGenre by remember { mutableStateOf<String?>(null) }
     var minYear by remember { mutableIntStateOf(0) }
+    var showKeyboard by remember { mutableStateOf(true) }
+    var keyboardDigits by remember { mutableStateOf(false) }
 
     val availableGenres = remember(state.results) {
         state.results
@@ -279,6 +283,7 @@ fun SearchScreen(
                 .fillMaxWidth()
                 .padding(horizontal = if (isTv) 0.dp else 16.dp)
                 .height(if (isTv) 64.dp else 52.dp)
+                .onFocusChanged { if (it.isFocused && isTv) showKeyboard = true }
                 .testTag("search_input_field")
         )
 
@@ -373,7 +378,8 @@ fun SearchScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // Local Discovery Quick Presets (zero extra API calls)
+        // Local Discovery Quick Presets (zero extra API calls) — hidden on TV where
+        // the on-screen keyboard needs the vertical space (Kelaket-style search).
         val presets = listOf(
             SearchLocalPreset.ALL to stringResource(R.string.search_preset_all),
             SearchLocalPreset.HIGH_RATING to stringResource(R.string.search_preset_high_rating),
@@ -381,6 +387,7 @@ fun SearchScreen(
             SearchLocalPreset.SUBTITLED to stringResource(R.string.search_preset_subtitled),
             SearchLocalPreset.RECENT to stringResource(R.string.search_preset_recent)
         )
+        if (!isTv)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -420,7 +427,7 @@ fun SearchScreen(
             }
         }
 
-        if (state.results.isNotEmpty()) {
+        if (!isTv && state.results.isNotEmpty()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -710,6 +717,148 @@ fun SearchScreen(
                     }
                 }
             }
+        }
+
+        // Kelaket-style on-screen Persian keyboard for D-pad-only remotes.
+        if (isTv && showKeyboard) {
+            Spacer(Modifier.height(12.dp))
+            PersianTvKeyboard(
+                digits = keyboardDigits,
+                onToggleDigits = { keyboardDigits = !keyboardDigits },
+                onKey = { key -> viewModel.onQueryChange(state.query + key) },
+                onBackspace = { viewModel.onQueryChange(state.query.dropLast(1)) },
+                onSpace = { viewModel.onQueryChange(state.query + " ") },
+                onSearch = {
+                    if (state.query.trim().length >= 2) onRecordSearch(state.query.trim())
+                    showKeyboard = false
+                    focusManager.clearFocus()
+                },
+                onClose = { showKeyboard = false }
+            )
+        }
+    }
+}
+
+private val PersianKeyboardRows = listOf(
+    listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "چ"),
+    listOf("ش", "س", "ی", "ب", "ل", "ا", "ت", "ن", "م", "ک"),
+    listOf("گ", "ظ", "ط", "ز", "ر", "ذ", "د", "پ", "و")
+)
+
+private val PersianDigitKeys = listOf("۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹", "۰")
+
+@Composable
+private fun PersianTvKeyboard(
+    digits: Boolean,
+    onToggleDigits: () -> Unit,
+    onKey: (String) -> Unit,
+    onBackspace: () -> Unit,
+    onSpace: () -> Unit,
+    onSearch: () -> Unit,
+    onClose: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("tv_persian_keyboard")
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (digits) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    PersianDigitKeys.forEach { digit ->
+                        PersianKey(
+                            label = digit,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onKey(digit) }
+                        )
+                    }
+                }
+            } else {
+                PersianKeyboardRows.forEach { rowKeys ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowKeys.forEach { label ->
+                            PersianKey(
+                                label = label,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onKey(label) }
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                PersianKey(
+                    label = if (digits) "حروف" else "۱۲۳",
+                    modifier = Modifier.weight(1f),
+                    onClick = onToggleDigits
+                )
+                PersianKey(
+                    label = "⌫",
+                    modifier = Modifier.weight(1f),
+                    onClick = onBackspace
+                )
+                PersianKey(
+                    label = "SPACE",
+                    modifier = Modifier.weight(3f),
+                    onClick = onSpace
+                )
+                PersianKey(
+                    label = "جستجو",
+                    modifier = Modifier.weight(1.4f),
+                    highlight = true,
+                    onClick = onSearch
+                )
+                PersianKey(
+                    label = "بستن",
+                    modifier = Modifier.weight(1f),
+                    onClick = onClose
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.PersianKey(
+    label: String,
+    modifier: Modifier = Modifier,
+    highlight: Boolean = false,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = if (highlight) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier
+            .height(50.dp)
+            .tvFocusBorder(shape)
+            .testTag("tv_key_$label")
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (highlight) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
