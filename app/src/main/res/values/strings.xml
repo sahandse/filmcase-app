@@ -54,6 +54,7 @@
 
     <!-- Detail -->
     <string name="detail_synopsis_title">خلاصه داستان</string>
+    <string name="detail_genres_label">ژانر:</string>
     <string name="detail_seasons_title">فصل‌ها و قسمت‌ها</string>
     <string name="detail_season_label">فصل %1$d</string>
     <string name="detail_episode_label">قسمت %1$d</string>
