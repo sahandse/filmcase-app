@@ -223,8 +223,8 @@ private fun DownloadItemCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .testTag("download_card_${entry.id}")
     ) {
         Row(

@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -46,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -54,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,9 +66,15 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -94,19 +103,83 @@ val CardShape = RoundedCornerShape(CardRadius)
 
 val LocalTvMode = compositionLocalOf { false }
 
+/**
+ * 10-foot focus treatment: the focused card lifts towards the viewer with a scale,
+ * a real shadow and the accent border.
+ *
+ * Apply this *before* any `clip()` in the chain. The lift lives in a graphicsLayer,
+ * so an outer clip would cut it off at the card bounds.
+ */
 @Composable
-fun Modifier.tvFocusBorder(shape: androidx.compose.ui.graphics.Shape): Modifier {
-    // Focus borders are a TV (10-foot UI) affordance; on touch devices they only add
+fun Modifier.tvFocusBorder(
+    shape: Shape,
+    focusScale: Float = 1.05f
+): Modifier {
+    // Focus treatment is a TV (10-foot UI) affordance; on touch devices it only adds
     // visual noise, so no-op when not running on a Leanback/TV device.
     if (!LocalTvMode.current) return this
-    val focused = remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val lift by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "tv_focus_lift"
+    )
     return this
-        .onFocusChanged { focused.value = it.isFocused }
+        .onFocusChanged { focused = it.isFocused }
+        .graphicsLayer {
+            val scale = 1f + (focusScale - 1f) * lift
+            scaleX = scale
+            scaleY = scale
+            this.shape = shape
+            clip = false
+            shadowElevation = 24.dp.toPx() * lift
+            ambientShadowColor = Color.Black
+            spotShadowColor = Color.Black
+        }
         .border(
-            width = if (focused.value) 3.dp else 0.dp,
+            width = if (focused) 2.dp else 0.dp,
             color = MaterialTheme.colorScheme.primary,
             shape = shape
         )
+}
+
+/**
+ * Opens the quick-actions sheet from the remote's MENU key, the TV equivalent of a
+ * long press. Key events only reach a focused node, so apply this to the same
+ * modifier chain as the focusable card.
+ */
+@Composable
+fun Modifier.tvMenuKeyAction(onMenu: (() -> Unit)?): Modifier {
+    if (onMenu == null || !LocalTvMode.current) return this
+    return this.onKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && event.key == Key.Menu) {
+            onMenu()
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/**
+ * Puts D-pad focus back on [itemKey] after returning from a detail screen. The lazy
+ * list may still be restoring its scroll offset when the card re-enters composition,
+ * so the request is retried for a few frames instead of failing silently.
+ */
+@Composable
+fun TvFocusRestoreEffect(
+    lastFocusedKey: String?,
+    itemKey: String,
+    focusRequester: FocusRequester
+) {
+    if (!LocalTvMode.current) return
+    LaunchedEffect(lastFocusedKey, itemKey) {
+        if (lastFocusedKey.isNullOrBlank() || lastFocusedKey != itemKey) return@LaunchedEffect
+        repeat(30) {
+            if (runCatching { focusRequester.requestFocus() }.isSuccess) return@LaunchedEffect
+            withFrameNanos { }
+        }
+    }
 }
 
 @Composable
@@ -296,8 +369,9 @@ fun PosterCard(
         Column(
         modifier = modifier
             .bringIntoViewRequester(bringIntoViewRequester)
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .tvMenuKeyAction(onLongClick)
+            .clip(CardShape)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { state ->
                 onFocusChangedCallback?.invoke(state.isFocused)

@@ -506,8 +506,8 @@ internal fun PersonalReviewCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .testTag("personal_review_card")
     ) {
         Column(

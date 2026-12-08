@@ -554,8 +554,8 @@ private fun DownloadStreamOptionCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .testTag("download_quality_option_$idx")
     ) {
         Row(

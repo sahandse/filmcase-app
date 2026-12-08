@@ -105,8 +105,10 @@ import com.example.ui.components.ErrorStateView
 import com.example.ui.components.PosterCard
 import com.example.ui.components.PosterFallbackPlaceholder
 import com.example.ui.components.PosterGridSkeleton
+import com.example.ui.components.TvFocusRestoreEffect
 import com.example.ui.components.ShimmerBox
 import com.example.ui.components.tvFocusBorder
+import com.example.ui.components.tvMenuKeyAction
 import com.example.ui.theme.ObsidianBlack
 import com.example.ui.theme.RatingGold
 import com.example.ui.viewmodel.AudioLanguageFilter
@@ -475,9 +477,11 @@ fun BrowseScreen(
                                     key = { it.detailKey }
                                 ) { item ->
                                     val fr = remember { FocusRequester() }
-                                    LaunchedEffect(lastFocusedKey) {
-                                        if (lastFocusedKey == item.detailKey) runCatching { fr.requestFocus() }
-                                    }
+                                    TvFocusRestoreEffect(
+                                        lastFocusedKey = lastFocusedKey,
+                                        itemKey = item.detailKey,
+                                        focusRequester = fr
+                                    )
                                     PosterCard(
                                         item = item,
                                         onClick = { onTitleClick(item) },
@@ -679,10 +683,11 @@ private fun CategorySpotlightCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(176.dp)
+            .tvFocusBorder(CardShape)
+            .tvMenuKeyAction(onLongClick)
             .clip(CardShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CardShape)
-            .tvFocusBorder(CardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("browse_spotlight_card")
     ) {
@@ -837,8 +842,9 @@ private fun BrowseDetailedListCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .tvMenuKeyAction(onLongClick)
+            .clip(CardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("browse_list_card_${item.detailKey}")
     ) {

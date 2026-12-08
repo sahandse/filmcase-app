@@ -1418,8 +1418,8 @@ private fun EpisodeRowCard(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .clickable(onClick = onPlayClick)
             .testTag("episode_card_${episode.id}")
     ) {

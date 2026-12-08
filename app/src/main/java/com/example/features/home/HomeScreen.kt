@@ -100,6 +100,7 @@ import com.example.ui.components.HomeFeedSkeleton
 import com.example.ui.components.LocalTvMode
 import com.example.ui.components.tvFocusBorder
 import com.example.ui.components.PosterCard
+import com.example.ui.components.TvFocusRestoreEffect
 import com.example.ui.components.PosterFallbackPlaceholder
 import com.example.ui.components.ShimmerBox
 import com.example.ui.components.rememberSecretTapTrigger
@@ -523,15 +524,21 @@ private fun ContinueWatchingSection(
         )
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            // Vertical padding gives the TV focus lift room inside the clipped row.
+            contentPadding = PaddingValues(
+                horizontal = 16.dp,
+                vertical = if (LocalTvMode.current) 10.dp else 0.dp
+            ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.testTag("continue_watching_list")
         ) {
             items(items = entries, key = { it.titleKey }) { entry ->
                 val fr = remember { FocusRequester() }
-                LaunchedEffect(lastFocusedKey) {
-                    if (lastFocusedKey == entry.titleKey) runCatching { fr.requestFocus() }
-                }
+                TvFocusRestoreEffect(
+                    lastFocusedKey = lastFocusedKey,
+                    itemKey = entry.titleKey,
+                    focusRequester = fr
+                )
                 ContinueWatchingCard(
                     entry = entry,
                     onClick = { onResumeClick(entry) },
@@ -562,8 +569,8 @@ private fun ContinueWatchingCard(
         modifier = Modifier
             .width(if (LocalTvMode.current) 340.dp else 214.dp)
             .bringIntoViewRequester(bringIntoViewRequester)
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { state ->
                 onFocusChangedCallback?.invoke(state.isFocused)
@@ -1013,7 +1020,11 @@ private fun HomeRowSection(
         }
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            // Vertical padding gives the TV focus lift room inside the clipped row.
+            contentPadding = PaddingValues(
+                horizontal = 16.dp,
+                vertical = if (LocalTvMode.current) 10.dp else 0.dp
+            ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.testTag("home_row_${row.id}")
         ) {
@@ -1023,9 +1034,11 @@ private fun HomeRowSection(
             ) { item ->
                 val posterWidth = if (LocalTvMode.current) 210.dp else 126.dp
                 val fr = remember { FocusRequester() }
-                LaunchedEffect(lastFocusedKey) {
-                    if (lastFocusedKey == item.detailKey) runCatching { fr.requestFocus() }
-                }
+                TvFocusRestoreEffect(
+                    lastFocusedKey = lastFocusedKey,
+                    itemKey = item.detailKey,
+                    focusRequester = fr
+                )
                 PosterCard(
                     item = item,
                     onClick = { onTitleClick(item) },

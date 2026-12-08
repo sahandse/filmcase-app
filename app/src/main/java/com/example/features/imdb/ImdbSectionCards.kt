@@ -86,8 +86,8 @@ internal fun BoxOfficeCard(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .clickable { onOpenImdb(item.imdbUrl) }
             .testTag("boxoffice_card_${item.rank}")
     ) {
@@ -290,8 +290,8 @@ internal fun CalendarMovieCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .clickable { onOpenImdb(movie.imdbUrl) }
             .testTag("calendar_card_${movie.imdbId}")
     ) {
@@ -447,8 +447,8 @@ internal fun MovieNewsCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
-            .clip(CardShape)
             .tvFocusBorder(CardShape)
+            .clip(CardShape)
             .clickable(onClick = onClick)
             .testTag("news_card_${item.id}")
     ) {
