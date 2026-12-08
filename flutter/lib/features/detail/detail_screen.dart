@@ -93,6 +93,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final url = stream['url'].toString();
     final qualityLabel = (stream['quality_label'] ?? stream['quality'] ?? 'اصلی').toString();
     final audioTag = stream['audio_tag']?.toString();
+    final subtitleUrl = stream['subtitle_url']?.toString() ?? stream['subtitleUrl']?.toString();
     final entry = await _downloads.enqueueDownload(
       title: t.displayTitle,
       subtitle: t.year?.toString(),
@@ -100,6 +101,7 @@ class _DetailScreenState extends State<DetailScreen> {
       qualityLabel: qualityLabel,
       audioTag: audioTag,
       sourceUrl: url,
+      subtitleUrl: subtitleUrl,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
