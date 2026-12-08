@@ -36,8 +36,8 @@ jobs:
           set +e
           flutter analyze > analyze.log 2>&1
           status=$?
-          echo '===== ANALYZE SUMMARY ====='
-          grep -nE 'error|warning|info' analyze.log | head -60
+          echo '===== ANALYZE ERRORS ====='
+          grep -i 'error' analyze.log | head -40
           echo '===== END ====='
           exit $status
 
