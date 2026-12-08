@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 /// Raw API response record (mirrors Kotlin RawApiResponse).
 class RawApiResponse {

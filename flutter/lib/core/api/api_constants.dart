@@ -46,4 +46,5 @@ class NavRoutes {
   static const String player = 'player';
   static const String debug = 'debug';
   static const String imdbHub = 'imdb_hub';
+  static const String sync = 'sync';
 }
