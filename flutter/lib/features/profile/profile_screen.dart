@@ -24,7 +24,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final storage = sl<AuthStorage>();
     setState(() {
       _name = storage.readUserJson();
-      _email = null;
     });
   }
 
