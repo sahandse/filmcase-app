@@ -22,8 +22,8 @@ void newEpisodesCallbackDispatcher() {
       }
 
       final dio = Dio(BaseOptions(
-        connectTimeout: Duration(seconds: ApiConstants.connectTimeoutSeconds),
-        receiveTimeout: Duration(seconds: ApiConstants.readTimeoutSeconds),
+        connectTimeout: const Duration(seconds: ApiConstants.connectTimeoutSeconds),
+        receiveTimeout: const Duration(seconds: ApiConstants.readTimeoutSeconds),
       ));
       final response = await dio.get<String>(
         '${ApiConstants.baseApiUrl}${ApiConstants.endpointHome}',
