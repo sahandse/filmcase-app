@@ -1,0 +1,162 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import '../errors/app_error.dart';
+import '../models/filmcase_models.dart';
+import '../storage/auth_storage.dart';
+import 'api_constants.dart';
+
+class ApiClient {
+  ApiClient({required AuthStorage authStorage})
+      : _authStorage = authStorage,
+        _dio = Dio(BaseOptions(
+          baseUrl: ApiConstants.baseApiUrl,
+          connectTimeout: const Duration(seconds: ApiConstants.connectTimeoutSeconds),
+          receiveTimeout: const Duration(seconds: ApiConstants.readTimeoutSeconds),
+          sendTimeout: const Duration(seconds: ApiConstants.writeTimeoutSeconds),
+          headers: {
+            'Accept': 'application/json',
+            'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8',
+            'User-Agent': 'FilmCase-Flutter/1.0',
+          },
+        )) {
+    _dio.interceptors.add(InterceptorsWrapper(
+      onRequest: (options, handler) async {
+        final token = await _authStorage.readToken();
+        if (token != null && token.isNotEmpty) {
+          options.headers['Authorization'] = 'Bearer $token';
+        }
+        handler.next(options);
+      },
+    ));
+    if (kDebugMode) {
+      _dio.interceptors.add(LogInterceptor(requestBody: false, responseBody: false));
+    }
+  }
+
+  final Dio _dio;
+  final AuthStorage _authStorage;
+
+  final ValueNotifier<Map<String, RawApiResponse>> rawResponses =
+      ValueNotifier<Map<String, RawApiResponse>>({});
+
+  Future<RawApiResponse> getRaw(
+    String pathOrUrl, {
+    Map<String, String> queryParams = const {},
+    String? recordKey,
+  }) async {
+    final start = DateTime.now().millisecondsSinceEpoch;
+    final endpointKey = recordKey ?? _normalizeEndpointKey(pathOrUrl, queryParams);
+    String fullUrl = _buildUrl(pathOrUrl);
+
+    RawApiResponse result;
+    try {
+      final response = await _dio.get<String>(
+        fullUrl,
+        queryParameters: queryParams.isEmpty ? null : queryParams,
+      );
+      final elapsed = DateTime.now().millisecondsSinceEpoch - start;
+      final body = response.data ?? '';
+      String pretty = body;
+      try {
+        pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(body));
+      } catch (_) {}
+      result = RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: response.requestOptions.uri.toString(),
+        statusCode: response.statusCode ?? 0,
+        durationMs: elapsed,
+        rawBody: body,
+        prettyBody: pretty,
+        errorMessage: (response.statusCode ?? 0) >= 200 && (response.statusCode ?? 0) < 300
+            ? null
+            : 'خطای سرور (${response.statusCode}). لطفاً دوباره تلاش کنید.',
+      );
+    } on DioException catch (e) {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - start;
+      String msg;
+      switch (e.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+          msg = 'پاسخ‌دهی سرور بیش از حد طول کشید. دوباره تلاش کنید.';
+          break;
+        case DioExceptionType.connectionError:
+          msg = 'اتصال اینترنت برقرار نیست یا آدرس سرور در دسترس نمی‌باشد.';
+          break;
+        default:
+          msg = e.message ?? 'خطای شبکه';
+      }
+      result = RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: fullUrl,
+        statusCode: e.response?.statusCode ?? 0,
+        durationMs: elapsed,
+        rawBody: e.response?.data?.toString() ?? '',
+        prettyBody: '',
+        errorMessage: msg,
+      );
+    } catch (e) {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - start;
+      result = RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: fullUrl,
+        statusCode: 0,
+        durationMs: elapsed,
+        rawBody: '',
+        prettyBody: '',
+        errorMessage: 'خطای غیرمنتظره: ${e.toString()}',
+      );
+    }
+
+    final current = Map<String, RawApiResponse>.from(rawResponses.value);
+    current.remove(endpointKey);
+    current[endpointKey] = result;
+    while (current.length > 12) {
+      current.remove(current.keys.first);
+    }
+    rawResponses.value = current;
+    return result;
+  }
+
+  Future<T> getJson<T>(
+    String path, {
+    Map<String, String> queryParams = const {},
+    T Function(dynamic)? parser,
+  }) async {
+    final resp = await getRaw(path, queryParams: queryParams);
+    if (!resp.isSuccessful) {
+      throw Exception(resp.errorMessage ?? 'request failed');
+    }
+    final decoded = resp.rawBody.isEmpty ? null : jsonDecode(resp.rawBody);
+    if (parser != null) return parser(decoded);
+    return decoded as T;
+  }
+
+  String _buildUrl(String pathOrUrl) {
+    if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+      return pathOrUrl;
+    }
+    if (pathOrUrl.startsWith('/')) {
+      return '${ApiConstants.baseApiUrl}$pathOrUrl';
+    }
+    return '${ApiConstants.baseApiUrl}/$pathOrUrl';
+  }
+
+  String _normalizeEndpointKey(String pathOrUrl, Map<String, String> queryParams) {
+    var stripped = pathOrUrl;
+    if (stripped.startsWith(ApiConstants.baseApiUrl)) {
+      stripped = stripped.substring(ApiConstants.baseApiUrl.length);
+    }
+    if (stripped.isEmpty) stripped = '/';
+    if (queryParams.isEmpty) return stripped;
+    final suffix = queryParams.entries
+        .where((e) => e.value.trim().isNotEmpty)
+        .map((e) => '${e.key}=${e.value}')
+        .join('&');
+    if (suffix.isEmpty) return stripped;
+    return stripped.contains('?') ? '$stripped&$suffix' : '$stripped?$suffix';
+  }
+}
