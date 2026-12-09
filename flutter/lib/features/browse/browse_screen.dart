@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -12,119 +14,288 @@ import '../../core/theme/app_theme.dart';
 
 class BrowseScreen extends StatefulWidget {
   const BrowseScreen({super.key, required this.type});
-  final String type; // movie | series
+  final String type;
   @override
   State<BrowseScreen> createState() => _BrowseScreenState();
 }
 
 class _BrowseScreenState extends State<BrowseScreen> {
   late final ApiClient _api = sl<ApiClient>();
+  final _scroll = ScrollController();
+  final _search = TextEditingController();
+  Timer? _debounce;
   List<MediaTitle> _items = [];
-  bool _loading = true;
-  String? _error;
+  List<Genre> _genres = [];
+  Genre? _genre;
+  String _audio = '', _sort = '';
+  String? _next, _error, _moreError;
+  bool _loading = true, _more = false, _showSearch = false;
+  int _mode = 0, _generation = 0;
+  double _minRating = 0;
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
+    _load();
+    _loadGenres();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _scroll.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scroll.hasClients && _scroll.position.extentAfter < 500 && _moreError == null) {
+      _load(append: true);
+    }
+  }
+
+  Future<void> _loadGenres() async {
+    try {
+      final result = await _api.getRaw(ApiConstants.endpointGenres);
+      if (!result.isSuccessful) return;
+      dynamic data = jsonDecode(result.rawBody);
+      if (data is Map) data = data['data'] ?? data['genres'] ?? data['items'];
+      if (data is Map) data = data['genres'] ?? data['items'];
+      if (data is! List || !mounted) return;
+      final genres = <Genre>[];
+      for (final item in data) {
+        if (item is Map) {
+          final name = (item['name'] ?? item['title'] ?? '').toString();
+          if (name.isEmpty) continue;
+          genres.add(Genre(id: int.tryParse('${item['id']}') ?? 0, name: name,
+              slug: (item['slug'] ?? item['id'])?.toString()));
+        }
+      }
+      setState(() => _genres = genres);
+    } catch (_) {
+      // The archive remains usable if its optional genre list is unavailable.
+    }
+  }
+
+  String _key(MediaTitle title) => title.slug ?? title.id?.toString() ?? title.displayTitle;
+
+  Future<void> _load({bool append = false}) async {
+    if (append && (_loading || _more || _next == null)) return;
+    final generation = append ? _generation : ++_generation;
+    final next = _next;
+    setState(() {
+      if (append) {
+        _more = true;
+        _moreError = null;
+      } else {
+        _loading = true;
+        _more = false;
+        _error = null;
+        _moreError = null;
+        _next = null;
+      }
+    });
+    try {
+      final query = _search.text.trim();
+      final params = <String, String>{
+        'type': widget.type,
+        if (_genre != null) 'genre': _genre!.slug ?? _genre!.id.toString(),
+        if (_audio.isNotEmpty) 'variant': _audio,
+        if (_sort == 'rating' || _sort == 'updated') 'sort': _sort,
+        if (query.isNotEmpty) 'search': query,
+        if (query.isNotEmpty) 'q': query,
+      };
+      final response = append
+          ? await _api.getRaw(next!)
+          : await _api.getRaw(ApiConstants.endpointTitles, queryParams: params);
+      if (!mounted || generation != _generation) return;
+      if (!response.isSuccessful) throw Exception(response.errorMessage ?? 'خطای دریافت اطلاعات');
+      final decoded = jsonDecode(response.rawBody);
+      final page = PaginatedTitles.fromJson(decoded);
+      final merged = <String, MediaTitle>{
+        if (append) for (final item in _items) _key(item): item,
+        for (final item in page.items) _key(item): item,
+      };
+      String? following = page.nextPageUrl;
+      if (following != null && following.isNotEmpty) {
+        final resolved = Uri.parse(ApiConstants.baseApiUrl + '/titles').resolve(following);
+        if (resolved.origin != Uri.parse(ApiConstants.baseApiUrl).origin) {
+          following = null;
+        } else {
+          following = resolved.toString();
+        }
+      }
+      if (following == next || (append && merged.length == _items.length)) following = null;
+      setState(() {
+        _items = merged.values.toList();
+        _next = following;
+        _loading = false;
+        _more = false;
+      });
+    } catch (e) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        if (append) {
+          _moreError = 'دریافت صفحه بعد ناموفق بود';
+        } else {
+          _error = 'دریافت اطلاعات ناموفق بود';
+        }
+        _loading = false;
+        _more = false;
+      });
+    }
+  }
+
+  void _reset() {
+    _debounce?.cancel();
+    setState(() {
+      _genre = null;
+      _audio = '';
+      _sort = '';
+      _minRating = 0;
+      _search.clear();
+      _showSearch = false;
+    });
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final path = widget.type == 'movie'
-          ? ApiConstants.endpointMovies
-          : ApiConstants.endpointSeries;
-      final resp = await _api.getRaw(path);
-      if (!resp.isSuccessful) {
-        setState(() {
-          _error = resp.errorMessage;
-          _loading = false;
-        });
-        return;
-      }
-      final decoded = resp.rawBody.isEmpty ? null : jsonDecode(resp.rawBody);
-      final feed = PaginatedTitles.fromJson(decoded);
-      setState(() {
-        _items = feed.items;
-        _loading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
+  List<MediaTitle> get _visible {
+    final items = _items.where((t) => _minRating == 0 || (t.rating ?? 0) >= _minRating).toList();
+    if (_sort == 'year') items.sort((a,b) => (b.year ?? 0).compareTo(a.year ?? 0));
+    if (_sort == 'title') items.sort((a,b) => a.displayTitle.compareTo(b.displayTitle));
+    return items;
+  }
+
+  void _open(MediaTitle item) {
+    final key = item.slug ?? item.id?.toString();
+    if (key != null && key.isNotEmpty) context.push('/detail/${Uri.encodeComponent(key)}');
+  }
+
+  Future<void> _filters() async {
+    double value = _minRating;
+    final result = await showModalBottomSheet<double>(
+      context: context,
+      builder: (context) => StatefulBuilder(builder: (context, update) => SafeArea(
+        child: Padding(padding: const EdgeInsets.all(20), child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('فیلتر پیشرفته', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            Text('حداقل امتیاز: ${value.toStringAsFixed(0)}'),
+            Slider(value: value, min: 0, max: 10, divisions: 10, onChanged: (v) => update(() => value = v)),
+            ElevatedButton(onPressed: () => Navigator.pop(context, value), child: const Text('اعمال فیلتر')),
+          ],
+        )),
+      )),
+    );
+    if (result != null && mounted) setState(() => _minRating = result);
+  }
+
+  Widget _chips(List<Widget> children) => SizedBox(
+    height: 44,
+    child: ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      scrollDirection: Axis.horizontal,
+      itemCount: children.length,
+      separatorBuilder: (_, __) => const SizedBox(width: 8),
+      itemBuilder: (_, i) => Center(child: children[i]),
+    ),
+  );
+
+  Widget _poster(MediaTitle t, {bool list = false}) {
+    final image = ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: Stack(fit: StackFit.expand, children: [
+        CachedNetworkImage(imageUrl: t.posterUrl ?? '', fit: BoxFit.cover,
+          errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
+        if (t.rating != null) Positioned(top: 6, right: 6, child: DecoratedBox(
+          decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: Text('★ ${t.rating}', style: const TextStyle(color: Color(0xFFF5C518), fontSize: 11))),
+        )),
+      ]),
+    );
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      Text([if (t.year != null) '${t.year}', if (t.genres.isNotEmpty) t.genres.first.name].join(' • '),
+        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+    ]);
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => _open(t),
+      child: list
+          ? Row(children: [SizedBox(width: 78, height: 112, child: image), const SizedBox(width: 12), Expanded(child: info), const Icon(Icons.chevron_left)])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: image), const SizedBox(height: 6), info]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) {
-      return Scaffold(
-        appBar: AppBar(title: Text(widget.type == 'movie' ? 'فیلم‌ها' : 'سریال‌ها')),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-    if (_error != null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(widget.type == 'movie' ? 'فیلم‌ها' : 'سریال‌ها')),
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_error!, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: _load, child: const Text('تلاش مجدد')),
-          ]),
-        ),
-      );
-    }
+    final items = _visible;
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = (_mode == 1 ? 2 : 3) + (width >= 1400 ? 3 : width >= 840 ? 2 : width >= 600 ? 1 : 0);
+    final active = _genre != null || _audio.isNotEmpty || _sort.isNotEmpty || _minRating > 0 || _search.text.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.type == 'movie' ? 'فیلم‌ها' : 'سریال‌ها')),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 3,
-          childAspectRatio: 0.60,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 14,
-        ),
-        itemCount: _items.length,
-        itemBuilder: (_, i) {
-          final t = _items[i];
-          return GestureDetector(
-            onTap: () {
-              if (t.slug != null) {
-                context.push('/detail/${t.slug}');
-              }
-            },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: CachedNetworkImage(
-                      imageUrl: t.posterUrl ?? '',
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorWidget: (_, __, ___) => Container(color: AppColors.surface),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  t.displayTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ],
-            ),
-          );
-        },
+      appBar: AppBar(
+        title: Text(widget.type == 'movie' ? 'فیلم‌ها' : 'سریال‌ها'),
+        actions: [
+          IconButton(tooltip: 'جستجو', icon: const Icon(Icons.search), onPressed: () => setState(() => _showSearch = !_showSearch)),
+          if (items.isNotEmpty) IconButton(tooltip: 'انتخاب تصادفی', icon: const Icon(Icons.casino_outlined, color: AppColors.primary), onPressed: () => _open(items[Random().nextInt(items.length)])),
+          PopupMenuButton<String>(tooltip: 'مرتب‌سازی', icon: const Icon(Icons.sort), onSelected: (s) {setState(() => _sort = s); _load();},
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: '', child: Text('پیش‌فرض')),
+              PopupMenuItem(value: 'rating', child: Text('بیشترین امتیاز')),
+              PopupMenuItem(value: 'updated', child: Text('آخرین بروزرسانی')),
+              PopupMenuItem(value: 'year', child: Text('سال انتشار')),
+              PopupMenuItem(value: 'title', child: Text('نام')),
+            ]),
+          IconButton(tooltip: 'فیلتر', icon: const Icon(Icons.tune), onPressed: _filters),
+          IconButton(tooltip: 'نوع نمایش', icon: Icon(_mode == 2 ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => _mode = (_mode + 1) % 3)),
+        ],
       ),
+      body: Column(children: [
+        if (_showSearch) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: TextField(
+          controller: _search,
+          decoration: const InputDecoration(hintText: 'جستجو در آرشیو', prefixIcon: Icon(Icons.search)),
+          onChanged: (_) {
+            _debounce?.cancel();
+            _debounce = Timer(const Duration(milliseconds: 450), () {if (mounted) _load();});
+          },
+        )),
+        _chips([for (final entry in const {'':'همه', 'dub':'دوبله فارسی', 'sub':'زیرنویس فارسی'}.entries)
+          ChoiceChip(label: Text(entry.value), selected: _audio == entry.key, onSelected: (_) {setState(() => _audio = entry.key); _load();})]),
+        if (_genres.isNotEmpty) _chips([
+          ChoiceChip(label: const Text('همه ژانرها'), selected: _genre == null, onSelected: (_) {setState(() => _genre = null); _load();}),
+          for (final genre in _genres) ChoiceChip(label: Text(genre.name), selected: _genre == genre, onSelected: (_) {setState(() => _genre = genre); _load();}),
+        ]),
+        if (!_loading) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+          Text('${items.length} عنوان بارگذاری‌شده', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          const Spacer(),
+          if (active) TextButton(onPressed: _reset, child: const Text('حذف فیلترها')),
+        ])),
+        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null
+          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!), ElevatedButton(onPressed: () => _load(), child: const Text('تلاش مجدد'))]))
+          : RefreshIndicator(onRefresh: () => _load(), child: CustomScrollView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              if (items.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: Center(child: Text('عنوانی یافت نشد')))),
+              if (_mode == 2)
+                SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverList(delegate: SliverChildBuilderDelegate(
+                  (_, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _poster(items[i], list: true)), childCount: items.length)))
+              else
+                SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .60, crossAxisSpacing: 10, mainAxisSpacing: 14),
+                  delegate: SliverChildBuilderDelegate((_, i) => _poster(items[i]), childCount: items.length))),
+              if (_more) const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))),
+              if (_next != null && !_more) SliverToBoxAdapter(child: Center(child: TextButton(
+                onPressed: () => _load(append: true), child: Text(_moreError ?? 'بارگذاری بیشتر')))),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
+          ))),
+      ]),
     );
   }
 }
