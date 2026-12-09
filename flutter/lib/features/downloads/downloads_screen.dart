@@ -19,6 +19,7 @@ class DownloadsScreen extends StatefulWidget {
 class _DownloadsScreenState extends State<DownloadsScreen> {
   late final DownloadRepository _repo = sl<DownloadRepository>();
   DownloadListFilter _filter = DownloadListFilter.all;
+  String _query = '';
 
   @override
   void initState() {
@@ -31,7 +32,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       case DownloadListFilter.all:
         return entries;
       case DownloadListFilter.active:
-        return entries.where((e) => e.status != DownloadStatus.completed).toList();
+        return entries.where((e) => e.status == DownloadStatus.pending || e.status == DownloadStatus.running || e.status == DownloadStatus.paused).toList();
       case DownloadListFilter.failed:
         return entries.where((e) => e.status == DownloadStatus.failed).toList();
       case DownloadListFilter.completed:
@@ -68,15 +69,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           final entries = snapshot.data ?? const <DownloadEntry>[];
           final completed = entries.where((e) => e.status == DownloadStatus.completed).toList();
           final totalCompleted = completed.fold<int>(0, (s, e) => s + (e.totalBytes > 0 ? e.totalBytes : e.downloadedBytes));
-          final filtered = _filtered(entries);
+          final filtered = _filtered(entries).where((e)=>e.title.toLowerCase().contains(_query.toLowerCase())).toList();
 
           return Column(
             children: [
-              if (entries.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Text('${entries.length} فایل${totalCompleted > 0 ? ' • ${_formatBytes(totalCompleted)}' : ''}'),
-                ),
+              Padding(padding:const EdgeInsets.fromLTRB(16,12,16,8),child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:AppColors.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:AppColors.border)),child:Row(children:[
+                const Icon(Icons.folder_copy_outlined,color:AppColors.primary,size:32),const SizedBox(width:12),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('کتابخانه آفلاین',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),Text(_formatBytes(totalCompleted)+' حجم فایل‌های کامل',style:const TextStyle(color:AppColors.muted,fontSize:12))])),
+                Column(children:[Text(completed.length.toString()+' / '+entries.length.toString(),style:const TextStyle(color:AppColors.primary,fontSize:19,fontWeight:FontWeight.bold)),const Text('تکمیل‌شده',style:TextStyle(fontSize:11))]),
+              ]))),
+              if(entries.isNotEmpty) Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:6),child:TextField(onChanged:(value)=>setState(()=>_query=value),decoration:const InputDecoration(hintText:'جستجو در دانلودها',prefixIcon:Icon(Icons.search),isDense:true))),
+
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
@@ -94,7 +97,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               const SizedBox(height: 8),
               Expanded(
                 child: filtered.isEmpty
-                    ? const Center(child: Text('دانلودی وجود ندارد'))
+                    ? Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.download_for_offline_outlined,size:64,color:AppColors.muted),const SizedBox(height:14),Text(entries.isEmpty?'هنوز دانلودی ندارید':'فایلی در این فیلتر نیست'),if(entries.isEmpty)TextButton(onPressed:()=>context.go('/movies'),child:const Text('مشاهده فیلم‌ها'))]))
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),
                         itemCount: filtered.length,
@@ -169,13 +172,13 @@ class _DownloadCard extends StatelessWidget {
               children: [
                 if (entry.posterUrl != null && entry.posterUrl!.isNotEmpty) ...[
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(14),
                     child: CachedNetworkImage(
                       imageUrl: entry.posterUrl!,
-                      width: 48,
-                      height: 70,
+                      width: 64,
+                      height: 92,
                       fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => Container(width: 48, height: 70, color: AppColors.background),
+                      errorWidget: (_, __, ___) => Container(width: 64, height: 92, color: AppColors.background),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -184,7 +187,7 @@ class _DownloadCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(entry.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text(entry.title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
                       if (entry.subtitle != null && entry.subtitle!.isNotEmpty)
                         Text(entry.subtitle!, style: const TextStyle(fontSize: 12, color: AppColors.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 2),
@@ -206,7 +209,7 @@ class _DownloadCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('کامل • ${formatBytes(entry.totalBytes > 0 ? entry.totalBytes : entry.downloadedBytes)}'),
+                  Text('آماده پخش • ${formatBytes(entry.totalBytes > 0 ? entry.totalBytes : entry.downloadedBytes)}'),
                   if (entry.isVideo)
                     ElevatedButton.icon(
                       onPressed: onPlayOffline,
@@ -246,10 +249,10 @@ class _DownloadCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(8),
                     child: entry.totalBytes > 0
-                        ? LinearProgressIndicator(value: entry.progressFraction, minHeight: 2.5)
-                        : const LinearProgressIndicator(minHeight: 2.5),
+                        ? LinearProgressIndicator(value: entry.progressFraction, minHeight: 6)
+                        : const LinearProgressIndicator(minHeight: 6),
                   ),
                 ],
               ),

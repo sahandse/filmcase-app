@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/api/api_constants.dart';
 import '../../core/family/family_mode.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
@@ -390,7 +391,7 @@ class _DetailScreenState extends State<DetailScreen> {
             const Spacer(),
             _heroButton(_saved?Icons.bookmark:Icons.bookmark_border,'لیست تماشا',_toggleSaved),
             const SizedBox(width:8),
-            _heroButton(Icons.copy,'کپی نام عنوان',() async {await Clipboard.setData(ClipboardData(text:t.displayTitle));if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('نام عنوان کپی شد')));}),
+            if(!FamilyMode.enabled.value)_heroButton(Icons.share,'اشتراک‌گذاری',()=>_shareTitle(t)),
           ])),
           Positioned(bottom:8,left:16,right:16,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
             if(t.posterUrl?.isNotEmpty==true) ClipRRect(borderRadius:BorderRadius.circular(16),child:CachedNetworkImage(imageUrl:t.posterUrl!,width:96,height:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const SizedBox.shrink())),
@@ -419,6 +420,10 @@ class _DetailScreenState extends State<DetailScreen> {
               Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
             ],
           ]),
+          if(!FamilyMode.enabled.value)...[
+            const SizedBox(height:12),
+            SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>_shareTitle(t),icon:const Icon(Icons.share,color:AppColors.primary),label:const Text('اشتراک‌گذاری عنوان'))),
+          ],
           const SizedBox(height:16),
           LayoutBuilder(builder:(context,box)=>Wrap(spacing:8,runSpacing:8,children:[
             if(t.runtime!=null)_spec(box.maxWidth,Icons.schedule,'مدت زمان',t.runtime.toString()+' دقیقه'),
@@ -466,6 +471,17 @@ class _DetailScreenState extends State<DetailScreen> {
       ]),
     );
   }
+  Future<void> _shareTitle(MediaTitle title) async {
+    if(TvDevice.active||FamilyMode.enabled.value)return;
+    final text=[title.displayTitle,if(title.originalTitle!=null&&title.originalTitle!=title.displayTitle)title.originalTitle!,if(title.year!=null)title.year.toString(),ApiConstants.baseHost].join('\n');
+    try {
+      await const MethodChannel('filmcase/share').invokeMethod<void>('shareText',{'text':text});
+    } catch (_) {
+      if(!mounted)return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اشتراک‌گذاری در این دستگاه در دسترس نیست')));
+    }
+  }
+
   void _showEpisodes() {
     setState(()=>_section=1);
     WidgetsBinding.instance.addPostFrameCallback((_) {
