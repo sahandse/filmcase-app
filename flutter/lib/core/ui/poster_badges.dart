@@ -13,14 +13,14 @@ class PosterBadges extends StatelessWidget {
   );
   @override
   Widget build(BuildContext context){
-    final rating=title.rating;
+    final rating=title.imdbRating ?? title.rating;
     final year=title.year;
     final dub=title.hasVariant('dub'),sub=title.hasVariant('sub');
     return IgnorePointer(child:LayoutBuilder(builder:(context,box){
       final narrow=box.maxWidth<112;
       return Stack(children:[
         if(year!=null&&year>0)Positioned(top:5,left:5,child:_badge(year.toString(),Colors.white,const Color(0xED111111))),
-        if(rating!=null&&rating.isFinite&&rating>0&&rating<=10)Positioned(top:narrow&&year!=null?29:5,right:5,child:_badge((narrow?'★ ':'IMDb ')+rating.toStringAsFixed(1),const Color(0xFFF5C518),const Color(0xED111111))),
+        if(rating!=null&&rating.isFinite&&rating>0&&rating<=10)Positioned(top:narrow&&year!=null?29:5,right:5,child:_badge((narrow||title.imdbRating==null?'★ ':'IMDb ')+rating.toStringAsFixed(1),const Color(0xFFF5C518),const Color(0xED111111))),
         if(dub||sub)Positioned(bottom:5,right:5,left:bookmarkSpace?46:5,child:Align(alignment:Alignment.bottomRight,child:Wrap(direction:Axis.horizontal,alignment:WrapAlignment.end,spacing:4,runSpacing:4,children:[
           if(dub)_badge('دوبله',const Color(0xFFB5F5CC),const Color(0xF0174229)),
           if(sub)_badge('زیرنویس',const Color(0xFFC9E5FF),const Color(0xF0183454)),

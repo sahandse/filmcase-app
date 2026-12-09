@@ -124,6 +124,8 @@ class MediaTitle {
     this.posterUrl,
     this.backdropUrl,
     this.rating,
+    this.imdbRating,
+    this.imdbId,
     this.year,
     this.genres = const [],
     this.overview,
@@ -143,7 +145,8 @@ class MediaTitle {
   final String? type; // movie | series
   final String? posterUrl;
   final String? backdropUrl;
-  final double? rating;
+  final double? rating, imdbRating;
+  final String? imdbId;
   final int? year;
   final List<Genre> genres;
   final String? overview;
@@ -164,6 +167,8 @@ class MediaTitle {
   String get displayTitle => title ?? originalTitle ?? '';
 
   factory MediaTitle.fromJson(Map<String, dynamic> json) {
+    final omdb = json['omdb'] is Map ? json['omdb'] as Map : const {};
+    final imdb = _validRating(json['imdb_rating']) ?? _validRating(json['imdbRating']) ?? _validRating(omdb['imdbRating']);
     final genresRaw = json['genres'];
     final genres = <Genre>[];
     if (genresRaw is List) {
@@ -197,14 +202,16 @@ class MediaTitle {
       backdropUrl: json['backdrop_url']?.toString() ??
           json['backdrop']?.toString() ??
           json['cover']?.toString(),
-      rating: _parseDouble(json['score'] ?? json['rating'] ?? json['vote_average']),
-      year: (json['year'] as num?)?.toInt() ??
-          _parseYear(json['release_date']?.toString() ?? json['first_air_date']?.toString()),
+      imdbRating: imdb,
+      imdbId: _cleanText(json['imdb_id']) ?? _cleanText(json['imdbID']) ?? _cleanText(omdb['imdbID']),
+      rating: imdb ?? _validRating(json['score']) ?? _validRating(json['rating']) ?? _validRating(json['vote_average']),
+      year: _parseYear(json['year']?.toString()) ?? _parseYear(omdb['Year']?.toString()) ??
+          _parseYear(json['release_date']?.toString()) ?? _parseYear(json['first_air_date']?.toString()),
       genres: genres,
       overview: json['synopsis']?.toString() ??
           json['overview']?.toString() ??
           json['description']?.toString(),
-      runtime: (json['runtime'] as num?)?.toInt(),
+      runtime: _minutes(json['runtime']) ?? _minutes(omdb['Runtime']),
       status: json['status']?.toString(),
       countries: parseNames(json['countries']??json['country']??(json['omdb'] is Map?json['omdb']['Country']:null)),
       variants: [...parseNames(json['variants']??json['variant']??json['audio_tag']),if(json['has_dub']==true||json['has_dubbed']==true)'dub',if(json['has_sub']==true||json['has_subtitle']==true)'sub'],
@@ -213,6 +220,18 @@ class MediaTitle {
     );
   }
 
+  static String? _cleanText(dynamic v) {
+    final text=v?.toString().trim();
+    return text==null||text.isEmpty||text.toUpperCase()=='N/A'?null:text;
+  }
+  static int? _minutes(dynamic v) {
+    final n=int.tryParse((v?.toString()??'').trim().split(' ').first);
+    return n!=null&&n>0?n:null;
+  }
+  static double? _validRating(dynamic v) {
+    final n=_parseDouble(v);
+    return n!=null&&n.isFinite&&n>0&&n<=10?n:null;
+  }
   static double? _parseDouble(dynamic v) {
     if (v is num) return v.toDouble();
     if (v is String) return double.tryParse(v);
@@ -221,7 +240,8 @@ class MediaTitle {
 
   static int? _parseYear(String? s) {
     if (s == null || s.length < 4) return null;
-    return int.tryParse(s.substring(0, 4));
+    final y=int.tryParse(s.substring(0, 4));
+    return y!=null&&y>=1800&&y<=2200?y:null;
   }
 
   static List<Map<String, dynamic>> parseStreams(dynamic raw) {
