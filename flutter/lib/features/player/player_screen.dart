@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,12 +13,13 @@ import '../tv/tv_catalog.dart';
 import '../../core/family/family_mode.dart';
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster});
+  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster,this.nextAvailable=false});
   final String? url;
   final String? title;
   final String? mediaKey;
   final String? slug;
   final String? poster;
+  final bool nextAvailable;
   final List<Map<String, dynamic>> sources;
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -45,6 +47,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   int _captionGeneration = 0;
   double? _scrub;
   bool _disposed=false;
+  bool _nextRequested=false;
+  Future<void> _nextEpisode() async {
+    if(_nextRequested||!widget.nextAvailable||!mounted||!FamilyMode.canPlay(_activeUrl))return;
+    _nextRequested=true;
+    _persist();
+    await _vp?.pause();
+    if(mounted)context.pop('next_episode');
+  }
   static const _accent = Color(0xFFFF8A00);
   String get _subtitleUrl {
     for (final source in widget.sources) {
@@ -187,6 +197,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (_vp?.value.hasError == true && _error==null) {
       setState(() => _error = 'پخش متوقف شد. دوباره تلاش کنید.');
     }
+    if(widget.nextAvailable&&_vp?.value.isCompleted==true&&!_controls){setState(()=>_controls=true);}
   }
 
   void _persist() {
@@ -378,6 +389,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   IconButton(focusNode: _playFocus, autofocus: true, iconSize: 48, tooltip: 'پخش / توقف', onPressed: _toggle, icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill)),
                   IconButton(iconSize: 32, tooltip: '۱۰ ثانیه جلو', onPressed: () => _seek(10), icon: const Icon(Icons.forward_10)),
                   const Spacer(),
+                  if(widget.nextAvailable)TextButton.icon(icon:const Icon(Icons.skip_next),label:const Text('قسمت بعدی'),onPressed:_nextEpisode),
                   if (sources.length > 1) TextButton.icon(icon: const Icon(Icons.high_quality), label: const Text('کیفیت'), onPressed: () => _tvOptions<String>('کیفیت و نسخه صوتی', sources.map((s) => s['url'].toString()).toSet().toList(), (url) => _sourceLabel(sources.firstWhere((s) => s['url'].toString() == url)), _activeUrl, _switchSource)),
                   if (_subtitleUrl.isNotEmpty) TextButton.icon(icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), label: const Text('زیرنویس'), onPressed: () { setState(() => _captionsEnabled = !_captionsEnabled); _prefs?.setBool('filmcase_captions_enabled',_captionsEnabled); _show(); }),
                   if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'تنظیمات زیرنویس', icon: const Icon(Icons.subtitles), onPressed: () async { _dialogOpen = true; try { await _captionSettings(); } finally { _dialogOpen = false; if (mounted) _show(); } }),
@@ -465,6 +477,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ))),
                 Row(children:[
                   Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+                    if(widget.nextAvailable)_tool(Icons.skip_next,'قسمت بعدی',_nextEpisode),
                     if(sources.length>1)_tool(Icons.high_quality,quality.isEmpty?'کیفیت':quality,()=>_mobileOptions<String>('کیفیت و نسخه صوتی',sources.map((s)=>s['url'].toString()).toSet().toList(),(url)=>_sourceLabel(sources.firstWhere((s)=>s['url'].toString()==url)),_activeUrl,_switchSource)),
                     if(_subtitleUrl.isNotEmpty)_tool(_captionsEnabled?Icons.closed_caption:Icons.closed_caption_off,'زیرنویس',(){setState(()=>_captionsEnabled=!_captionsEnabled);_prefs?.setBool('filmcase_captions_enabled',_captionsEnabled);_show();},active:_captionsEnabled),
                     if(_subtitleUrl.isNotEmpty)_tool(Icons.subtitles_outlined,'تنظیم زیرنویس',()async{_dialogOpen=true;try{await _captionSettings();}finally{_dialogOpen=false;if(mounted)_show();}}),

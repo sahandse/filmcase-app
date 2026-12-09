@@ -151,6 +151,31 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
+  Future<void> _playFollowing(MediaTitle t,String currentKey) async {
+    if(!mounted||!FamilyMode.allows(t))return;
+    final ordered=<({MediaSeason season,MediaEpisode episode,String key})>[];
+    for(final season in t.seasons){
+      for(final episode in season.episodes){
+        ordered.add((season:season,episode:episode,key:'${season.id}:${season.number}:${episode.id}:${episode.number}'));
+      }
+    }
+    final index=ordered.indexWhere((e)=>e.key==currentKey);
+    if(index<0||index+1>=ordered.length)return;
+    final next=ordered[index+1];
+    if(!next.episode.streams.any(_tvPlayable)){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('قسمت بعدی هنوز برای پخش در دسترس نیست')));
+      return;
+    }
+    await _startPlay(t,streams:next.episode.streams,episodeKey:next.key,episodeLabel:'${next.season.displayName} - ${next.episode.displayLabel}');
+  }
+
+  bool _hasFollowing(MediaTitle t,String? key){
+    if(key==null)return false;
+    final ordered=[for(final season in t.seasons)for(final ep in season.episodes)(key:'${season.id}:${season.number}:${ep.id}:${ep.number}',episode:ep)];
+    final i=ordered.indexWhere((e)=>e.key==key);
+    return i>=0&&i+1<ordered.length&&ordered[i+1].episode.streams.any(_tvPlayable);
+  }
+
   Future<void> _startPlay(MediaTitle t, {List<Map<String, dynamic>>? streams, String? episodeKey, String? episodeLabel}) async {
     if (!FamilyMode.allows(t)) return;
     final sourceStreams = streams ?? t.streams;
@@ -165,13 +190,16 @@ class _DetailScreenState extends State<DetailScreen> {
       return;
     }
     final stream = await _pickStream(sourceStreams, forDownload: false);
-    if (stream == null || !mounted) return;
+    if (stream == null || !mounted || !FamilyMode.allows(t)) return;
     final url = stream['url'].toString();
     final alternatives = sourceStreams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid').toList();
     for (final item in alternatives) { FamilyMode.approve(item['url'].toString(), t); }
     final slug = t.slug ?? widget.slug ?? '';
     final key = episodeKey == null ? slug : '$slug:$episodeKey';
-    await context.push(Uri(path: '/player', queryParameters: {'url': url, 'title': episodeLabel == null ? t.displayTitle : '${t.displayTitle} - $episodeLabel', 'slug': slug, 'mediaKey': key, if (t.posterUrl != null) 'poster': t.posterUrl!}).toString(), extra: alternatives);
+    final nextAvailable=_hasFollowing(t,episodeKey);
+    final result=await context.push<String>(Uri(path: '/player', queryParameters: {'url': url, 'title': episodeLabel == null ? t.displayTitle : '${t.displayTitle} - $episodeLabel', 'slug': slug, 'mediaKey': key, if (t.posterUrl != null) 'poster': t.posterUrl!}).toString(), extra: {'sources':alternatives,'next_available':nextAvailable});
+    if(mounted&&result=='next_episode'&&nextAvailable&&episodeKey!=null){await _playFollowing(t,episodeKey);}
+    else if(mounted)setState((){});
   }
 
   Future<void> _startDownload(
@@ -193,7 +221,7 @@ class _DetailScreenState extends State<DetailScreen> {
       return;
     }
     final stream = await _pickStream(sourceStreams, forDownload: true);
-    if (stream == null) return;
+    if (stream == null || FamilyMode.enabled.value || TvDevice.active) return;
 
     final url = stream['url'].toString();
     final qualityLabel = (stream['quality_label'] ?? stream['quality'] ?? 'اصلی').toString();
@@ -217,6 +245,7 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _toggleSaved() async {
+    if(FamilyMode.enabled.value)return;
     final key = widget.slug;
     if (key == null || key.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
@@ -390,7 +419,7 @@ class _DetailScreenState extends State<DetailScreen> {
           Positioned(top:MediaQuery.paddingOf(context).top+8,left:12,right:12,child:Row(children:[
             _heroButton(Icons.arrow_forward,'بازگشت',()=>context.pop()),
             const Spacer(),
-            _heroButton(_saved?Icons.bookmark:Icons.bookmark_border,'لیست تماشا',_toggleSaved),
+            if(!FamilyMode.enabled.value)_heroButton(_saved?Icons.bookmark:Icons.bookmark_border,'لیست تماشا',_toggleSaved),
             const SizedBox(width:8),
             if(!FamilyMode.enabled.value)_heroButton(Icons.share,'اشتراک‌گذاری',()=>_shareTitle(t)),
           ])),
