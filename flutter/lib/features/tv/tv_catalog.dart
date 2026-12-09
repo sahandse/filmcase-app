@@ -47,11 +47,12 @@ class TvShell extends StatelessWidget {
 }
 
 class TvFocusTile extends StatefulWidget {
-  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false});
+  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent});
   final Widget child;
   final VoidCallback onPressed;
   final ValueChanged<bool>? onFocus;
   final bool selected, autofocus;
+  final Color fill;
   @override
   State<TvFocusTile> createState() => _TvFocusTileState();
 }
@@ -63,22 +64,23 @@ class _TvFocusTileState extends State<TvFocusTile> {
     onFocusChange: (value) {
       setState(() => focused = value);
       widget.onFocus?.call(value);
-      if (value) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 150), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      if (value && Scrollable.maybeOf(context) != null) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 150), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
     },
     shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent(), SingleActivator(LogicalKeyboardKey.enter): ActivateIntent()},
     actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { widget.onPressed(); return null; })},
     child: GestureDetector(onTap: widget.onPressed, child: AnimatedContainer(
       duration: const Duration(milliseconds: 120),
-      decoration: BoxDecoration(color: widget.selected ? const Color(0xFF22263B) : Colors.transparent, borderRadius: BorderRadius.circular(10), border: Border.all(color: focused ? const Color(0xFF5664B5) : Colors.transparent, width: 3)),
+      decoration: BoxDecoration(color: focused || widget.selected ? const Color(0xFF22263B) : widget.fill, borderRadius: BorderRadius.circular(10), border: Border.all(color: focused ? const Color(0xFF5664B5) : Colors.transparent, width: 3)),
       child: widget.child,
     )),
   );
 }
 
 class TvCatalog extends StatefulWidget {
-  const TvCatalog({super.key, this.type = '', this.search = false});
+  const TvCatalog({super.key, this.type = '', this.search = false, this.initialQuery = ''});
   final String type;
   final bool search;
+  final String initialQuery;
   @override
   State<TvCatalog> createState() => _TvCatalogState();
 }
@@ -88,21 +90,27 @@ class _TvCatalogState extends State<TvCatalog> {
   MediaTitle? selected;
   bool loading = false, latin = false, keyboard = true, more = false;
   String? error, next;
-  String query = '', sort = 'updated';
+  String query = '', sort = 'updated', variant = '', age = '';
+  bool numeric = false, shift = false;
+  double minRating = 0;
+  Genre? genre;
+  List<Genre> genres = [];
+  final resultFocus = FocusNode();
+  final queryFocus = FocusNode();
   int generation = 0;
   final scroll = ScrollController();
   bool get home => widget.type.isEmpty && !widget.search;
   @override
-  void initState() { super.initState(); if (!widget.search) load(); }
+  void initState() { super.initState(); query = widget.initialQuery; if (!widget.search || query.trim().length >= 2) { keyboard = false; load(); } if (!home) loadGenres(); }
   @override
-  void dispose() { scroll.dispose(); super.dispose(); }
+  void dispose() { scroll.dispose(); resultFocus.dispose(); queryFocus.dispose(); super.dispose(); }
   Future<void> load({bool append = false}) async {
-    if (append && (more || next == null)) return;
+    if (append && (loading || more || next == null)) return;
     final gen = ++generation;
-    setState(() { loading = !append; more = append; error = null; });
+    setState(() { loading = !append; more = append; error = null; if (!append) { next = null; items = []; } });
     try {
       final api = sl<ApiClient>();
-      final response = home ? await api.getRaw('/home') : append ? await api.getRaw(next!) : await api.getRaw('/titles', queryParams: {if (widget.type.isNotEmpty) 'type': widget.type, if (query.trim().isNotEmpty) 'q': query.trim(), if (query.trim().isNotEmpty) 'search': query.trim(), 'sort': sort});
+      final response = home ? await api.getRaw('/home') : append ? await api.getRaw(next!) : await api.getRaw('/titles', queryParams: {if (widget.type.isNotEmpty) 'type': widget.type, if (query.trim().isNotEmpty) 'q': query.trim(), if (query.trim().isNotEmpty) 'search': query.trim(), 'sort': sort, if (genre != null) 'genre': genre!.slug ?? genre!.id.toString(), if (variant.isNotEmpty) 'variant': variant});
       if (!response.isSuccessful) throw StateError('request');
       final decoded = jsonDecode(response.rawBody);
       if (!mounted || gen != generation) return;
@@ -121,6 +129,7 @@ class _TvCatalogState extends State<TvCatalog> {
         next = candidate == next && append ? null : candidate;
       }
       setState(() { selected = items.isEmpty ? null : items.first; loading = false; more = false; });
+      if (widget.search && !keyboard && !append) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) resultFocus.requestFocus(); });
     } catch (_) {
       if (mounted && gen == generation) setState(() { loading = false; more = false; error = 'دریافت اطلاعات ناموفق بود'; });
     }
@@ -151,42 +160,107 @@ class _TvCatalogState extends State<TvCatalog> {
       ])))),
     ]));
   }
+  Future<void> loadGenres() async {
+    try {
+      final result = await sl<ApiClient>().getRaw('/genres');
+      if (!result.isSuccessful) return;
+      dynamic data = jsonDecode(result.rawBody);
+      if (data is Map) data = data['data'] ?? data['genres'] ?? data['items'];
+      if (data is Map) data = data['genres'] ?? data['items'];
+      if (data is! List || !mounted) return;
+      final found = <Genre>[];
+      for (final item in data) {
+        if (item is Map) {
+          final name = (item['name'] ?? item['title'] ?? '').toString();
+          if (name.isNotEmpty) found.add(Genre(id: int.tryParse(item['id'].toString()) ?? 0, name: name, slug: (item['slug'] ?? item['id'])?.toString()));
+        }
+      }
+      setState(() => genres = found);
+    } catch (_) {}
+  }
+
+  List<MediaTitle> get visible => items.where((t) => FamilyMode.allows(t) && (minRating == 0 || (t.rating ?? 0) >= minRating) && (age.isEmpty || (t.ageRating ?? '').trim().toUpperCase() == age)).toList();
+
+  Future<void> pickFilter(String title, Map<String,String> values, String current, ValueChanged<String> apply) async {
+    final result = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: const Color(0xFF181818), title: Text(title),
+      content: SizedBox(width: 420, height: 300, child: ListView(children: [
+        for (final entry in values.entries) TvFocusTile(autofocus: entry.key == current, selected: entry.key == current, onPressed: () => Navigator.pop(ctx, entry.key), child: Padding(padding: const EdgeInsets.all(14), child: Text(entry.value))),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف'))],
+    ));
+    if (mounted && result != null) apply(result);
+  }
+
+  Widget filterBar() {
+    final ratings = <String,String>{'0':'همه', '6':'۶ به بالا', '7':'۷ به بالا', '8':'۸ به بالا', '9':'۹ به بالا'};
+    final ages = <String,String>{'':'همه', for (final t in items) if ((t.ageRating ?? '').trim().isNotEmpty) t.ageRating!.trim().toUpperCase(): t.ageRating!.trim().toUpperCase()};
+    Widget filter(String label, IconData icon, VoidCallback action, bool active) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: TvFocusTile(selected: active, onPressed: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 17), const SizedBox(width: 5), Text(label)]))));
+    return SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(10), child: Row(children: [
+      Padding(padding: const EdgeInsets.all(10), child: Text(widget.type == 'series' ? 'سریال‌ها' : 'فیلم‌های جدید', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+      filter(sort == 'rating' ? 'امتیاز IMDb' : 'مرتب‌سازی', Icons.sort, () => pickFilter('مرتب‌سازی', {'updated':'جدیدترین', 'rating':'امتیاز IMDb'}, sort, (v) { setState(() => sort = v); load(); }), sort != 'updated'),
+      if (genres.isNotEmpty) filter(genre?.name ?? 'ژانر', Icons.local_offer_outlined, () => pickFilter('ژانر', {'':'همه', for (final g in genres) (g.slug ?? g.id.toString()): g.name}, genre == null ? '' : (genre!.slug ?? genre!.id.toString()), (v) { setState(() { genre = v.isEmpty ? null : genres.firstWhere((g) => (g.slug ?? g.id.toString()) == v); }); load(); }), genre != null),
+      filter(variant == 'dub' ? 'دوبله' : variant == 'sub' ? 'زیرنویس' : 'نوع', Icons.closed_caption_outlined, () => pickFilter('نوع نسخه', {'':'همه','dub':'دوبله فارسی','sub':'زیرنویس فارسی'}, variant, (v) { setState(() => variant = v); load(); }), variant.isNotEmpty),
+      if (ages.length > 1) filter(age.isEmpty ? 'رده سنی' : age, Icons.family_restroom, () => pickFilter('رده سنی (صفحات دریافت‌شده)', ages, age, (v) => setState(() => age = v)), age.isNotEmpty),
+      filter(minRating == 0 ? 'امتیاز' : minRating.toStringAsFixed(0) + '+', Icons.star_border, () => pickFilter('امتیاز (صفحات دریافت‌شده)', ratings, minRating.toStringAsFixed(0), (v) => setState(() => minRating = double.tryParse(v) ?? 0)), minRating > 0),
+      filter('پاک کردن', Icons.delete_outline, () { setState(() { sort = 'updated'; variant = ''; age = ''; minRating = 0; genre = null; }); load(); }, false),
+    ]));
+  }
+
+  void submitSearch() {
+    if (query.trim().length < 2) return;
+    setState(() => keyboard = false);
+    load();
+  }
+
   Widget keys() {
-    final letters = latin ? ['qwertyuiop','asdfghjkl','zxcvbnm'] : ['ابپتثجچحخد','ذرزژسشصضطظ','عغفقکگلمنوهی'];
-    return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (final line in letters) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        for (final ch in line.split('')) Flexible(child: Padding(padding: const EdgeInsets.all(3), child: TvFocusTile(onPressed: () => setState(() => query += ch), child: SizedBox(height: 42, width: 48, child: Center(child: Text(ch, style: const TextStyle(fontSize: 18))))))),
+    final letters = numeric ? ['1234567890','@#&()-_+','!?:/'] : latin ? ['qwertyuiop','asdfghjkl','zxcvbnm'] : ['ابپتثجچحخد','ذرزژسشصضطظ','عغفقکگلمنوهی'];
+    Widget key(String label, VoidCallback action, {int flex = 1, bool first = false}) => Expanded(flex: flex, child: Padding(padding: const EdgeInsets.all(3), child: TvFocusTile(
+      autofocus: first, fill: const Color(0xFF323232), onPressed: action,
+      child: SizedBox(height: 37, child: Center(child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)))),
+    )));
+    return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(color: const Color(0xFF222222), borderRadius: BorderRadius.circular(20)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (int i = 0; i < letters.length; i++) Row(children: [
+          for (int j = 0; j < letters[i].length; j++) key(shift && latin ? letters[i][j].toUpperCase() : letters[i][j], () { if (query.length < 120) setState(() { query += shift && latin ? letters[i][j].toUpperCase() : letters[i][j]; shift = false; }); }, first: i == 0 && j == 0),
+          if (i == letters.length - 1) key('⌫', () => setState(() { if (query.isNotEmpty) query = query.substring(0, query.length - 1); })),
+        ]),
+        Row(children: [
+          key(numeric ? 'ABC' : '123', () => setState(() => numeric = !numeric)),
+          key(latin ? 'FA' : 'EN', () => setState(() { latin = !latin; numeric = false; shift = false; })),
+          if (latin && !numeric) key('Shift', () => setState(() => shift = !shift)),
+          key('SPACE', () => setState(() { if (query.length < 120) query += ' '; }), flex: 3),
+          key('.', () => setState(() { if (query.length < 120) query += '.'; })),
+          key('جستجو', submitSearch, flex: 2),
+          key('بستن', () { setState(() => keyboard = false); queryFocus.requestFocus(); }, flex: 2),
+        ]),
       ]),
-      Wrap(spacing: 8, children: [
-        TextButton(onPressed: () => setState(() => latin = !latin), child: const Text('FA / EN')),
-        TextButton(onPressed: () => setState(() => query += ' '), child: const Text('فاصله')),
-        TextButton(onPressed: () => setState(() { if (query.isNotEmpty) query = query.substring(0, query.length - 1); }), child: const Text('حذف')),
-        FilledButton(onPressed: () { if (query.trim().length >= 2) { setState(() => keyboard = false); load(); } }, child: const Text('جستجو')),
-      ]),
-    ]);
+    )));
   }
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
     final cardWidth = ((box.maxWidth - 64) / 6).clamp(90.0, 210.0).toDouble();
     final cardHeight = cardWidth * 1.65 + 40;
     return Column(children: [
-      if (widget.search) Padding(padding: const EdgeInsets.all(14), child: OutlinedButton.icon(onPressed: () => setState(() => keyboard = !keyboard), icon: const Icon(Icons.search), label: Text(query.isEmpty ? 'جستجو...' : query))),
-      if (widget.search && keyboard) keys(),
-      if (!home && !widget.search) Row(children: [
-        Padding(padding: const EdgeInsets.all(16), child: Text(widget.type == 'series' ? 'سریال‌ها' : 'فیلم‌های جدید', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
-        TextButton(onPressed: () { setState(() => sort = sort == 'updated' ? 'rating' : 'updated'); load(); }, child: Text(sort == 'updated' ? 'مرتب‌سازی: جدیدترین' : 'مرتب‌سازی: امتیاز')),
-      ]),
+      if (widget.search) Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+        Expanded(child: OutlinedButton.icon(focusNode: queryFocus, onPressed: () => setState(() => keyboard = !keyboard), icon: const Icon(Icons.search), label: Text(query.isEmpty ? 'جستجو...' : query, maxLines: 1, overflow: TextOverflow.ellipsis))),
+        IconButton(tooltip: 'پاک کردن جستجو', onPressed: () { ++generation; setState(() { query = ''; items = []; next = null; loading = false; more = false; error = null; keyboard = true; }); }, icon: const Icon(Icons.clear)),
+      ])),
+      if (!home && !widget.search) filterBar(),
       if (loading) const LinearProgressIndicator(),
       if (error != null) TextButton(onPressed: () => load(), child: Text(error! + ' — تلاش مجدد')),
-      Expanded(child: home ? ListView(controller: scroll, children: [
+      Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
         hero(box.maxHeight * .42),
         for (final section in sections) ...[
           Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(section.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
           SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items[i], autofocus: section == sections.first && i == 0)))),
         ],
-      ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 6, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: items.length, itemBuilder: (_, i) => poster(items[i], autofocus: i == 0 && !widget.search))),
-      if (!home && next != null) TextButton(onPressed: more ? null : () => load(append: true), child: const Text('نمایش بیشتر')),
-      if (!loading && items.isEmpty && (!widget.search || !keyboard)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
+      ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 6, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search))),
+      if (widget.search && keyboard) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: keys()),
+      if (!home && (!widget.search || !keyboard) && next != null) TextButton(focusNode: resultFocus, onPressed: more ? null : () => load(append: true), child: const Text('نمایش بیشتر')),
+      if (!loading && visible.isEmpty && (!widget.search || !keyboard)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
     ]);
   });
 }

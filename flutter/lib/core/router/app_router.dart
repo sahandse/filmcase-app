@@ -39,7 +39,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/home', name: NavRoutes.home, builder: (_, __) => TvDevice.active ? const TvCatalog() : const HomeScreen()),
     GoRoute(path: '/movies', name: NavRoutes.movies, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('movie'), type: 'movie') : const BrowseScreen(type: 'movie')),
     GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('series'), type: 'series') : const BrowseScreen(type: 'series')),
-    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => TvDevice.active ? const TvCatalog(search: true) : SearchScreen(key: ValueKey(state.uri.queryParameters['q']), initialQuery: state.uri.queryParameters['q'])),
+    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => TvDevice.active ? TvCatalog(key: ValueKey(state.uri.queryParameters['q']), search: true, initialQuery: state.uri.queryParameters['q'] ?? '') : SearchScreen(key: ValueKey(state.uri.queryParameters['q']), initialQuery: state.uri.queryParameters['q'])),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
       ],
     ),
