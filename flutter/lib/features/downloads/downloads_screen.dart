@@ -57,6 +57,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         title: const Text('دانلودها'),
         actions: [
           IconButton(
+            tooltip:'بروزرسانی دانلودها',
             icon: const Icon(Icons.refresh),
             onPressed: () => _repo.syncStatuses(),
           ),
@@ -198,6 +199,7 @@ class _DownloadCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  tooltip:'حذف دانلود',
                   icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.muted),
                   onPressed: onDelete,
                 ),

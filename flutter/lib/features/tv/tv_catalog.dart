@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
 import '../ads/filmcase_home_ad.dart';
 import 'package:flutter/material.dart';
@@ -82,8 +83,8 @@ class _TvFocusTileState extends State<TvFocusTile> {
     shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent(), SingleActivator(LogicalKeyboardKey.enter): ActivateIntent()},
     actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { widget.onPressed(); return null; })},
     child: GestureDetector(onTap: widget.onPressed, child: AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      decoration: BoxDecoration(color: focused || widget.selected ? const Color(0xFF22263B) : widget.fill, borderRadius: BorderRadius.circular(10), border: Border.all(color: focused ? const Color(0xFF5664B5) : Colors.transparent, width: 3)),
+      duration: FilmcaseLayout.motion(context,milliseconds:120),
+      decoration: BoxDecoration(color: focused || widget.selected ? const Color(0xFF22263B) : widget.fill, borderRadius: BorderRadius.circular(10), border: Border.all(color: focused ? const Color(0xFF9BA8FF) : Colors.transparent, width: 3)),
       child: widget.child,
     )),
   );

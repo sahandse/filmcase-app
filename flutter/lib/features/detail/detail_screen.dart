@@ -397,7 +397,7 @@ class _DetailScreenState extends State<DetailScreen> {
             if(t.posterUrl?.isNotEmpty==true) ClipRRect(borderRadius:BorderRadius.circular(16),child:CachedNetworkImage(imageUrl: t.posterUrl!, memCacheWidth: 480, maxWidthDiskCache: 720,width:96,height:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const SizedBox.shrink())),
             const SizedBox(width:14),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:26,fontWeight:FontWeight.w800)),
+              Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w800,height:1.35)),
               if(t.originalTitle!=null&&t.originalTitle!=t.displayTitle) Text(t.originalTitle!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:14)),
             ])),
           ])),
@@ -438,7 +438,7 @@ class _DetailScreenState extends State<DetailScreen> {
           if(_section==0)...[
             if(t.overview?.isNotEmpty==true)...[
               const SizedBox(height:20),const Text('خلاصه داستان',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-              const SizedBox(height:8),Text(t.overview!,maxLines:_expandedOverview?null:4,overflow:_expandedOverview?null:TextOverflow.ellipsis,style:const TextStyle(height:1.9,color:AppColors.onSurface)),
+              const SizedBox(height:8),Text(t.overview!,maxLines:_expandedOverview?null:4,overflow:_expandedOverview?null:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,height:1.7,color:AppColors.onSurface)),
               if(t.overview!.length>160)TextButton(onPressed:()=>setState(()=>_expandedOverview=!_expandedOverview),child:Text(_expandedOverview?'نمایش کمتر':'ادامه داستان')),
             ],
             if((_metadata['director']??omdb['Director'])!=null) Padding(padding:const EdgeInsets.only(top:12),child:Text('کارگردان: '+(_metadata['director']??omdb['Director']).toString())),

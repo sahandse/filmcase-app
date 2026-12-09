@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -253,7 +254,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   Widget build(BuildContext context) {
     final items = _visible;
     final width = MediaQuery.sizeOf(context).width;
-    final columns = (_mode == 1 ? 3 : 2) + (width >= 1400 ? 3 : width >= 840 ? 2 : width >= 600 ? 1 : 0);
+    final columns = FilmcaseLayout.posterColumns(width,dense:_mode==1);
     final countries = _items.where(FamilyMode.allows).expand((t)=>t.countries).toSet().toList()..sort();
     final active = _country.isNotEmpty || _genre != null || _audio.isNotEmpty || _sort.isNotEmpty || _minRating > 0 || _search.text.isNotEmpty;
     return Scaffold(
@@ -309,7 +310,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              if (items.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: Center(child: Text('عنوانی یافت نشد')))),
+              if (items.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: FilmcaseEmpty(icon:Icons.search_off,title:'عنوانی یافت نشد',detail:'فیلترهای دیگر را امتحان کنید.'))),
               if (items.isNotEmpty && _mode != 2) SliverToBoxAdapter(child: _featured(items.first)),
               if (_mode == 2)
                 SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverList(delegate: SliverChildBuilderDelegate(

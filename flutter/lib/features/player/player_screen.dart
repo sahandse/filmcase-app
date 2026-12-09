@@ -485,7 +485,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     style:IconButton.styleFrom(backgroundColor:primary?_accent:Colors.black54,foregroundColor:primary?Colors.black:Colors.white,padding:EdgeInsets.all(primary?15:9)),
     tooltip:hint,onPressed:action,icon:Icon(icon,size:size),
   );
-  Widget _tool(IconData icon,String label,VoidCallback action,{bool active=false})=>Padding(padding:const EdgeInsetsDirectional.only(end:4),child:InkWell(borderRadius:BorderRadius.circular(12),onTap:action,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisSize:MainAxisSize.min,children:[
+  Widget _tool(IconData icon,String label,VoidCallback action,{bool active=false})=>Padding(padding:const EdgeInsetsDirectional.only(end:4),child:InkWell(borderRadius:BorderRadius.circular(12),onTap:action,child:Container(constraints:const BoxConstraints(minWidth:48,minHeight:48),padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisSize:MainAxisSize.min,children:[
     Icon(icon,size:22,color:active?_accent:Colors.white),const SizedBox(height:3),Text(label,style:TextStyle(fontSize:10,color:active?_accent:Colors.white70)),
   ]))));
   Future<void> _mobileOptions<T>(String title,List<T> values,String Function(T) label,T current,FutureOr<void> Function(T) apply)async{

@@ -172,7 +172,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
             if (_starting) const LinearProgressIndicator(),
             if (_userCode != null) ...[
               const SizedBox(height: 12),
-              Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(fontSize: 36, letterSpacing: 7, fontWeight: FontWeight.bold)),
+              Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: box.maxWidth<680?28:40, letterSpacing: 5, fontWeight: FontWeight.bold,color:const Color(0xFFC8CEFF))),
               Text('اعتبار: ' + (_expires!.difference(DateTime.now()).inSeconds.clamp(0,300)).toString() + ' ثانیه', textAlign: TextAlign.center),
               const Text('در انتظار تأیید موبایل', textAlign: TextAlign.center),
             ],

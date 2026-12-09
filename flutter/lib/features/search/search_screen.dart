@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -179,7 +180,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final query = _controller.text.trim();
     final suggestions = _recent.where((s) => query.isNotEmpty && s != query && s.toLowerCase().contains(query.toLowerCase())).take(4).toList();
     final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1400 ? 6 : width >= 840 ? 5 : width >= 600 ? 4 : 2;
+    final columns = FilmcaseLayout.posterColumns(width);
     return Scaffold(
       appBar: AppBar(title: const Text('جستجو',style:TextStyle(fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'فیلترهای بیشتر',icon:Icon(Icons.tune,color:_filtersExpanded?AppColors.primary:AppColors.muted),onPressed:()=>setState(()=>_filtersExpanded=!_filtersExpanded))]),
       body: Column(children: [
@@ -229,7 +230,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ])
             : CustomScrollView(slivers: [
                 if (_searched) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: Text('${visible.length} نتیجه بارگذاری‌شده', style: const TextStyle(color: AppColors.muted)))),
-                if (_searched && visible.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: Center(child: Text('نتیجه‌ای یافت نشد')))),
+                if (_searched && visible.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: FilmcaseEmpty(icon:Icons.search_off,title:'نتیجه‌ای یافت نشد',detail:'نام یا فیلتر دیگری را امتحان کنید.'))),
                 SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .60, crossAxisSpacing: 10, mainAxisSpacing: 14),
                   delegate: SliverChildBuilderDelegate((_, i) {

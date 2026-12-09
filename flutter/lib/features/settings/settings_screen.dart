@@ -58,10 +58,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar:AppBar(title:const Text('تنظیمات')),
       body:_loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-        _heading('پخش و دانلود'),
+        _heading(tv?'پخش':'پخش و دانلود'),
         Card(child:Column(children:[
           ListTile(leading:Icon(Icons.high_quality_outlined,color:accent),title:const Text('کیفیت پیش‌فرض پخش'),subtitle:Text(qualities[_quality]??qualities['ask']!),trailing:const Icon(Icons.chevron_left),onTap:()async{
-            final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('کیفیت پخش'),content:Column(mainAxisSize:MainAxisSize.min,children:[for(final option in qualities.entries)ListTile(title:Text(option.value),trailing:option.key==_quality?Icon(Icons.check_circle,color:accent):null,onTap:()=>Navigator.pop(ctx,option.key))])));
+            final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('کیفیت پخش'),scrollable:true,content:Column(mainAxisSize:MainAxisSize.min,children:[for(final option in qualities.entries)ListTile(title:Text(option.value),trailing:option.key==_quality?Icon(Icons.check_circle,color:accent):null,onTap:()=>Navigator.pop(ctx,option.key))])));
             if(value==null||!mounted)return;
             final prefs=await SharedPreferences.getInstance();
             if(await prefs.setString('filmcase_default_quality',value)&&mounted)setState(()=>_quality=value);

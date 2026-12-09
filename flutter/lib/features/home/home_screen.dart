@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -147,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (banners.isEmpty && sections.isEmpty)
               const SliverToBoxAdapter(child: Padding(
                 padding: EdgeInsets.all(32),
-                child: Center(child: Text('داده‌ای یافت نشد')),
+                child: FilmcaseEmpty(icon:Icons.movie_outlined,title:'عنوانی در دسترس نیست'),
               )),
             const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ],
@@ -212,7 +213,7 @@ class _BannerRowState extends State<_BannerRow> {
         Positioned(bottom: 14, left: 0, right: 0, child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(items.length, (i) => AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: FilmcaseLayout.motion(context,milliseconds:200),
             margin: const EdgeInsets.symmetric(horizontal: 3),
             width: i == _index ? 20 : 6, height: 6,
             decoration: BoxDecoration(color: i == _index ? AppColors.primary : Colors.white38, borderRadius: BorderRadius.circular(4)),

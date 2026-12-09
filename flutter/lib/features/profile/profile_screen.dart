@@ -81,7 +81,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           Container(
             padding:const EdgeInsets.all(20),
-            decoration:BoxDecoration(gradient:LinearGradient(colors:TvDevice.active?const [Color(0xFF252B4A),Color(0xFF171717)]:const [Color(0xFF35200B),Color(0xFF171717)],begin:Alignment.topRight,end:Alignment.bottomLeft),borderRadius:BorderRadius.circular(22),border:Border.all(color:AppColors.border)),
+            decoration:BoxDecoration(color:AppColors.surface,borderRadius:BorderRadius.circular(22),border:Border.all(color:AppColors.border)),
             child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Row(children:[
                 CircleAvatar(radius:30,backgroundColor:TvDevice.active?const Color(0xFF252B4A):const Color(0xFF4A2900),child:Icon(Icons.person,color:TvDevice.active?Colors.white:AppColors.primary,size:32)),
