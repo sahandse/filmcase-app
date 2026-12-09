@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_screen.dart';
+import '../../features/tv/tv_catalog.dart';
 import '../../features/family/family_screen.dart';
 import '../family/family_mode.dart';
 import '../../features/browse/browse_screen.dart';
@@ -23,6 +24,7 @@ final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
   refreshListenable: FamilyMode.enabled,
   redirect: (_, state) {
+    if (TvDevice.active && state.uri.path == '/downloads') return '/home';
     if (!FamilyMode.enabled.value) return null;
     final path = state.uri.path;
     if (path == '/player' && !FamilyMode.canPlay(state.uri.queryParameters['url'])) return '/home';
@@ -32,12 +34,12 @@ final GoRouter appRouter = GoRouter(
   routes: [
     GoRoute(path: '/splash', name: NavRoutes.splash, builder: (_, __) => const SplashScreen()),
     ShellRoute(
-      builder: (context, state, child) => _MainNavigation(location: state.uri.path, child: child),
+      builder: (context, state, child) => TvDevice.active ? TvShell(location: state.uri.path, child: child) : _MainNavigation(location: state.uri.path, child: child),
       routes: [
-    GoRoute(path: '/home', name: NavRoutes.home, builder: (_, __) => const HomeScreen()),
-    GoRoute(path: '/movies', name: NavRoutes.movies, builder: (_, __) => const BrowseScreen(type: 'movie')),
-    GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => const BrowseScreen(type: 'series')),
-    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => SearchScreen(key: ValueKey(state.uri.queryParameters['q']), initialQuery: state.uri.queryParameters['q'])),
+    GoRoute(path: '/home', name: NavRoutes.home, builder: (_, __) => TvDevice.active ? const TvCatalog() : const HomeScreen()),
+    GoRoute(path: '/movies', name: NavRoutes.movies, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('movie'), type: 'movie') : const BrowseScreen(type: 'movie')),
+    GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('series'), type: 'series') : const BrowseScreen(type: 'series')),
+    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => TvDevice.active ? const TvCatalog(search: true) : SearchScreen(key: ValueKey(state.uri.queryParameters['q']), initialQuery: state.uri.queryParameters['q'])),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
       ],
     ),
