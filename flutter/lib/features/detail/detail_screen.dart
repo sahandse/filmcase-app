@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import '../history/watch_history.dart';
 import 'dart:convert';
 
@@ -392,16 +393,12 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body:FilmcaseLoading());
     }
     if (_error != null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('دریافت اطلاعات عنوان ناموفق بود', textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          ElevatedButton(onPressed: _load, child: const Text('تلاش مجدد')),
-        ])),
+        body:FilmcaseRetry(onRetry:_load,title:'دریافت اطلاعات عنوان ناموفق بود'),
       );
     }
     final t = _title;

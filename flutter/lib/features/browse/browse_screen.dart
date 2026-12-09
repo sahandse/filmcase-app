@@ -300,8 +300,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
           const Spacer(),
           if (active) TextButton(onPressed: _reset, child: const Text('حذف فیلترها')),
         ])),
-        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null
-          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!), ElevatedButton(onPressed: () => _load(), child: const Text('تلاش مجدد'))]))
+        Expanded(child: _loading ? const FilmcaseLoading() : _error != null
+          ? FilmcaseRetry(onRetry:()=>_load())
           : RefreshIndicator(onRefresh: () => _load(), child: CustomScrollView(
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),

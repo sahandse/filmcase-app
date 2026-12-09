@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,7 +58,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final accent=tv?const Color(0xFF818CF8):AppColors.primary;
     return Scaffold(
       appBar:AppBar(title:const Text('تنظیمات')),
-      body:_loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+      body:_loading?const FilmcaseLoading():ListView(padding:const EdgeInsets.all(16),children:[
         _heading(tv?'پخش':'پخش و دانلود'),
         Card(child:Column(children:[
           ListTile(leading:Icon(Icons.high_quality_outlined,color:accent),title:const Text('کیفیت پیش‌فرض پخش'),subtitle:Text(qualities[_quality]??qualities['ask']!),trailing:const Icon(Icons.chevron_left),onTap:()async{

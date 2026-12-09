@@ -273,7 +273,7 @@ class _TvCatalogState extends State<TvCatalog> {
       ])),
       if (!home && !widget.search) filterBar(),
       if (loading) const LinearProgressIndicator(),
-      if (error != null) TextButton(onPressed: () => load(), child: Text(error! + ' — تلاش مجدد')),
+      if (error != null) Padding(padding:const EdgeInsets.all(8),child:TvFocusTile(onPressed:()=>load(),child:const Padding(padding:EdgeInsets.all(10),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined),SizedBox(width:8),Text('دریافت اطلاعات ناموفق بود — تلاش مجدد')])))),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
         hero((box.maxHeight * .42).clamp(120.0, 480.0).toDouble()),
         for (final section in sections.where((s)=>s.items.any(FamilyMode.allows))) ...[
@@ -284,7 +284,7 @@ class _TvCatalogState extends State<TvCatalog> {
       ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search,focusNode:i==0?firstResultFocus:null))),
       if (widget.search && keyboard) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: keys()),
       if (!home && (!widget.search || !keyboard) && next != null) TextButton(focusNode: resultFocus, onPressed: more ? null : () => load(append: true), child: const Text('نمایش بیشتر')),
-      if (!loading && visible.isEmpty && (!widget.search || !keyboard)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
+      if (!loading && error==null && visible.isEmpty && (!widget.search || !keyboard)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
     ]);
   });
 }

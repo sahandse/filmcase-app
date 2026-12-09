@@ -24,3 +24,17 @@ class FilmcaseEmpty extends StatelessWidget {
     if(onAction!=null&&actionLabel!=null)...[const SizedBox(height:12),TextButton(onPressed:onAction,child:Text(actionLabel!))],
   ])));
 }
+
+class FilmcaseLoading extends StatelessWidget {
+  const FilmcaseLoading({super.key});
+  @override
+  Widget build(BuildContext context)=>const Center(child:Semantics(label:'در حال بارگذاری',child:Padding(padding:EdgeInsets.all(24),child:SizedBox(width:32,height:32,child:CircularProgressIndicator(strokeWidth:2.5)))));
+}
+
+class FilmcaseRetry extends StatelessWidget {
+  const FilmcaseRetry({super.key,required this.onRetry,this.title='دریافت اطلاعات ناموفق بود'});
+  final VoidCallback onRetry;
+  final String title;
+  @override
+  Widget build(BuildContext context)=>FilmcaseEmpty(icon:Icons.cloud_off_outlined,title:title,detail:'اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.',actionLabel:'تلاش مجدد',onAction:onRetry);
+}

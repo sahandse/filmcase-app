@@ -215,8 +215,8 @@ class _SearchScreenState extends State<SearchScreen> {
             for (final genre in genres) ChoiceChip(label: Text(genre), selected: _genre == genre, onSelected: (_) => setState(() => _genre = genre)),
           ]),
         ],
-        Expanded(child: _loading ? const Center(child: CircularProgressIndicator()) : _error != null && _results.isEmpty
-          ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!), TextButton(onPressed: () => _search(), child: const Text('تلاش مجدد'))]))
+        Expanded(child: _loading ? const FilmcaseLoading() : _error != null && _results.isEmpty
+          ? FilmcaseRetry(onRetry:()=>_search(),title:'دریافت نتایج ناموفق بود')
           : query.isEmpty || query.length < 2
             ? ListView(padding: const EdgeInsets.all(16), children: [
                 if (_recent.isNotEmpty) ...[

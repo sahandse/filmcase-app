@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -75,7 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('پروفایل')),
-      body: _loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(onRefresh: _load, child: ListView(
+      body: _loading ? const FilmcaseLoading() : RefreshIndicator(onRefresh: _load, child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [

@@ -1,3 +1,4 @@
+import '../../core/ui/filmcase_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -98,7 +99,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               const SizedBox(height: 8),
               Expanded(
                 child: filtered.isEmpty
-                    ? Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.download_for_offline_outlined,size:64,color:AppColors.muted),const SizedBox(height:14),Text(entries.isEmpty?'هنوز دانلودی ندارید':'فایلی در این فیلتر نیست'),if(entries.isEmpty)TextButton(onPressed:()=>context.go('/movies'),child:const Text('مشاهده فیلم‌ها'))]))
+                    ? FilmcaseEmpty(icon:Icons.download_for_offline_outlined,title:entries.isEmpty?'هنوز دانلودی ندارید':'فایلی در این فیلتر نیست',actionLabel:entries.isEmpty?'مشاهده فیلم‌ها':null,onAction:entries.isEmpty?()=>context.go('/movies'):null)
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),
                         itemCount: filtered.length,
