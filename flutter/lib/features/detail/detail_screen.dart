@@ -132,7 +132,7 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
-  Future<void> _startPlay(MediaTitle t, {List<Map<String, dynamic>>? streams}) async {
+  Future<void> _startPlay(MediaTitle t, {List<Map<String, dynamic>>? streams, String? episodeKey, String? episodeLabel}) async {
     final sourceStreams = streams ?? t.streams;
     final hasAnyPlayable = sourceStreams.any(
       (s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false,
@@ -148,7 +148,9 @@ class _DetailScreenState extends State<DetailScreen> {
     if (stream == null || !mounted) return;
     final url = stream['url'].toString();
     final alternatives = sourceStreams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false).toList();
-    context.push(Uri(path: '/player', queryParameters: {'url': url, 'title': t.displayTitle}).toString(), extra: alternatives);
+    final slug = t.slug ?? widget.slug ?? '';
+    final key = episodeKey == null ? slug : '$slug:$episodeKey';
+    await context.push(Uri(path: '/player', queryParameters: {'url': url, 'title': episodeLabel == null ? t.displayTitle : '${t.displayTitle} - $episodeLabel', 'slug': slug, 'mediaKey': key, if (t.posterUrl != null) 'poster': t.posterUrl!}).toString(), extra: alternatives);
   }
 
   Future<void> _startDownload(
@@ -434,7 +436,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         title: Text(ep.displayLabel),
                         subtitle: ep.name == null ? null : Text(ep.name!, maxLines: 1, overflow: TextOverflow.ellipsis),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(tooltip: 'پخش قسمت', icon: const Icon(Icons.play_arrow), onPressed: ep.streams.any((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false) ? () => _startPlay(t, streams: ep.streams) : null),
+                          IconButton(tooltip: 'پخش قسمت', icon: const Icon(Icons.play_arrow), onPressed: ep.streams.any((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false) ? () => _startPlay(t, streams: ep.streams, episodeKey: '${season.id}:${season.number}:${ep.id}:${ep.number}', episodeLabel: '${season.displayName} - ${ep.displayLabel}') : null),
                           IconButton(tooltip: 'دانلود قسمت', icon: const Icon(Icons.download_outlined), onPressed: ep.streams.any((s) => (s['url']?.toString() ?? '').isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(s['url'].toString())) ? () => _startDownload(t, streams: ep.streams, episodeLabel: '${season.displayName} - ${ep.displayLabel}') : null),
                         ]),
                       ))),

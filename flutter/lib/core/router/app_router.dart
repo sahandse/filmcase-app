@@ -6,6 +6,7 @@ import '../../features/browse/browse_screen.dart';
 import '../../features/detail/detail_screen.dart';
 import '../../features/downloads/downloads_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/history/history_screen.dart';
 import '../../features/imdb_hub/imdb_hub_screen.dart';
 import '../../features/player/player_screen.dart';
 import '../../features/profile/profile_screen.dart';
@@ -30,6 +31,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
       ],
     ),
+    GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
@@ -44,7 +46,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/player',
       name: NavRoutes.player,
-      builder: (_, state) => PlayerScreen(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title'], sources: state.extra is List<Map<String, dynamic>> ? state.extra as List<Map<String, dynamic>> : const []),
+      builder: (_, state) => PlayerScreen(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title'], slug: state.uri.queryParameters['slug'], mediaKey: state.uri.queryParameters['mediaKey'], poster: state.uri.queryParameters['poster'], sources: state.extra is List<Map<String, dynamic>> ? state.extra as List<Map<String, dynamic>> : const []),
     ),
   ],
 );

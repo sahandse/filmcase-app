@@ -132,6 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onTap: () => context.push('/settings'),
           ),
           const Divider(),
+          ListTile(leading: const Icon(Icons.history), title: const Text('تاریخچه و ادامه تماشا'), onTap: () => context.push('/history')),
           const SizedBox(height: 24),
           if (_loggedIn)
             OutlinedButton(onPressed: _logout, child: const Text('خروج از حساب'))

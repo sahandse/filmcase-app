@@ -1,0 +1,52 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../../core/di/service_locator.dart';
+import 'watch_history.dart';
+
+class HistoryScreen extends StatefulWidget {
+  const HistoryScreen({super.key});
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends State<HistoryScreen> {
+  bool _unfinished = false;
+  final _prefs = sl<SharedPreferences>();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('تاریخچه تماشا'), actions: [
+      IconButton(tooltip: 'پاک کردن تاریخچه', icon: const Icon(Icons.delete_sweep_outlined), onPressed: () async {
+        final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('تاریخچه پاک شود؟'), actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('پاک کردن')),
+        ]));
+        if (yes == true) await WatchHistory.clear(_prefs);
+      }),
+    ]),
+    body: ValueListenableBuilder<int>(valueListenable: WatchHistory.revision, builder: (context, _, __) {
+      final entries = WatchHistory.read(_prefs).where((e) => !_unfinished || e['completed'] != true).toList();
+      return Column(children: [
+        Padding(padding: const EdgeInsets.all(12), child: Wrap(spacing: 8, children: [
+          ChoiceChip(label: const Text('همه'), selected: !_unfinished, onSelected: (_) => setState(() => _unfinished = false)),
+          ChoiceChip(label: const Text('نیمه‌تمام'), selected: _unfinished, onSelected: (_) => setState(() => _unfinished = true)),
+        ])),
+        Expanded(child: entries.isEmpty ? const Center(child: Text('تاریخچه‌ای موجود نیست')) : ListView.builder(itemCount: entries.length, itemBuilder: (context, i) {
+          final e = entries[i];
+          final poster = e['poster']?.toString() ?? '';
+          return ListTile(
+            leading: poster.isEmpty ? const Icon(Icons.history) : CachedNetworkImage(imageUrl: poster, width: 42, height: 60, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie)),
+            title: Text(e['title']?.toString() ?? ''),
+            subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(e['completed'] == true ? 'تماشا شده' : '${(WatchHistory.progress(e)*100).round()}٪'),
+              LinearProgressIndicator(value: WatchHistory.progress(e)),
+            ]),
+            onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty) context.push('/detail/${Uri.encodeComponent(slug)}'); },
+            trailing: IconButton(tooltip: 'حذف از تاریخچه', icon: const Icon(Icons.close), onPressed: () => WatchHistory.remove(_prefs, e['key'].toString())),
+          );
+        })),
+      ]);
+    }),
+  );
+}

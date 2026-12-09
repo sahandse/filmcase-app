@@ -7,12 +7,15 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+import '../history/watch_history.dart';
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey});
+  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster});
   final String? url;
   final String? title;
   final String? mediaKey;
+  final String? slug;
+  final String? poster;
   final List<Map<String, dynamic>> sources;
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -178,6 +181,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final pos = value.position.inMilliseconds;
     if (duration <= 0) return;
     _prefs?.setInt(_key, pos >= duration - 5000 ? 0 : pos);
+    final prefs = _prefs;
+    if (prefs != null && widget.slug != null && widget.mediaKey != null && pos >= 10000) {
+      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000}));
+    }
   }
 
   @override

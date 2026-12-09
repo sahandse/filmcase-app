@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../history/watch_history.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
@@ -129,6 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: const Text('مرکز سینمایی IMDb'),
               ),
             )),
+            SliverToBoxAdapter(child: const _ContinueWatching()),
             if (top.length >= 3)
               SliverToBoxAdapter(child: _Section(title: '۱۰ عنوان برتر', items: top.take(10).toList(), ranked: true)),
             for (final section in sections)
@@ -278,4 +281,36 @@ class _Section extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ContinueWatching extends StatelessWidget {
+  const _ContinueWatching();
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: WatchHistory.revision,
+    builder: (context, _, __) {
+      final entries = WatchHistory.read(sl<SharedPreferences>()).where((e) => e['completed'] != true).take(10).toList();
+      if (entries.isEmpty) return const SizedBox.shrink();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+          const Expanded(child: Text('ادامه تماشا', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+          TextButton(onPressed: () => context.push('/history'), child: const Text('همه')),
+        ])),
+        SizedBox(height: 154, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: entries.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (context, i) {
+          final e = entries[i];
+          return InkWell(onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty) context.push('/detail/${Uri.encodeComponent(slug)}'); },
+            child: SizedBox(width: 164, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Stack(fit: StackFit.expand, children: [
+                ClipRRect(borderRadius: BorderRadius.circular(10), child: CachedNetworkImage(imageUrl: e['poster']?.toString() ?? '', fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface))),
+                const Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 36)),
+              ])),
+              LinearProgressIndicator(value: WatchHistory.progress(e)),
+              const SizedBox(height: 6),
+              Text(e['title']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text('${(WatchHistory.progress(e)*100).round()}٪ تماشا شده', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+            ])));
+        })),
+      ]);
+    },
+  );
 }
