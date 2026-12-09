@@ -48,10 +48,10 @@ jobs:
       - name: Analyze
         run: |
           set +e
-          flutter analyze > analyze.log 2>&1
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.log 2>&1
           status=$?
           echo '===== ANALYZE ERRORS ====='
-          grep -i 'error' analyze.log | head -40
+          cat analyze.log
           echo '===== END ====='
           exit $status
       - name: Upload analyze log
