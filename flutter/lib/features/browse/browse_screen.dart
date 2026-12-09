@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/family/family_mode.dart';
@@ -28,7 +29,16 @@ class _BrowseScreenState extends State<BrowseScreen> {
   List<MediaTitle> _items = [];
   List<Genre> _genres = [];
   Genre? _genre;
-  String _audio = '', _sort = '';
+  String _audio = '', _sort = '', _country = '';
+  Set<String> _saved = {};
+  Future<void> _readSaved() async {final prefs=sl<SharedPreferences>();if(mounted)setState(()=>_saved=(prefs.getStringList('filmcase_saved_titles')??[]).toSet());}
+  Future<void> _bookmark(MediaTitle title) async {
+    if(FamilyMode.enabled.value)return;
+    final key=title.slug??title.id?.toString();if(key==null||key.isEmpty)return;
+    final prefs=sl<SharedPreferences>();final items=(prefs.getStringList('filmcase_saved_titles')??[]).toSet();
+    if(!items.remove(key))items.add(key);
+    await prefs.setStringList('filmcase_saved_titles',items.toList());if(mounted)setState(()=>_saved=items);
+  }
   String? _next, _error, _moreError;
   bool _loading = true, _more = false, _showSearch = false;
   int _mode = 0, _generation = 0;
@@ -40,6 +50,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     _scroll.addListener(_onScroll);
     _load();
     _loadGenres();
+    _readSaved();
   }
 
   @override
@@ -154,6 +165,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       _genre = null;
       _audio = '';
       _sort = '';
+      _country = '';
       _minRating = 0;
       _search.clear();
       _showSearch = false;
@@ -162,15 +174,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   List<MediaTitle> get _visible {
-    final items = _items.where((t) => FamilyMode.allows(t) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)).toList();
+    final items = _items.where((t) => FamilyMode.allows(t) && (_country.isEmpty || t.countries.contains(_country)) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)).toList();
     if (_sort == 'year') items.sort((a,b) => (b.year ?? 0).compareTo(a.year ?? 0));
     if (_sort == 'title') items.sort((a,b) => a.displayTitle.compareTo(b.displayTitle));
     return items;
   }
 
-  void _open(MediaTitle item) {
+  Future<void> _open(MediaTitle item) async {
     final key = item.slug ?? item.id?.toString();
-    if (key != null && key.isNotEmpty) context.push('/detail/${Uri.encodeComponent(key)}');
+    if (key != null && key.isNotEmpty) {await context.push('/detail/${Uri.encodeComponent(key)}');if(mounted)await _readSaved();}
   }
 
   Future<void> _filters() async {
@@ -217,6 +229,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             child: Text('★ ${t.rating}', style: const TextStyle(color: Color(0xFFF5C518), fontSize: 11))),
         )),
+        if(!list&&!FamilyMode.enabled.value&&(t.slug!=null||t.id!=null)) Positioned(bottom:6,left:6,child:IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black87,foregroundColor:Colors.white,minimumSize:const Size(36,36),padding:EdgeInsets.zero),tooltip:'لیست تماشا',onPressed:()=>_bookmark(t),icon:Icon(_saved.contains(t.slug??t.id?.toString())?Icons.bookmark:Icons.bookmark_border,size:19))),
+        if(!list&&(t.hasVariant('dub')||t.hasVariant('sub'))) Positioned(bottom:8,right:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:4),decoration:BoxDecoration(color:const Color(0xEE382000),borderRadius:BorderRadius.circular(8)),child:Text([if(t.hasVariant('dub'))'دوبله',if(t.hasVariant('sub'))'زیرنویس'].join(' • '),style:const TextStyle(color:AppColors.primary,fontSize:10,fontWeight:FontWeight.bold)))),
       ]),
     );
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -240,7 +254,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final items = _visible;
     final width = MediaQuery.sizeOf(context).width;
     final columns = (_mode == 1 ? 3 : 2) + (width >= 1400 ? 3 : width >= 840 ? 2 : width >= 600 ? 1 : 0);
-    final active = _genre != null || _audio.isNotEmpty || _sort.isNotEmpty || _minRating > 0 || _search.text.isNotEmpty;
+    final countries = _items.where(FamilyMode.allows).expand((t)=>t.countries).toSet().toList()..sort();
+    final active = _country.isNotEmpty || _genre != null || _audio.isNotEmpty || _sort.isNotEmpty || _minRating > 0 || _search.text.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.type == 'movie' ? 'فیلم‌ها' : 'سریال‌ها'),
@@ -268,11 +283,20 @@ class _BrowseScreenState extends State<BrowseScreen> {
             _debounce = Timer(const Duration(milliseconds: 450), () {if (mounted) _load();});
           },
         )),
+        _chips([
+          FilterChip(avatar:const Icon(Icons.workspace_premium,color:Color(0xFFF5C518),size:18),label:const Text('شاهکارهای +۸'),selected:_minRating==8,onSelected:(v)=>setState(()=>_minRating=v?8:0)),
+          FilterChip(avatar:const Icon(Icons.local_fire_department,color:AppColors.primary,size:18),label:const Text('تازه‌ترین‌ها'),selected:_sort=='updated',onSelected:(v){setState(()=>_sort=v?'updated':'');_load();}),
+          FilterChip(avatar:const Icon(Icons.mic,color:Colors.green,size:18),label:const Text('دوبله منتخب'),selected:_audio=='dub'&&_sort=='rating',onSelected:(v){setState((){_audio=v?'dub':'';_sort=v?'rating':'';});_load();}),
+        ]),
         _chips([for (final entry in const {'':'همه نسخه‌ها', 'dub':'دوبله فارسی', 'sub':'زیرنویس فارسی'}.entries)
           ChoiceChip(label: Text(entry.value), selected: _audio == entry.key, onSelected: (_) {setState(() => _audio = entry.key); _load();})]),
         if (_genres.isNotEmpty) _chips([
           ChoiceChip(label: const Text('همه'), selected: _genre == null, onSelected: (_) {setState(() => _genre = null); _load();}),
           for (final genre in _genres) ChoiceChip(label: Text(genre.name), selected: _genre == genre, onSelected: (_) {setState(() => _genre = genre); _load();}),
+        ]),
+        if(countries.isNotEmpty) _chips([
+          ChoiceChip(label:const Text('همه کشورها'),selected:_country.isEmpty,onSelected:(_)=>setState(()=>_country='')),
+          for(final country in countries) ChoiceChip(label:Text(country),selected:_country==country,onSelected:(_)=>setState(()=>_country=country)),
         ]),
         if (!_loading) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
           Text('${items.length} عنوان بارگذاری‌شده', style: const TextStyle(color: AppColors.muted, fontSize: 12)),

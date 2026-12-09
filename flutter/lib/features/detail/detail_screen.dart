@@ -30,6 +30,8 @@ class _DetailScreenState extends State<DetailScreen> {
   int _seasonIndex = 0;
   int _section = 0;
   String _episodeVariant = '';
+  bool _batchBusy=false;
+  final _episodesAnchor=GlobalKey();
   bool _saved = false;
   bool _loading = true;
   String? _error;
@@ -179,7 +181,7 @@ class _DetailScreenState extends State<DetailScreen> {
     if (FamilyMode.enabled.value || TvDevice.active) return;
     final hasAnyDownloadable = sourceStreams.any((s) {
       final url = s['url']?.toString() ?? '';
-      return url.isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(url);
+      return url.isNotEmpty && s['access_mode'] != 'paid' && s['downloadable'] != false && !isHlsStreamUrl(url);
     });
     if (!hasAnyDownloadable) {
       if (!mounted) return;
@@ -411,10 +413,10 @@ class _DetailScreenState extends State<DetailScreen> {
           if(t.genres.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:6,children:[for(final g in t.genres)_badge(g.name)])],
           const SizedBox(height:24),
           Row(children:[
-            Expanded(flex:6,child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?()=>setState(()=>_section=1):playable.isNotEmpty?()=>_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:27),label:const Text('پخش',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)))),
+            Expanded(flex:6,child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:playable.isNotEmpty?()=>_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:27),label:const Text('پخش',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)))),
             if(!FamilyMode.enabled.value)...[
               const SizedBox(width:10),
-              Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?()=>setState(()=>_section=1):downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
+              Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
             ],
           ]),
           const SizedBox(height:16),
@@ -444,13 +446,13 @@ class _DetailScreenState extends State<DetailScreen> {
               if(!FamilyMode.enabled.value)IconButton(icon:const Icon(Icons.download_outlined),onPressed:downloadable.contains(stream)?()=>_startDownload(t,streams:[stream]):null),
             ])))),
             if(season!=null)...[
-              const Text('فصل‌ها و قسمت‌ها',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800)),
+              Text('فصل‌ها و قسمت‌ها',key:_episodesAnchor,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w800)),
               const SizedBox(height:12),
               Wrap(spacing:8,runSpacing:6,children:[for(int j=0;j<t.seasons.length;j++)ChoiceChip(label:Text(t.seasons[j].displayName),selected:_seasonIndex==j,onSelected:(_)=>setState((){_seasonIndex=j;_episodeVariant='';}))]),
               const SizedBox(height:12),
               Wrap(spacing:8,runSpacing:6,children:[for(final v in const {'':'همه نسخه‌ها','dub':'دوبله','sub':'زیرنویس'}.entries)if(v.key.isEmpty||season.episodes.any((e)=>e.streams.any((s)=>_hasVariant(s,v.key))))ChoiceChip(label:Text(v.value),selected:_episodeVariant==v.key,onSelected:(_)=>setState(()=>_episodeVariant=v.key))]),
               const SizedBox(height:14),
-              Text(shownEpisodes.length.toString()+' قسمت',style:const TextStyle(color:AppColors.muted)),
+              Row(children:[Expanded(child:Text(shownEpisodes.length.toString()+' قسمت',style:const TextStyle(color:AppColors.muted))),if(!FamilyMode.enabled.value&&shownEpisodes.any((e)=>e.streams.any((s)=>_downloadable(s)&&(_episodeVariant.isEmpty||_hasVariant(s,_episodeVariant)))))OutlinedButton.icon(onPressed:_batchBusy?null:()=>_downloadSeason(t,season,shownEpisodes),icon:const Icon(Icons.download),label:Text(_batchBusy?'در حال افزودن':'دانلود فصل'))]),
               for(final ep in shownEpisodes)_episodeCard(t,season,ep),
               if(shownEpisodes.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('قسمتی در دسترس نیست')),
             ],
@@ -463,6 +465,45 @@ class _DetailScreenState extends State<DetailScreen> {
         ])),
       ]),
     );
+  }
+  void _showEpisodes() {
+    setState(()=>_section=1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target=_episodesAnchor.currentContext;
+      if(mounted&&target!=null) Scrollable.ensureVisible(target,duration:const Duration(milliseconds:300),alignment:0.06);
+    });
+  }
+
+  Future<void> _downloadSeason(MediaTitle t,MediaSeason season,List<MediaEpisode> episodes) async {
+    if(_batchBusy||FamilyMode.enabled.value||TvDevice.active)return;
+    final options=<String,Map<MediaEpisode,Map<String,dynamic>>>{};
+    for(final ep in episodes){
+      for(final stream in ep.streams.where(_downloadable)){
+        if(_episodeVariant.isNotEmpty&&!_hasVariant(stream,_episodeVariant))continue;
+        final quality=(stream['quality_label']??stream['quality']??'اصلی').toString();
+        final audio=(stream['audio_tag']??stream['variant']??'').toString();
+        final key=[quality,if(audio.isNotEmpty)audio].join(' • ');
+        (options[key]??=<MediaEpisode,Map<String,dynamic>>{}).putIfAbsent(ep,()=>stream);
+      }
+    }
+    if(options.isEmpty)return;
+    final chosen=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('دانلود فصل'),content:SizedBox(width:320,child:ListView(shrinkWrap:true,children:[
+      const Text('کیفیت و نسخه را انتخاب کنید. فقط قسمت‌هایی که لینک مجاز دارند به صف اضافه می‌شوند.'),
+      for(final option in options.entries)ListTile(title:Text(option.key),subtitle:Text(option.value.length.toString()+' قسمت'),onTap:()=>Navigator.pop(ctx,option.key)),
+    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('انصراف'))]));
+    if(!mounted||chosen==null||FamilyMode.enabled.value)return;
+    setState(()=>_batchBusy=true);
+    int count=0;
+    try{
+      final prefs=sl<SharedPreferences>();
+      for(final entry in options[chosen]!.entries){
+        if(!mounted||FamilyMode.enabled.value)break;
+        final s=entry.value,ep=entry.key;
+        final result=await _downloads.enqueueDownload(title:t.displayTitle+' - '+season.displayName+' - '+ep.displayLabel,subtitle:t.year?.toString(),posterUrl:t.posterUrl,qualityLabel:(s['quality_label']??s['quality']??'اصلی').toString(),audioTag:s['audio_tag']?.toString(),sourceUrl:s['url'].toString(),subtitleUrl:(s['subtitle_url']??s['subtitleUrl'])?.toString(),wifiOnly:prefs.getBool('filmcase_wifi_only')??false);
+        if(result!=null)count++;
+      }
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(count.toString()+' قسمت در صف دانلود یا دانلودهای موجود قرار دارد')));
+    }finally{if(mounted)setState(()=>_batchBusy=false);}
   }
   bool _downloadable(Map<String,dynamic> s)=>_tvPlayable(s)&&s['downloadable']!=false&&!isHlsStreamUrl(s['url'].toString());
   Widget _heroButton(IconData icon,String hint,VoidCallback action)=>IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),tooltip:hint,onPressed:action,icon:Icon(icon));

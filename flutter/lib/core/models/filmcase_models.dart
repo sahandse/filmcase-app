@@ -129,6 +129,8 @@ class MediaTitle {
     this.overview,
     this.runtime,
     this.status,
+    this.countries = const [],
+    this.variants = const [],
     this.streams = const [],
     this.seasons = const [],
   });
@@ -147,6 +149,15 @@ class MediaTitle {
   final String? overview;
   final int? runtime;
   final String? status;
+  final List<String> countries, variants;
+  bool hasVariant(String variant) {
+    final tags = [...variants, ...streams.map((s)=>[s['variant'],s['audio_tag']].join(' ')), ...seasons.expand((s)=>s.episodes).expand((e)=>e.streams).map((s)=>[s['variant'],s['audio_tag']].join(' '))];
+    return tags.any((tag) {final v=tag.toLowerCase();return variant=='dub' ? v.contains('dub')||v.contains('دوبله') : v.contains('sub')||v.contains('زیرنویس');});
+  }
+  static List<String> parseNames(dynamic raw) {
+    final values=raw is List ? raw : raw is String ? raw.split(RegExp(r'[,،]')) : const [];
+    return values.map((v)=>v is Map ? (v['name']??v['title']??'').toString().trim() : v.toString().trim()).where((v)=>v.isNotEmpty&&v.toLowerCase()!='n/a').toSet().toList();
+  }
   final List<Map<String, dynamic>> streams;
   final List<MediaSeason> seasons;
 
@@ -195,6 +206,8 @@ class MediaTitle {
           json['description']?.toString(),
       runtime: (json['runtime'] as num?)?.toInt(),
       status: json['status']?.toString(),
+      countries: parseNames(json['countries']??json['country']??(json['omdb'] is Map?json['omdb']['Country']:null)),
+      variants: [...parseNames(json['variants']??json['variant']??json['audio_tag']),if(json['has_dub']==true||json['has_dubbed']==true)'dub',if(json['has_sub']==true||json['has_subtitle']==true)'sub'],
       streams: parseStreams(json['streams']),
       seasons: seasons,
     );
