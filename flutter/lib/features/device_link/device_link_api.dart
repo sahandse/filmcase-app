@@ -15,13 +15,15 @@ class DeviceLinkApi {
       headers['Authorization'] = 'Bearer $token';
     }
     try {
-      final response = await _dio.post<String>(action, data: body, options: Options(headers: headers));
+      final response = await _dio.post<String>(ApiConstants.baseApiUrl + '/auth/device' + action, data: body, options: Options(headers: headers));
       final raw = jsonDecode(response.data ?? '');
       if (raw is! Map || raw['data'] is! Map) throw Exception('پاسخ نامعتبر سرور');
       return Map<String,dynamic>.from(raw['data'] as Map);
     } on DioException catch (e) {
       final status = e.response?.statusCode;
-      if (status == 404 || status == 501) throw Exception('سرویس اتصال هنوز در سایت فعال نیست');
+      if (status == 404) throw Exception(action == '/start' ? 'سرویس اتصال هنوز در سایت فعال نیست' : 'کد اتصال یافت نشد');
+      if (status == 501) throw Exception('سرویس اتصال هنوز در سایت فعال نیست');
+      if (status == 409) throw Exception('کد اتصال قبلاً استفاده شده است');
       if (status == 429) throw Exception('درخواست بیش از حد؛ دوباره تلاش کنید');
       if (status == 410) throw Exception('کد اتصال منقضی شده است');
       if (status == 401 || status == 403) throw Exception('درخواست یا نشست معتبر نیست');

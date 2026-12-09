@@ -190,7 +190,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _prefs?.setInt(_key, pos >= duration - 5000 ? 0 : pos);
     final prefs = _prefs;
     if (prefs != null && widget.slug != null && widget.mediaKey != null && pos >= 10000) {
-      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000}));
+      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': _activeUrl.startsWith('https://') && !Uri.parse(_activeUrl).hasQuery && Uri.parse(_activeUrl).userInfo.isEmpty ? _activeUrl : null}));
     }
   }
 

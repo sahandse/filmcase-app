@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../auth/auth_repository.dart';
+import '../history/watch_history.dart';
 
 class SyncScreen extends StatefulWidget {
   const SyncScreen({super.key});
@@ -17,6 +18,7 @@ class _SyncScreenState extends State<SyncScreen> {
   bool _busy = false;
   String? _message;
   int? _remoteCount;
+  int? _progressCount;
   final _dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 15), receiveTimeout: const Duration(seconds: 20), followRedirects: false, responseType: ResponseType.plain));
 
   Future<Options> _options() async {
@@ -57,6 +59,66 @@ class _SyncScreenState extends State<SyncScreen> {
     } finally { if (mounted) setState(() => _busy = false); }
   }
 
+  Future<void> _syncProgress({required bool upload}) async {
+    if (_busy) return;
+    final confirm = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('همگام‌سازی ادامه تماشا'),
+      content: Text(upload ? 'موقعیت پخش عنوان‌های موجود در این دستگاه به حساب فعلی ارسال می‌شود. فقط در صورت استفاده از حساب شخصی خود تأیید کنید.' : 'موقعیت پخش از حساب فعلی دریافت می‌شود. موقعیت‌های موجود در دستگاه حفظ خواهند شد.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('تأیید'))],
+    ));
+    if (!mounted || confirm != true || _busy) return;
+    setState(() { _busy = true; _message = null; });
+    try {
+      final options = await _options();
+      final response = await _dio.get<String>(ApiConstants.baseApiUrl + '/progress', options: options);
+      final raw = jsonDecode(response.data ?? '');
+      if (raw is! Map || raw['data'] is! List) throw Exception('ساختار پاسخ موقعیت پخش معتبر نیست.');
+      final remote = <Map<String,dynamic>>[];
+      for (final item in raw['data'] as List) {
+        if (item is! Map) throw Exception('اطلاعات موقعیت پخش معتبر نیست.');
+        final key = item['title_key']?.toString() ?? '';
+        final url = item['stream_url']?.toString() ?? '';
+        final pos = int.tryParse(item['position_ms'].toString());
+        final dur = int.tryParse(item['duration_ms'].toString());
+        if (key.isEmpty || pos == null || dur == null || dur <= 0 || pos < 0 || pos > dur) continue;
+        remote.add({'title_key':key,'stream_url':url,'position_ms':pos,'duration_ms':dur});
+      }
+      final local = WatchHistory.read(_prefs);
+      final items = <Map<String,dynamic>>[];
+      for (final entry in local) {
+        final key = entry['key']?.toString() ?? '';
+        final url = entry['stream_url']?.toString() ?? '';
+        final uri = Uri.tryParse(url);
+        final pos = int.tryParse(entry['position'].toString());
+        final dur = int.tryParse(entry['duration'].toString());
+        // Do not upload signed URLs, credentials or local file paths.
+        if (key.isEmpty || uri == null || uri.scheme != 'https' || uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment || pos == null || dur == null || dur <= 0 || pos < 0 || pos > dur) continue;
+        items.add({'title_key':key,'stream_url':url,'position_ms':pos,'duration_ms':dur});
+      }
+      if (upload && items.isNotEmpty) {
+        // Preserve remote-only entries and do not overwrite conflicts without a server timestamp contract.
+        final remoteKeys = remote.map((e) => e['title_key']).toSet();
+        final fresh = items.where((e) => !remoteKeys.contains(e['title_key'])).toList();
+        if (fresh.isNotEmpty) {
+          await _dio.post<String>(ApiConstants.baseApiUrl + '/progress/sync', data: {'items':[...remote,...fresh]}, options: options);
+        }
+      }
+      var imported = 0;
+      for (final item in remote) {
+        final key = item['title_key'] as String;
+        final prefKey = 'filmcase_position_' + base64Url.encode(utf8.encode(key));
+        if (_prefs.containsKey(prefKey)) continue;
+        final pos = item['position_ms'] as int;
+        final dur = item['duration_ms'] as int;
+        await _prefs.setInt(prefKey, pos >= dur - 5000 ? 0 : pos);
+        imported++;
+      }
+      if (mounted) setState(() { _progressCount = remote.length; _message = 'موقعیت‌های جدید دریافت‌شده: $imported. موقعیت‌های قبلی بدون تغییر باقی ماندند.'; });
+    } catch (_) {
+      if (mounted) setState(() => _message = 'همگام‌سازی موقعیت پخش ناموفق بود. اتصال و API سرور را بررسی کنید.');
+    } finally { if (mounted) setState(() => _busy = false); }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('همگام‌سازی')),
@@ -72,6 +134,11 @@ class _SyncScreenState extends State<SyncScreen> {
       const SizedBox(height: 16),
       ElevatedButton.icon(onPressed: _busy ? null : () => _sync(upload: true), icon: const Icon(Icons.sync), label: const Text('ادغام و همگام‌سازی با سرور')),
       OutlinedButton.icon(onPressed: _busy ? null : () => _sync(upload: false), icon: const Icon(Icons.cloud_download_outlined), label: const Text('دریافت از سرور')),
+      const Divider(height: 32),
+      const Text('ادامه تماشا', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+      if (_progressCount != null) Text('موقعیت‌های سرور: ' + _progressCount.toString()),
+      OutlinedButton.icon(onPressed: _busy ? null : () => _syncProgress(upload: true), icon: const Icon(Icons.cloud_upload_outlined), label: const Text('ارسال موقعیت‌های جدید')),
+      OutlinedButton.icon(onPressed: _busy ? null : () => _syncProgress(upload: false), icon: const Icon(Icons.cloud_download_outlined), label: const Text('دریافت موقعیت پخش')),
       if (_busy) const LinearProgressIndicator(),
       if (_message != null) Padding(padding: const EdgeInsets.all(12), child: Text(_message!, textAlign: TextAlign.center)),
     ]),
