@@ -1,77 +1,72 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:adivery/adivery.dart';
 import 'package:adivery/adivery_ads.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../core/api/api_client.dart';
-import '../../core/di/service_locator.dart';
 import '../../core/family/family_mode.dart';
+import 'ads_config.dart';
+import 'ads_config_service.dart';
 
-class FilmcaseHomeAd extends StatefulWidget {
-  const FilmcaseHomeAd({super.key, this.tv = false});
+class HouseBanner extends StatelessWidget {
+  const HouseBanner({super.key,required this.url});
+  final String url;
+  @override
+  Widget build(BuildContext context)=>ExcludeFocus(child:CachedNetworkImage(
+    imageUrl:url,
+    imageBuilder:(context,provider)=>Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('تبلیغات',style:TextStyle(fontSize:11,color:Colors.white60)),
+      const SizedBox(height:4),
+      AspectRatio(aspectRatio:16/3,child:ClipRRect(borderRadius:BorderRadius.circular(8),child:Image(image:provider,fit:BoxFit.cover))),
+    ])),
+    placeholder:(_,__)=>const SizedBox.shrink(),
+    errorWidget:(_,__,___)=>const SizedBox.shrink(),
+  ));
+}
+class FilmcaseHomeAd extends StatelessWidget {
+  const FilmcaseHomeAd({super.key,this.tv=false});
   final bool tv;
   @override
-  State<FilmcaseHomeAd> createState() => _FilmcaseHomeAdState();
+  Widget build(BuildContext context)=>ValueListenableBuilder<bool>(
+    valueListenable:FamilyMode.enabled,
+    builder:(context,kids,_) {
+      if(kids) return const SizedBox.shrink();
+      return ValueListenableBuilder<AdsConfig>(valueListenable:AdsConfigService.instance.config,builder:(context,config,_) {
+        final slot=config.placements['home_banner'];
+        if(!config.enabled||slot==null||!slot.enabled) return const SizedBox.shrink();
+        if(tv){
+          final uri=Uri.tryParse(slot.imageUrl);
+          if(slot.provider!='house'||!slot.ageSafe||uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty) return const SizedBox.shrink();
+          return HouseBanner(key:ValueKey(slot.imageUrl),url:slot.imageUrl);
+        }
+        if(!Platform.isAndroid||!config.sdkAllowed||slot.provider!='adivery'||slot.placementId.isEmpty||MediaQuery.sizeOf(context).width<320) return const SizedBox.shrink();
+        return _NetworkBanner(key:ValueKey(config.appId+':'+slot.placementId),appId:config.appId,placementId:slot.placementId);
+      });
+    });
 }
-class _FilmcaseHomeAdState extends State<FilmcaseHomeAd> {
+class _NetworkBanner extends StatefulWidget {
+  const _NetworkBanner({super.key,required this.appId,required this.placementId});
+  final String appId,placementId;
+  @override
+  State<_NetworkBanner> createState()=>_NetworkBannerState();
+}
+class _NetworkBannerState extends State<_NetworkBanner> {
   static String? _initializedApp;
-  String? _placement, _image;
-  bool _failed = false;
+  bool _ready=false,_failed=false;
   @override
-  void initState() {
+  void initState(){
     super.initState();
-    FamilyMode.enabled.addListener(_familyChanged);
-    load();
-  }
-  void _familyChanged() {
-    if (!mounted) return;
-    setState(() { _placement = null; _image = null; _failed = false; });
-    if (!FamilyMode.enabled.value) load();
+    try{
+      if(_initializedApp!=null&&_initializedApp!=widget.appId)return;
+      if(_initializedApp==null){AdiveryPlugin.initialize(widget.appId);_initializedApp=widget.appId;}
+      _ready=true;
+    } catch(_){_failed=true;}
   }
   @override
-  void dispose() { FamilyMode.enabled.removeListener(_familyChanged); super.dispose(); }
-  Future<void> load() async {
-    if (FamilyMode.enabled.value) return;
-    try {
-      final result = await sl<ApiClient>().getRaw('/ads/config', queryParams: {'platform': widget.tv ? 'android_tv' : 'android'});
-      if (!mounted || FamilyMode.enabled.value || !result.isSuccessful) return;
-      final root = jsonDecode(result.rawBody);
-      if (root is! Map || root['data'] is! Map) return;
-      final data = root['data'] as Map;
-      if (data['enabled'] != true) return;
-      final placements = data['placements'];
-      if (placements is! Map || placements['home_banner'] is! Map) return;
-      final slot = placements['home_banner'] as Map;
-      if (slot['enabled'] != true) return;
-      if (slot['provider'] == 'house' && slot['age_safe'] == true) {
-        final image = Uri.tryParse(slot['image_url']?.toString() ?? '');
-        if (image != null && image.scheme == 'https' && image.host.isNotEmpty) setState(() => _image = image.toString());
-        return;
-      }
-      // Never initialize a third-party SDK for unknown ages or without verified privacy settings.
-      if (widget.tv || !Platform.isAndroid || slot['provider'] != 'adivery' || data['network_ads_eligible'] != true || data['sdk_privacy_verified'] != true) return;
-      final app = data['app_id']?.toString().trim() ?? '';
-      final placement = slot['placement_id']?.toString().trim() ?? '';
-      if (app.isEmpty || placement.isEmpty || (_initializedApp != null && _initializedApp != app)) return;
-      if (_initializedApp == null) {
-        AdiveryPlugin.initialize(app);
-        _initializedApp = app;
-      }
-      if (mounted && !FamilyMode.enabled.value) setState(() => _placement = placement);
-    } catch (_) { /* Ads never interrupt browsing. */ }
-  }
-  @override
-  Widget build(BuildContext context) {
-    if (_failed || FamilyMode.enabled.value) return const SizedBox.shrink();
-    final image = _image;
-    if (image != null) return Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('تبلیغات', style: TextStyle(fontSize: 11, color: Colors.white60)),
-      const SizedBox(height: 4),
-      ClipRRect(borderRadius: BorderRadius.circular(8), child: CachedNetworkImage(imageUrl: image, width: double.infinity, height: widget.tv ? 96 : 72, fit: BoxFit.contain, errorWidget: (_, __, ___) => const SizedBox.shrink())),
-    ]));
-    final placement = _placement;
-    if (placement == null || widget.tv || MediaQuery.sizeOf(context).width < 320) return const SizedBox.shrink();
-    return Center(child: BannerAd(placement, BannerAdSize.BANNER, onError: (ad, error) { if (mounted) setState(() => _failed = true); }));
+  Widget build(BuildContext context){
+    if(!_ready||_failed||FamilyMode.enabled.value)return const SizedBox.shrink();
+    return Column(mainAxisSize:MainAxisSize.min,children:[
+      const Text('تبلیغات',style:TextStyle(fontSize:11,color:Colors.white60)),
+      Center(child:BannerAd(widget.placementId,BannerAdSize.BANNER,onError:(ad,error){if(mounted)setState(()=>_failed=true);})),
+    ]);
   }
 }

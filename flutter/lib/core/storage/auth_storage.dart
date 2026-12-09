@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -7,6 +8,7 @@ class AuthStorage {
   AuthStorage(this._prefs, this._secure);
   final SharedPreferences _prefs;
   final FlutterSecureStorage _secure;
+  final sessionRevision = ValueNotifier<int>(0);
 
   static const String _tokenKey = 'filmcase_auth_token';
   static const String _userKey = 'filmcase_user';
@@ -28,12 +30,14 @@ class AuthStorage {
   Future<void> writeToken(String token) async {
     await _secure.write(key: _tokenKey, value: token);
     await _prefs.remove(_tokenKey);
+    sessionRevision.value++;
   }
 
   Future<void> clearToken() async {
     await _secure.delete(key: _tokenKey);
     await _prefs.remove(_tokenKey);
     await _prefs.remove(_userKey);
+    sessionRevision.value++;
   }
 
   Future<void> writeUserJson(String json) async => _prefs.setString(_userKey, json);

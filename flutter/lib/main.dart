@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/service_locator.dart';
+import 'features/ads/ads_config_service.dart';
 import 'features/tv/tv_catalog.dart';
 import 'core/family/family_mode.dart';
 import 'core/notifications/new_episodes_notifier.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   await FamilyMode.init();
   await NewEpisodesNotifier.init();
   runApp(const FilmCaseApp());
+  AdsConfigService.instance.start(tv:TvDevice.active);
 }
 
 class FilmCaseApp extends StatelessWidget {
