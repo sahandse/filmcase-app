@@ -43,6 +43,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   bool _captionBackground = true;
   List<_CaptionCue> _captions = [];
   int _captionGeneration = 0;
+  double? _scrub;
+  static const _accent = Color(0xFFFF8A00);
   String get _subtitleUrl {
     for (final source in widget.sources) {
       if (source['url']?.toString() == _activeUrl) return (source['subtitle_url'] ?? source['subtitleUrl'] ?? '').toString();
@@ -92,6 +94,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _captionSize = (prefs.getDouble('filmcase_caption_size') ?? 18).clamp(12.0, 32.0).toDouble();
       _captionColor = Color(prefs.getInt('filmcase_caption_color') ?? 0xFFFFFFFF);
       _captionBackground = prefs.getBool('filmcase_caption_background') ?? true;
+      _captionsEnabled = prefs.getBool('filmcase_captions_enabled') ?? false;
       _vp = controller;
       controller.addListener(_onVideo);
       setState(() => _loading = false);
@@ -116,6 +119,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   Future<void> _switchSource(String url) async {
     if (url == _activeUrl || _loading || !FamilyMode.canPlay(url)) return;
+    if (!widget.sources.any((s) => s['url']?.toString() == url && s['access_mode'] != 'paid' && s['playable'] != false)) return;
     final position = _vp?.value.position;
     final playing = _vp?.value.isPlaying ?? true;
     _persist();
@@ -402,70 +406,92 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         valueListenable: c,
         builder: (context, value, _) {
           final duration = value.duration.inMilliseconds;
-          final position = value.position.inMilliseconds.clamp(0, duration).toDouble();
+          final position = (_scrub ?? value.position.inMilliseconds.toDouble()).clamp(0.0, duration.toDouble()).toDouble();
           final caption = _captionsEnabled ? _captions.where((cue) => value.position >= cue.start && value.position < cue.end).map((cue) => cue.text).join('\n') : '';
+          final sources = widget.sources.where((s) => (s['url']?.toString() ?? '').isNotEmpty && FamilyMode.canPlay(s['url'].toString()) && s['access_mode'] != 'paid' && s['playable'] != false).toList();
+          final current = sources.where((s) => s['url']?.toString() == _activeUrl);
+          final quality = current.isEmpty ? '' : (current.first['quality_label'] ?? current.first['quality'] ?? '').toString();
           return Stack(fit: StackFit.expand, children: [
             Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(
               fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: VideoPlayer(c)),
             )))),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () { if (!_locked) { if (_controls) { setState(() => _controls = false); } else { _show(); } } },
+              onTap: () { if (!_locked) { if (_controls && value.isPlaying) { setState(() => _controls = false); } else { _show(); } } },
               onDoubleTapDown: (details) { if (!_locked) _seek(details.localPosition.dx < MediaQuery.sizeOf(context).width / 2 ? -10 : 10); },
               onDoubleTap: () {},
             ),
-            if (caption.isNotEmpty) Positioned(left: 20, right: 20, bottom: _controls && !_locked ? 110 : 28, child: IgnorePointer(child: Center(child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              color: _captionBackground ? Colors.black87 : Colors.transparent,
-              child: Text(caption, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Vazirmatn', fontSize: _captionSize, color: _captionColor, shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
+            if (_controls && !_locked) const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Colors.black87,Colors.transparent,Colors.transparent,Colors.black87],stops:[0,.28,.65,1],
             )))),
-            if (value.isBuffering) const Center(child: CircularProgressIndicator()),
-            if (_locked) Positioned(top: 12, right: 12, child: IconButton(
-              tooltip: 'باز کردن قفل', icon: const Icon(Icons.lock, color: Colors.white), onPressed: () {setState(() => _locked = false); _show();})),
+            if (caption.isNotEmpty) Positioned(left: 20,right: 20,bottom: _controls && !_locked ? 126 : 28,child: IgnorePointer(child:Center(child:Container(
+              padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),color:_captionBackground?Colors.black87:Colors.transparent,
+              child:Text(caption,textAlign:TextAlign.center,style:TextStyle(fontFamily:'Vazirmatn',fontSize:_captionSize,color:_captionColor,shadows:const [Shadow(color:Colors.black,blurRadius:4)])),
+            )))),
+            if (value.isBuffering) const Center(child:CircularProgressIndicator(color:_accent)),
+            if (_locked) Positioned(top:12,right:12,child:_roundControl(Icons.lock,'باز کردن قفل',(){setState(()=>_locked=false);_show();})),
             if (_controls && !_locked) ...[
-              const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-                begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                colors: [Colors.black87, Colors.transparent, Colors.transparent, Colors.black87],
-                stops: [0, .28, .65, 1],
-              )))),
-              Align(alignment: Alignment.topCenter, child: Row(children: [
-                IconButton(tooltip: 'بازگشت', icon: const Icon(Icons.arrow_back), onPressed: () => Navigator.of(context).maybePop()),
-                Expanded(child: Text(widget.title ?? 'فیلم کیس', maxLines: 1, overflow: TextOverflow.ellipsis)),
-                IconButton(tooltip: 'قفل صفحه', icon: const Icon(Icons.lock_open), onPressed: () => setState(() => _locked = true)),
-              ])),
-              Center(child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
-                IconButton(iconSize: 36, tooltip: '۱۰ ثانیه عقب', icon: const Icon(Icons.replay_10), onPressed: () => _seek(-10)),
-                IconButton(iconSize: 64, tooltip: 'پخش / توقف', icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill), onPressed: _toggle),
-                IconButton(iconSize: 36, tooltip: '۱۰ ثانیه جلو', icon: const Icon(Icons.forward_10), onPressed: () => _seek(10)),
-              ])),
-              Align(alignment: Alignment.bottomCenter, child: Padding(padding: const EdgeInsets.all(12), child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Directionality(textDirection: TextDirection.ltr, child: Row(children: [
-                  Text(_time(value.position)),
-                  Expanded(child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1,
-                    onChangeStart: (_) => _hide?.cancel(),
-                    onChanged: duration <= 0 ? null : (v) => c.seekTo(Duration(milliseconds: v.toInt())),
-                    onChangeEnd: (_) => _armHide())),
-                  Text(_time(value.duration)),
+              Positioned(top:8,right:12,left:12,child:Row(children:[
+                _roundControl(Icons.arrow_forward,'بازگشت',()=>Navigator.of(context).maybePop()),
+                const SizedBox(width:10),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(widget.title??'فیلم کیس',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
+                  if(quality.isNotEmpty)Text(quality,style:const TextStyle(color:_accent,fontSize:12)),
                 ])),
-                SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (widget.sources.length > 1) PopupMenuButton<String>(tooltip: 'کیفیت و نسخه صوتی', icon: const Icon(Icons.high_quality), onSelected: _switchSource,
-                    itemBuilder: (_) => [for (final s in widget.sources) PopupMenuItem(value: s['url'].toString(), child: Text(_sourceLabel(s)))]),
-                  if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'زیرنویس', icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), onPressed: () {setState(() => _captionsEnabled = !_captionsEnabled); _show();}),
-                  if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'تنظیمات زیرنویس', icon: const Icon(Icons.subtitles), onPressed: _captionSettings),
-                  PopupMenuButton<double>(tooltip: 'سرعت پخش', child: Padding(padding: const EdgeInsets.all(8), child: Text('${_speed}x')),
-                    onSelected: (speed) async { await c.setPlaybackSpeed(speed); if (mounted) setState(() => _speed = speed); },
-                    itemBuilder: (_) => [for(final speed in [.5,.75,1.0,1.25,1.5,1.75,2.0]) PopupMenuItem(value: speed, child: Text('${speed}x'))]),
-                  IconButton(tooltip: 'نسبت تصویر', icon: const Icon(Icons.aspect_ratio), onPressed: () => setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : _fit == BoxFit.cover ? BoxFit.fill : BoxFit.contain)),
-                  PopupMenuButton<int>(tooltip: 'تایمر خواب', icon: Icon(_sleepMinutes > 0 ? Icons.timer : Icons.timer_outlined),
-                    onSelected: _setSleep, itemBuilder: (_) => [for(final m in [0,15,30,45,60]) PopupMenuItem(value: m, child: Text(m == 0 ? 'خاموش' : '$m دقیقه'))]),
-                  IconButton(tooltip: 'تمام صفحه', icon: Icon(_full ? Icons.fullscreen_exit : Icons.fullscreen), onPressed: _fullscreen),
+                _roundControl(Icons.lock_open,'قفل صفحه',(){_hide?.cancel();setState(()=>_locked=true);}),
+              ])),
+              if(!value.isBuffering) Center(child:Row(mainAxisSize:MainAxisSize.min,textDirection:TextDirection.ltr,children:[
+                _roundControl(Icons.replay_10,'۱۰ ثانیه عقب',()=>_seek(-10),size:32),
+                const SizedBox(width:22),
+                _roundControl(value.isPlaying?Icons.pause:Icons.play_arrow,'پخش / توقف',_toggle,size:46,primary:true),
+                const SizedBox(width:22),
+                _roundControl(Icons.forward_10,'۱۰ ثانیه جلو',()=>_seek(10),size:32),
+              ])),
+              Align(alignment:Alignment.bottomCenter,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Directionality(textDirection:TextDirection.ltr,child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+                  Text(_time(Duration(milliseconds:position.toInt())),style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold)),
+                  Text('-'+_time(Duration(milliseconds:(duration-position).round())),style:const TextStyle(fontSize:12,color:Colors.white70)),
                 ])),
+                Directionality(textDirection:TextDirection.ltr,child:SliderTheme(data:SliderTheme.of(context).copyWith(trackHeight:4,thumbShape:const RoundSliderThumbShape(enabledThumbRadius:6)),child:Slider(value:position,max:duration>0?duration.toDouble():1,activeColor:_accent,inactiveColor:Colors.white24,
+                  onChangeStart:duration<=0?null:(v){_hide?.cancel();setState(()=>_scrub=v);},
+                  onChanged:duration<=0?null:(v)=>setState(()=>_scrub=v),
+                  onChangeEnd:duration<=0?null:(v)async{try{await c.seekTo(Duration(milliseconds:v.toInt()));}finally{if(mounted){setState(()=>_scrub=null);_show();}}},
+                ))),
+                Row(children:[
+                  Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+                    if(sources.length>1)_tool(Icons.high_quality,quality.isEmpty?'کیفیت':quality,()=>_mobileOptions<String>('کیفیت و نسخه صوتی',sources.map((s)=>s['url'].toString()).toSet().toList(),(url)=>_sourceLabel(sources.firstWhere((s)=>s['url'].toString()==url)),_activeUrl,_switchSource)),
+                    if(_subtitleUrl.isNotEmpty)_tool(_captionsEnabled?Icons.closed_caption:Icons.closed_caption_off,'زیرنویس',(){setState(()=>_captionsEnabled=!_captionsEnabled);_prefs?.setBool('filmcase_captions_enabled',_captionsEnabled);_show();},active:_captionsEnabled),
+                    if(_subtitleUrl.isNotEmpty)_tool(Icons.subtitles_outlined,'تنظیم زیرنویس',()async{_dialogOpen=true;try{await _captionSettings();}finally{_dialogOpen=false;if(mounted)_show();}}),
+                    _tool(Icons.speed,_speed.toString()+'x',()=>_mobileOptions<double>('سرعت پخش',[.5,.75,1,1.25,1.5,1.75,2],(v)=>v.toString()+'x',_speed,(v)async{await c.setPlaybackSpeed(v);if(mounted)setState(()=>_speed=v);})),
+                    _tool(Icons.aspect_ratio,'اندازه تصویر',()=>_mobileOptions<BoxFit>('اندازه تصویر',[BoxFit.contain,BoxFit.cover,BoxFit.fill],(v)=>v==BoxFit.contain?'اندازه اصلی':v==BoxFit.cover?'پر کردن صفحه':'کشیده',_fit,(v)=>setState(()=>_fit=v))),
+                    _tool(Icons.timer_outlined,_sleepMinutes>0?_sleepMinutes.toString()+' دقیقه':'تایمر',()=>_mobileOptions<int>('تایمر خواب',[0,15,30,45,60],(v)=>v==0?'خاموش':v.toString()+' دقیقه',_sleepMinutes,_setSleep),active:_sleepMinutes>0),
+                  ]))),
+                  _roundControl(_full?Icons.fullscreen_exit:Icons.fullscreen,'تمام صفحه',_fullscreen),
+                ]),
               ]))),
             ],
           ]);
         },
       )),
     );
+  }
+  Widget _roundControl(IconData icon,String hint,VoidCallback action,{double size=24,bool primary=false})=>IconButton.filled(
+    style:IconButton.styleFrom(backgroundColor:primary?_accent:Colors.black54,foregroundColor:primary?Colors.black:Colors.white,padding:EdgeInsets.all(primary?15:9)),
+    tooltip:hint,onPressed:action,icon:Icon(icon,size:size),
+  );
+  Widget _tool(IconData icon,String label,VoidCallback action,{bool active=false})=>Padding(padding:const EdgeInsetsDirectional.only(end:4),child:InkWell(borderRadius:BorderRadius.circular(12),onTap:action,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Icon(icon,size:22,color:active?_accent:Colors.white),const SizedBox(height:3),Text(label,style:TextStyle(fontSize:10,color:active?_accent:Colors.white70)),
+  ]))));
+  Future<void> _mobileOptions<T>(String title,List<T> values,String Function(T) label,T current,FutureOr<void> Function(T) apply)async{
+    _hide?.cancel();_dialogOpen=true;
+    try{
+      final choice=await showModalBottomSheet<T>(context:context,backgroundColor:const Color(0xFF171717),showDragHandle:true,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,16),children:[
+        Padding(padding:const EdgeInsets.all(12),child:Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
+        for(final v in values)ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),selected:v==current,selectedTileColor:const Color(0xFF382000),selectedColor:_accent,title:Text(label(v)),trailing:v==current?const Icon(Icons.check_circle,color:_accent):null,onTap:()=>Navigator.pop(ctx,v)),
+      ])));
+      if(mounted&&choice!=null)await apply(choice);
+    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اعمال تنظیمات پخش ناموفق بود')));}
+    finally{_dialogOpen=false;if(mounted)_show();}
   }
 }
 
