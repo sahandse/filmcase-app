@@ -31,14 +31,12 @@ class FilmcaseHomeAd extends StatelessWidget {
     builder:(context,kids,_) {
       if(kids) return const SizedBox.shrink();
       return ValueListenableBuilder<AdsConfig>(valueListenable:AdsConfigService.instance.config,builder:(context,config,_) {
-        final slot=config.placements['home_banner'];
-        if(!config.enabled||slot==null||!slot.enabled) return const SizedBox.shrink();
         if(tv){
-          final uri=Uri.tryParse(slot.imageUrl);
-          if(slot.provider!='house'||!slot.ageSafe||uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty) return const SizedBox.shrink();
-          return HouseBanner(key:ValueKey(slot.imageUrl),url:slot.imageUrl);
+          final slot=config.tvHomeBanner;
+          return slot==null?const SizedBox.shrink():HouseBanner(key:ValueKey(slot.imageUrl),url:slot.imageUrl);
         }
-        if(!Platform.isAndroid||!config.sdkAllowed||slot.provider!='adivery'||slot.placementId.isEmpty||MediaQuery.sizeOf(context).width<320) return const SizedBox.shrink();
+        final slot=config.networkHomeBanner;
+        if(!Platform.isAndroid||slot==null||MediaQuery.sizeOf(context).width<320)return const SizedBox.shrink();
         return _NetworkBanner(key:ValueKey(config.appId+':'+slot.placementId),appId:config.appId,placementId:slot.placementId);
       });
     });
@@ -64,9 +62,11 @@ class _NetworkBannerState extends State<_NetworkBanner> {
   @override
   Widget build(BuildContext context){
     if(!_ready||_failed||FamilyMode.enabled.value)return const SizedBox.shrink();
+    final current=AdsConfigService.instance.config.value;
+    if(current.appId!=widget.appId||current.networkHomeBanner?.placementId!=widget.placementId)return const SizedBox.shrink();
     return Column(mainAxisSize:MainAxisSize.min,children:[
       const Text('تبلیغات',style:TextStyle(fontSize:11,color:Colors.white60)),
-      Center(child:BannerAd(widget.placementId,BannerAdSize.BANNER,onError:(ad,error){if(mounted)setState(()=>_failed=true);})),
+      Center(child:BannerAd(widget.placementId,BannerAdSize.BANNER,onError:(ad,error){if(mounted)WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)setState(()=>_failed=true);});})),
     ]);
   }
 }

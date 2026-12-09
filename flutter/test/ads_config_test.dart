@@ -22,6 +22,23 @@ void main(){
     expect(()=>AdsConfig.fromBody(payload(),'android_tv'),throwsFormatException);
     expect(()=>AdsConfig.fromBody({},'android'),throwsFormatException);
   });
+  test('TV refuses network SDK even with unexpected adult flags',(){
+    final body=payload();
+    (body['data'] as Map)['platform']='android_tv';
+    expect(AdsConfig.fromBody(body,'android_tv').sdkAllowed,isFalse);
+  });
+  test('TV banner requires HTTPS, enabled and age safe',(){
+    AdsConfig tv(String url,bool safe,{bool enabled=true})=>AdsConfig.fromBody({'data':{'platform':'android_tv','enabled':enabled,'placements':{'home_banner':{'enabled':true,'provider':'house','image_url':url,'age_safe':safe}}}},'android_tv');
+    expect(tv('https://example.invalid/banner.png',true).tvHomeBanner,isNotNull);
+    expect(tv('http://example.invalid/banner.png',true).tvHomeBanner,isNull);
+    expect(tv('https://example.invalid/banner.png',false).tvHomeBanner,isNull);
+    expect(tv('https://example.invalid/banner.png',true,enabled:false).tvHomeBanner,isNull);
+  });
+  test('unsupported placements cannot activate home banner',(){
+    final body=payload();
+    (body['data'] as Map)['placements']={'before_play':{'enabled':true,'provider':'adivery','placement_id':'test'}};
+    expect(AdsConfig.fromBody(body,'android').networkHomeBanner,isNull);
+  });
   test('future placements remain off',(){
     expect(AdFeatures.homeNative,isFalse);
     expect(AdFeatures.detailBanner,isFalse);
