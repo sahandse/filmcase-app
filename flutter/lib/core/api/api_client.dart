@@ -24,14 +24,15 @@ class ApiClient {
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
         final token = await _authStorage.readToken();
-        if (token != null && token.isNotEmpty) {
+        if (token != null && token.isNotEmpty &&
+            options.uri.origin == Uri.parse(ApiConstants.baseApiUrl).origin) {
           options.headers['Authorization'] = 'Bearer $token';
         }
         handler.next(options);
       },
     ));
     if (kDebugMode) {
-      _dio.interceptors.add(LogInterceptor(requestBody: false, responseBody: false));
+      _dio.interceptors.add(LogInterceptor(request: false, requestHeader: false, requestBody: false, responseHeader: false, responseBody: false));
     }
   }
 
@@ -48,13 +49,14 @@ class ApiClient {
   }) async {
     final start = DateTime.now().millisecondsSinceEpoch;
     final endpointKey = recordKey ?? _normalizeEndpointKey(pathOrUrl, queryParams);
-    String fullUrl = _buildUrl(pathOrUrl);
+    final fullUrl = _buildUrl(pathOrUrl);
 
     RawApiResponse result;
     try {
       final response = await _dio.get<String>(
         fullUrl,
         queryParameters: queryParams.isEmpty ? null : queryParams,
+        options: Options(responseType: ResponseType.plain),
       );
       final elapsed = DateTime.now().millisecondsSinceEpoch - start;
       final body = response.data ?? '';
@@ -136,7 +138,7 @@ class ApiClient {
         fullUrl,
         data: body,
         queryParameters: queryParams.isEmpty ? null : queryParams,
-        options: Options(headers: {'Content-Type': 'application/json'}),
+        options: Options(responseType: ResponseType.plain, headers: {'Content-Type': 'application/json'}),
       );
       final elapsed = DateTime.now().millisecondsSinceEpoch - start;
       final rawBody = response.data ?? '';
