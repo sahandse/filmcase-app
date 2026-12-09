@@ -286,7 +286,11 @@ class DownloadRepository {
     final append = partial && startByte > 0 && await target.exists();
     if (partial) {
       final range = response.headers.value('content-range') ?? '';
-      final match = RegExp(r'^bytes (\d+)-\d+/(?:\d+|\*)
+      final match = RegExp(r'^bytes (\d+)-\d+/(?:\d+|\*)$').firstMatch(range);
+      if (match == null || int.tryParse(match[1]!) != startByte) {
+        throw StateError('Invalid content range');
+      }
+    }
     if (!append && await target.exists()) await target.delete();
     await target.parent.create(recursive: true);
 
@@ -336,130 +340,6 @@ class DownloadRepository {
     try {
       final resp = await _dio.get<List<int>>(url, cancelToken: token, options: Options(responseType: ResponseType.bytes));
       if (!token.isCancelled && resp.statusCode == 200 && resp.data != null) {
-        await target.writeAsBytes(resp.data!);
-      }
-    } catch (_) {}
-  }
-
-  void _updateEntry(String id, {bool persist = false, required DownloadEntry Function(DownloadEntry) transform}) {
-    final index = _entries.indexWhere((e) => e.id == id);
-    if (index < 0) return;
-    _entries[index] = transform(_entries[index]);
-    if (persist) unawaited(_persist());
-    _emit();
-  }
-
-  Future<void> _persist() async {
-    final arr = _entries.map((e) => e.toJson()).toList();
-    await _prefs.setString(_prefsKey, jsonEncode(arr));
-  }
-
-  void _emit() => _controller.add(List<DownloadEntry>.from(_entries));
-
-  Future<Directory> _downloadDirectory() async {
-    Directory? dir;
-    try {
-      dir = await getExternalStorageDirectory();
-    } catch (_) {}
-    dir ??= await getApplicationDocumentsDirectory();
-    final downloads = Directory('${dir.path}/downloads');
-    if (!await downloads.exists()) await downloads.create(recursive: true);
-    return downloads;
-  }
-
-  String _inferExtension(String url) {
-    final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
-    if (path.endsWith('.mkv')) return 'mkv';
-    if (path.endsWith('.mp4')) return 'mp4';
-    if (path.endsWith('.webm')) return 'webm';
-    if (path.endsWith('.srt')) return 'srt';
-    if (path.endsWith('.vtt')) return 'vtt';
-    return 'mp4';
-  }
-
-  String _sanitizeFileName(String input) {
-    var s = input.replaceAll(RegExp(r'[^a-zA-Z0-9\u0600-\u06FF_-]'), '_');
-    s = s.replaceAll(RegExp(r'_+'), '_');
-    s = s.trim().replaceAll(RegExp(r'^_+|_+$'), '');
-    if (s.length > 42) s = s.substring(0, 42);
-    if (s.isEmpty) s = 'filmcase_video';
-    return s;
-  }
-
-  String _uuid() => '${DateTime.now().microsecondsSinceEpoch}_${_idSeq++}';
-
-  Future<bool> _isMeteredNetwork() async {
-    try {
-      final results = await Connectivity().checkConnectivity();
-      final list = results;
-      final hasGood = list.any((r) {
-        final s = r.toString().toLowerCase();
-        return s.contains('wifi') || s.contains('ethernet');
-      });
-      return !hasGood;
-    } catch (_) {
-      return false;
-    }
-  }
-}
-
-bool isHlsStreamUrl(String url) => url.toLowerCase().contains('.m3u8');
-
-extension _StringExt on String {
-  String substringAfter(String delimiter, [String fallback = '']) {
-    final idx = indexOf(delimiter);
-    if (idx < 0) return fallback;
-    return substring(idx + delimiter.length);
-  }
-}).firstMatch(range);
-      if (match == null || int.tryParse(match[1]!) != startByte) throw StateError('Invalid content range');
-    }
-    if (!append && await target.exists()) await target.delete();
-    await target.parent.create(recursive: true);
-
-    int total;
-    if (partial) {
-      total = _parseContentRangeTotal(response.headers.value('content-range')) ??
-          (startByte + (response.data?.contentLength ?? 0));
-    } else {
-      total = response.data?.contentLength ?? 0;
-    }
-
-    final source = response.data?.stream;
-    if (source == null) throw StateError('Empty body');
-
-    var written = append ? await target.length() : 0;
-    final sink = target.openWrite(mode: append ? FileMode.append : FileMode.write);
-    await for (final chunk in source) {
-      if (token.isCancelled) break;
-      sink.add(chunk);
-      written += chunk.length;
-      onProgress(written, total);
-    }
-    await sink.flush();
-    await sink.close();
-    if (written == 0) throw StateError('No bytes');
-    if (token.isCancelled) throw DioException(requestOptions: response.requestOptions, type: DioExceptionType.cancel);
-  }
-
-  int? _parseContentRangeTotal(String? header) {
-    if (header == null || header.isEmpty) return null;
-    final total = header.substringAfter('/', '').trim();
-    return int.tryParse(total);
-  }
-
-  Future<void> _downloadSubtitleSidecar(DownloadEntry entry) async {
-    final url = entry.subtitleUrl;
-    if (url == null || url.trim().isEmpty) return;
-    final video = File(entry.localFilePath);
-    if (!await video.exists() || await video.length() == 0) return;
-    final extension = url.toLowerCase().contains('.vtt') ? 'vtt' : 'srt';
-    final base = video.path.split(RegExp(r'[\\/]')).last.split('.').first;
-    final target = File('${video.parent.path}/$base.$extension');
-    if (await target.exists() && await target.length() > 0) return;
-    try {
-      final resp = await _dio.get<List<int>>(url, options: Options(responseType: ResponseType.bytes));
-      if (resp.statusCode == 200 && resp.data != null) {
         await target.writeAsBytes(resp.data!);
       }
     } catch (_) {}
