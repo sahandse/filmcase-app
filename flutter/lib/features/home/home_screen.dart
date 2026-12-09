@@ -89,141 +89,132 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     final feed = _feed;
+    final banners = feed?.banners ?? const <MediaTitle>[];
+    final sections = feed?.sections ?? const <HomeSection>[];
+    final ranked = <String, MediaTitle>{};
+    for (final item in [...banners, ...sections.expand((s) => s.items)]) {
+      if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
+    }
+    final top = ranked.values.toList()
+      ..sort((a, b) => b.rating!.compareTo(a.rating!));
     return Scaffold(
-      appBar: AppBar(
-        title: Row(children: [Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30), const SizedBox(width: 8), const Text('فیلم کیس')]),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search, size: 22),
-            tooltip: 'جستجو',
-            onPressed: () => context.push('/search'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_outline, size: 22),
-            tooltip: 'پروفایل',
-            onPressed: () => context.push('/profile'),
-          ),
-        ],
-      ),
-      body: feed == null || (feed.banners.isEmpty && feed.sections.isEmpty)
-          ? RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                children: const [
-                  SizedBox(height: 180),
-                  Center(child: Text('داده‌ای یافت نشد', style: TextStyle(color: AppColors.muted))),
-                ],
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
-                children: [
-                  if (feed.banners.isNotEmpty) _BannerRow(items: feed.banners),
-                  for (final s in feed.sections) _Section(title: s.title, items: s.items),
-                ],
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              backgroundColor: AppColors.background,
+              expandedHeight: banners.isEmpty ? 56 : (MediaQuery.sizeOf(context).height * .85).clamp(580.0, 760.0).toDouble(),
+              title: Row(children: [
+                Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30),
+                const SizedBox(width: 8),
+                const Text('فیلم کیس'),
+              ]),
+              actions: [
+                IconButton(icon: const Icon(Icons.person_outline), tooltip: 'پروفایل', onPressed: () => context.push('/profile')),
+                IconButton(icon: const Icon(Icons.refresh), tooltip: 'به‌روزرسانی', onPressed: _load),
+              ],
+              flexibleSpace: banners.isEmpty ? null : FlexibleSpaceBar(
+                collapseMode: CollapseMode.pin,
+                background: _BannerRow(items: banners),
               ),
             ),
-
+            SliverToBoxAdapter(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: OutlinedButton.icon(
+                onPressed: () => context.push('/imdb'),
+                icon: const Icon(Icons.movie_filter_outlined, color: Color(0xFFF5C518)),
+                label: const Text('مرکز سینمایی IMDb'),
+              ),
+            )),
+            if (top.length >= 3)
+              SliverToBoxAdapter(child: _Section(title: '۱۰ عنوان برتر', items: top.take(10).toList(), ranked: true)),
+            for (final section in sections)
+              SliverToBoxAdapter(child: _Section(title: section.title, items: section.items)),
+            if (banners.isEmpty && sections.isEmpty)
+              const SliverToBoxAdapter(child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: Text('داده‌ای یافت نشد')),
+              )),
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _BannerRow extends StatelessWidget {
+class _BannerRow extends StatefulWidget {
   const _BannerRow({required this.items});
   final List<MediaTitle> items;
   @override
+  State<_BannerRow> createState() => _BannerRowState();
+}
+
+class _BannerRowState extends State<_BannerRow> {
+  int _index = 0;
+  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 204,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, i) {
-          final t = items[i];
-          final cardWidth = MediaQuery.of(context).size.width - 32;
-          return GestureDetector(
-            onTap: () {
-              if (t.slug != null && t.slug!.isNotEmpty) {
-                context.push('/detail/${t.slug}');
-              }
-            },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  CachedNetworkImage(
-                    imageUrl: t.backdropUrl ?? t.posterUrl ?? '',
-                    width: cardWidth,
-                    height: 188,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(width: cardWidth, color: AppColors.surface),
-                  ),
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.78),
-                          ],
-                          stops: const [0.45, 1.0],
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (t.displayTitle.isNotEmpty)
-                    SizedBox(
-                      width: cardWidth,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              t.displayTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (t.year != null || t.rating != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  [
-                                    if (t.year != null) '${t.year}',
-                                    if (t.rating != null) '★ ${t.rating}',
-                                  ].join(' • '),
-                                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    final items = widget.items;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          itemCount: items.length,
+          onPageChanged: (i) => setState(() => _index = i),
+          itemBuilder: (context, i) {
+            final t = items[i];
+            final portrait = MediaQuery.sizeOf(context).width < 600;
+            final image = portrait ? t.posterUrl ?? t.backdropUrl : t.backdropUrl ?? t.posterUrl;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                CachedNetworkImage(imageUrl: image ?? '', fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface)),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+                  begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                  colors: [Color(0xAA121316), Colors.transparent, Color(0xDD121316), AppColors.background],
+                  stops: [0, .35, .78, 1],
+                ))),
+                Positioned(bottom: 42, left: 24, right: 24, child: Column(
+                  children: [
+                    Text(t.displayTitle, textAlign: TextAlign.center, maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white)),
+                    const SizedBox(height: 8),
+                    Text([if(t.year != null) '${t.year}', if(t.rating != null) '★ ${t.rating}', ...t.genres.take(3).map((g) => g.name)].join(' • '),
+                      textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+                    const SizedBox(height: 16),
+                    SizedBox(width: double.infinity, child: ElevatedButton.icon(
+                      onPressed: t.slug == null || t.slug!.isEmpty ? null : () => context.push('/detail/${Uri.encodeComponent(t.slug!)}'),
+                      icon: const Icon(Icons.play_arrow),
+                      label: const Text('مشاهده جزئیات'),
+                    )),
+                  ],
+                )),
+              ],
+            );
+          },
+        ),
+        Positioned(bottom: 14, left: 0, right: 0, child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(items.length, (i) => AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == _index ? 20 : 6, height: 6,
+            decoration: BoxDecoration(color: i == _index ? AppColors.primary : Colors.white38, borderRadius: BorderRadius.circular(4)),
+          )),
+        )),
+      ],
     );
   }
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.items});
+  const _Section({required this.title, required this.items, this.ranked = false});
+  final bool ranked;
   final String title;
   final List<MediaTitle> items;
   @override
@@ -272,7 +263,7 @@ class _Section extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        t.displayTitle,
+                        ranked ? '${i + 1}. ${t.displayTitle}' : t.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, color: AppColors.onSurface),
