@@ -29,6 +29,7 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _expandedOverview = false;
   int _seasonIndex = 0;
   int _section = 0;
+  String _episodeVariant = '';
   bool _saved = false;
   bool _loading = true;
   String? _error;
@@ -99,7 +100,7 @@ class _DetailScreenState extends State<DetailScreen> {
   }) async {
     final valid = streams.where((s) {
       final url = s['url']?.toString() ?? '';
-      if (url.isEmpty) return false;
+      if (url.isEmpty || s['access_mode'] == 'paid') return false;
       if (forDownload) return s['downloadable'] != false && !isHlsStreamUrl(url);
       return s['playable'] != false;
     }).toList();
@@ -150,7 +151,7 @@ class _DetailScreenState extends State<DetailScreen> {
     if (!FamilyMode.allows(t)) return;
     final sourceStreams = streams ?? t.streams;
     final hasAnyPlayable = sourceStreams.any(
-      (s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false,
+      (s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid',
     );
     if (!hasAnyPlayable) {
       if (!mounted) return;
@@ -162,7 +163,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final stream = await _pickStream(sourceStreams, forDownload: false);
     if (stream == null || !mounted) return;
     final url = stream['url'].toString();
-    final alternatives = sourceStreams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false).toList();
+    final alternatives = sourceStreams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid').toList();
     for (final item in alternatives) { FamilyMode.approve(item['url'].toString(), t); }
     final slug = t.slug ?? widget.slug ?? '';
     final key = episodeKey == null ? slug : '$slug:$episodeKey';
@@ -358,214 +359,132 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     if (!FamilyMode.allows(t)) return Scaffold(appBar: AppBar(), body: const Center(child: Text('این عنوان در حالت کودک در دسترس نیست')));
     if (TvDevice.active) return _tvDetail(t);
-    final meta = <String>[
-      if (t.year != null) '${t.year}',
-      if (t.runtime != null) '${t.runtime} دقیقه',
-      if (t.rating != null) '★ ${t.rating}',
-    ].join('  •  ');
-
-    final playable = t.streams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false).toList();
-    final downloadable = t.streams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(s['url'].toString())).toList();
-    final qualities = t.streams.map((s) => (s['quality_label'] ?? s['quality'] ?? '').toString()).where((s) => s.isNotEmpty).toSet().join(' / ');
-    final dubbed = playable.where((s) => _hasVariant(s, 'dub')).toList();
-    final subtitled = playable.where((s) => _hasVariant(s, 'sub')).toList();
-    final cast = _names(_metadata['cast'] ?? _metadata['actors']);
-    final countries = _names(_metadata['countries'] ?? _metadata['country']);
-    final season = t.seasons.isEmpty ? null : t.seasons[_seasonIndex.clamp(0, t.seasons.length - 1).toInt()];
-    final specs = <String, String>{
-      if (countries.isNotEmpty) 'کشور': countries.join('، '),
-      if (t.runtime != null) 'مدت زمان': '${t.runtime} دقیقه',
-      if (t.year != null) 'سال انتشار': '${t.year}',
-      if (qualities.isNotEmpty) 'کیفیت': qualities,
-      if (t.status != null && t.status!.isNotEmpty) 'وضعیت': t.status!,
-    };
+    final playable = t.streams.where(_tvPlayable).toList();
+    final downloadable = t.streams.where(_downloadable).toList();
+    final season = t.seasons.isEmpty ? null : t.seasons[_seasonIndex.clamp(0,t.seasons.length-1).toInt()];
+    final allStreams = [...t.streams,...t.seasons.expand((s)=>s.episodes).expand((e)=>e.streams)];
+    final dubbed = allStreams.any((s)=>_hasVariant(s,'dub'));
+    final subtitled = allStreams.any((s)=>_hasVariant(s,'sub'));
+    final omdb = _metadata['omdb'] is Map ? _metadata['omdb'] as Map : {};
+    final countries = _names(_metadata['countries']??_metadata['country']??omdb['Country']);
+    final cast = _names(_metadata['cast']??_metadata['actors']??omdb['Actors']);
+    final qualities = allStreams.map((s)=>(s['quality_label']??s['quality']??'').toString()).where((s)=>s.isNotEmpty).toSet().join(' / ');
+    final relatedRaw = _metadata['related']??_metadata['similar'];
+    final related = <MediaTitle>[];
+    if(relatedRaw is List) {
+      for(final item in relatedRaw.whereType<Map>()) {
+        try { final title=MediaTitle.fromJson(Map<String,dynamic>.from(item)); if(FamilyMode.allows(title)&&title.slug!=null&&title.slug!=t.slug) related.add(title); } catch(_) {}
+      }
+    }
+    final shownEpisodes = season?.episodes.where((e)=>_episodeVariant.isEmpty||e.streams.any((s)=>_hasVariant(s,_episodeVariant))).toList()??[];
+    final tabs = <int,String>{0:'معرفی و عوامل',1:'پخش و دانلود',if(related.isNotEmpty)2:'عناوین مشابه'};
     return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        title: const SizedBox.shrink(),
-        actions: [
-          IconButton(tooltip: 'لیست تماشا', icon: Icon(_saved ? Icons.bookmark : Icons.bookmark_border), onPressed: _toggleSaved),
-          IconButton(tooltip: 'کپی نام فیلم', icon: const Icon(Icons.copy), onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: t.displayTitle));
-            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام عنوان کپی شد')));
-          }),
-        ],
-      ),
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          if (t.backdropUrl != null || t.posterUrl != null)
-            Stack(
-              children: [
-                CachedNetworkImage(
-                  imageUrl: t.backdropUrl ?? t.posterUrl ?? '',
-                  height: (MediaQuery.sizeOf(context).height * .46).clamp(280.0, 480.0).toDouble(),
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(height: (MediaQuery.sizeOf(context).height * .46).clamp(280.0, 480.0).toDouble(), color: AppColors.surface),
-                ),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.45),
-                          Colors.transparent,
-                          AppColors.background,
-                        ],
-                        stops: const [0.0, 0.45, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          else
-            const SizedBox(height: 88),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  t.displayTitle,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3),
-                ),
-                if (t.originalTitle != null && t.originalTitle != t.displayTitle) ...[
-                  const SizedBox(height: 4),
-                  Text(t.originalTitle!, style: const TextStyle(fontSize: 14, color: AppColors.muted)),
-                ],
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(meta, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
-                ],
-                if (t.genres.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final g in t.genres)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.border, width: 0.8),
-                          ),
-                          child: Text(g.name, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                        ),
-                    ],
-                  ),
-                ],
-                if (t.streams.isNotEmpty || t.seasons.isEmpty) ...[
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: playable.isEmpty ? null : () => _startPlay(t),
-                          icon: const Icon(Icons.play_arrow, size: 20),
-                          label: const Text('پخش'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: downloadable.isEmpty ? null : () => _startDownload(t),
-                          icon: const Icon(Icons.download_outlined, size: 20),
-                          label: const Text('دانلود'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (dubbed.isNotEmpty || subtitled.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    if (dubbed.isNotEmpty) OutlinedButton.icon(onPressed: () => _startPlay(t, streams: dubbed), icon: const Icon(Icons.mic), label: const Text('پخش دوبله')),
-                    if (subtitled.isNotEmpty) OutlinedButton.icon(onPressed: () => _startPlay(t, streams: subtitled), icon: const Icon(Icons.closed_caption), label: const Text('پخش زیرنویس')),
-                  ]),
-                ],
-                if (specs.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  Wrap(spacing: 8, runSpacing: 8, children: [for (final entry in specs.entries)
-                    Container(width: (MediaQuery.sizeOf(context).width - 48) / 2, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(entry.key, style: const TextStyle(fontSize: 11, color: AppColors.muted)), const SizedBox(height: 4), Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w600))])),
-                  ]),
-                ],
-                const SizedBox(height: 22),
-                Wrap(spacing: 8, children: [
-                  ChoiceChip(label: const Text('معرفی'), selected: _section == 0, onSelected: (_) => setState(() => _section = 0)),
-                  ChoiceChip(label: Text(t.seasons.isEmpty ? 'لینک‌ها' : 'قسمت‌ها و لینک‌ها'), selected: _section == 1, onSelected: (_) => setState(() => _section = 1)),
-                ]),
-                if (_section == 0 && t.overview != null && t.overview!.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Text(
-                    t.overview!,
-                    maxLines: _expandedOverview ? null : 4,
-                    overflow: _expandedOverview ? null : TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.7,
-                      color: AppColors.onSurface.withValues(alpha: 0.84),
-                    ),
-                  ),
-                ],
-                if (_section == 0 && (t.overview?.length ?? 0) > 160) TextButton(onPressed: () => setState(() => _expandedOverview = !_expandedOverview), child: Text(_expandedOverview ? 'نمایش کمتر' : 'ادامه خلاصه داستان')),
-                if (_section == 0 && _metadata['director'] is String && (_metadata['director'] as String).trim().isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text('کارگردان: ${_metadata['director']}'),
-                ],
-                if (_section == 0 && cast.isNotEmpty) ...[
-                  const SizedBox(height: 20),
-                  const Text('بازیگران', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  const SizedBox(height: 8),
-                  Wrap(spacing: 8, runSpacing: 6, children: [for (final name in cast) Chip(label: Text(name))]),
-                ],
-                if (_section == 1) ...[
-                  const SizedBox(height: 16),
-                  for (final stream in t.streams)
-                    Card(child: ListTile(
-                      title: Text((stream['quality_label'] ?? stream['quality'] ?? 'اصلی').toString()),
-                      subtitle: Text([stream['audio_tag'], stream['size']].where((v) => v != null).join(' • ')),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(tooltip: 'پخش', icon: const Icon(Icons.play_arrow), onPressed: playable.contains(stream) ? () => _startPlay(t, streams: [stream]) : null),
-                        IconButton(tooltip: 'دانلود', icon: const Icon(Icons.download_outlined), onPressed: downloadable.contains(stream) ? () => _startDownload(t, streams: [stream]) : null),
-                      ]),
-                    )),
-                  if (season != null) ...[
-                    const SizedBox(height: 16),
-                    const Text('انتخاب فصل', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 8, runSpacing: 6, children: [
-                      for (int j = 0; j < t.seasons.length; j++)
-                        ChoiceChip(label: Text(t.seasons[j].displayName), selected: _seasonIndex == j, onSelected: (_) => setState(() => _seasonIndex = j)),
-                    ]),
-                    const SizedBox(height: 12),
-                    Text('${season.episodes.length} قسمت'),
-                    if (season.episodes.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('قسمتی برای این فصل موجود نیست')),
-                    for (final ep in season.episodes)
-                      Padding(padding: const EdgeInsets.only(top: 8), child: Card(child: ListTile(
-                        leading: ep.stillUrl == null ? const Icon(Icons.tv) : ClipRRect(borderRadius: BorderRadius.circular(6), child: CachedNetworkImage(imageUrl: ep.stillUrl!, width: 76, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv))),
-                        title: Text(ep.displayLabel),
-                        subtitle: ep.name == null ? null : Text(ep.name!, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(tooltip: 'پخش قسمت', icon: const Icon(Icons.play_arrow), onPressed: ep.streams.any((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false) ? () => _startPlay(t, streams: ep.streams, episodeKey: '${season.id}:${season.number}:${ep.id}:${ep.number}', episodeLabel: '${season.displayName} - ${ep.displayLabel}') : null),
-                          IconButton(tooltip: 'دانلود قسمت', icon: const Icon(Icons.download_outlined), onPressed: ep.streams.any((s) => (s['url']?.toString() ?? '').isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(s['url'].toString())) ? () => _startDownload(t, streams: ep.streams, episodeLabel: '${season.displayName} - ${ep.displayLabel}') : null),
-                        ]),
-                      ))),
-                  ],
-                  if (season == null && t.streams.isEmpty) const Text('لینکی موجود نیست'),
-                ],
-
-              ],
-            ),
-          ),
-        ],
-      ),
+      body: ListView(padding:EdgeInsets.zero,children:[
+        SizedBox(height:(MediaQuery.sizeOf(context).height*.47).clamp(280.0,430.0).toDouble(),child:Stack(fit:StackFit.expand,children:[
+          CachedNetworkImage(imageUrl:t.backdropUrl??t.posterUrl??'',fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),
+          const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black54,Colors.transparent,AppColors.background],stops:[0,.35,1]))),
+          Positioned(top:MediaQuery.paddingOf(context).top+8,left:12,right:12,child:Row(children:[
+            _heroButton(Icons.arrow_forward,'بازگشت',()=>context.pop()),
+            const Spacer(),
+            _heroButton(_saved?Icons.bookmark:Icons.bookmark_border,'لیست تماشا',_toggleSaved),
+            const SizedBox(width:8),
+            _heroButton(Icons.copy,'کپی نام عنوان',() async {await Clipboard.setData(ClipboardData(text:t.displayTitle));if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('نام عنوان کپی شد')));}),
+          ])),
+          Positioned(bottom:8,left:16,right:16,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
+            if(t.posterUrl?.isNotEmpty==true) ClipRRect(borderRadius:BorderRadius.circular(16),child:CachedNetworkImage(imageUrl:t.posterUrl!,width:96,height:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const SizedBox.shrink())),
+            const SizedBox(width:14),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:26,fontWeight:FontWeight.w800)),
+              if(t.originalTitle!=null&&t.originalTitle!=t.displayTitle) Text(t.originalTitle!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:14)),
+            ])),
+          ])),
+        ])),
+        Padding(padding:const EdgeInsets.fromLTRB(16,12,16,32),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Wrap(spacing:8,runSpacing:8,children:[
+            _badge(t.seasons.isNotEmpty||t.type=='series'?'سریال':'فیلم',accent:true),
+            if(dubbed)_badge('دوبله',icon:Icons.mic,accent:true),
+            if(subtitled)_badge('زیرنویس',icon:Icons.closed_caption),
+            if(t.year!=null)_badge(t.year.toString()),
+            if(t.rating!=null)_badge(t.rating.toString(),icon:Icons.star),
+            if(t.ageRating?.isNotEmpty==true)_badge(t.ageRating!),
+          ]),
+          if(t.genres.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:6,children:[for(final g in t.genres)_badge(g.name)])],
+          const SizedBox(height:24),
+          Row(children:[
+            Expanded(flex:6,child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?()=>setState(()=>_section=1):playable.isNotEmpty?()=>_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:27),label:const Text('پخش',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)))),
+            if(!FamilyMode.enabled.value)...[
+              const SizedBox(width:10),
+              Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?()=>setState(()=>_section=1):downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
+            ],
+          ]),
+          const SizedBox(height:16),
+          LayoutBuilder(builder:(context,box)=>Wrap(spacing:8,runSpacing:8,children:[
+            if(t.runtime!=null)_spec(box.maxWidth,Icons.schedule,'مدت زمان',t.runtime.toString()+' دقیقه'),
+            if(countries.isNotEmpty)_spec(box.maxWidth,Icons.public,'کشور',countries.join('، ')),
+            if(dubbed||subtitled)_spec(box.maxWidth,Icons.mic,'صدا و زیرنویس',[if(dubbed)'دوبله فارسی',if(subtitled)'زیرنویس'].join('، ')),
+            if(season!=null||qualities.isNotEmpty)_spec(box.maxWidth,Icons.hd_outlined,'لینک و کیفیت',season!=null?t.seasons.length.toString()+' فصل':qualities),
+          ])),
+          const SizedBox(height:20),
+          Container(padding:const EdgeInsets.all(4),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(17)),child:Row(children:[
+            for(final tab in tabs.entries) Expanded(child:InkWell(borderRadius:BorderRadius.circular(13),onTap:()=>setState(()=>_section=tab.key),child:Container(padding:const EdgeInsets.symmetric(vertical:13,horizontal:3),decoration:BoxDecoration(color:_section==tab.key?AppColors.primary:Colors.transparent,borderRadius:BorderRadius.circular(13)),child:Text(tab.value,textAlign:TextAlign.center,maxLines:2,style:TextStyle(fontSize:12,fontWeight:FontWeight.bold,color:_section==tab.key?Colors.black:AppColors.muted))))),
+          ])),
+          if(_section==0)...[
+            if(t.overview?.isNotEmpty==true)...[
+              const SizedBox(height:20),const Text('خلاصه داستان',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+              const SizedBox(height:8),Text(t.overview!,maxLines:_expandedOverview?null:4,overflow:_expandedOverview?null:TextOverflow.ellipsis,style:const TextStyle(height:1.9,color:AppColors.onSurface)),
+              if(t.overview!.length>160)TextButton(onPressed:()=>setState(()=>_expandedOverview=!_expandedOverview),child:Text(_expandedOverview?'نمایش کمتر':'ادامه داستان')),
+            ],
+            if((_metadata['director']??omdb['Director'])!=null) Padding(padding:const EdgeInsets.only(top:12),child:Text('کارگردان: '+(_metadata['director']??omdb['Director']).toString())),
+            if(cast.isNotEmpty)...[const SizedBox(height:16),const Text('بازیگران',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),Wrap(spacing:8,runSpacing:6,children:[for(final name in cast)_badge(name)])],
+          ],
+          if(_section==1)...[
+            const SizedBox(height:20),
+            for(final stream in t.streams) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text((stream['quality_label']??stream['quality']??'اصلی').toString()),subtitle:Text([stream['audio_tag'],stream['size']].where((v)=>v!=null).join(' • ')),trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+              IconButton(icon:const Icon(Icons.play_arrow,color:AppColors.primary),onPressed:playable.contains(stream)?()=>_startPlay(t,streams:[stream]):null),
+              if(!FamilyMode.enabled.value)IconButton(icon:const Icon(Icons.download_outlined),onPressed:downloadable.contains(stream)?()=>_startDownload(t,streams:[stream]):null),
+            ])))),
+            if(season!=null)...[
+              const Text('فصل‌ها و قسمت‌ها',style:TextStyle(fontSize:19,fontWeight:FontWeight.w800)),
+              const SizedBox(height:12),
+              Wrap(spacing:8,runSpacing:6,children:[for(int j=0;j<t.seasons.length;j++)ChoiceChip(label:Text(t.seasons[j].displayName),selected:_seasonIndex==j,onSelected:(_)=>setState((){_seasonIndex=j;_episodeVariant='';}))]),
+              const SizedBox(height:12),
+              Wrap(spacing:8,runSpacing:6,children:[for(final v in const {'':'همه نسخه‌ها','dub':'دوبله','sub':'زیرنویس'}.entries)if(v.key.isEmpty||season.episodes.any((e)=>e.streams.any((s)=>_hasVariant(s,v.key))))ChoiceChip(label:Text(v.value),selected:_episodeVariant==v.key,onSelected:(_)=>setState(()=>_episodeVariant=v.key))]),
+              const SizedBox(height:14),
+              Text(shownEpisodes.length.toString()+' قسمت',style:const TextStyle(color:AppColors.muted)),
+              for(final ep in shownEpisodes)_episodeCard(t,season,ep),
+              if(shownEpisodes.isEmpty)const Padding(padding:EdgeInsets.all(16),child:Text('قسمتی در دسترس نیست')),
+            ],
+            if(season==null&&t.streams.isEmpty)const Text('لینکی موجود نیست'),
+          ],
+          if(_section==2) ...[
+            const SizedBox(height:16),
+            for(final item in related)ListTile(leading:CachedNetworkImage(imageUrl:item.posterUrl??'',width:40,fit:BoxFit.cover,errorWidget:(_,__,___)=>const Icon(Icons.movie)),title:Text(item.displayTitle),onTap:()=>context.push('/detail/'+Uri.encodeComponent(item.slug!))),
+          ],
+        ])),
+      ]),
     );
+  }
+  bool _downloadable(Map<String,dynamic> s)=>_tvPlayable(s)&&s['downloadable']!=false&&!isHlsStreamUrl(s['url'].toString());
+  Widget _heroButton(IconData icon,String hint,VoidCallback action)=>IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),tooltip:hint,onPressed:action,icon:Icon(icon));
+  Widget _badge(String label,{IconData? icon,bool accent=false})=>Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:accent?const Color(0xFF382000):AppColors.surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:accent?AppColors.primary:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[if(icon!=null)...[Icon(icon,size:15,color:icon==Icons.star?const Color(0xFFF5C518):accent?AppColors.primary:AppColors.muted),const SizedBox(width:5)],Text(label,style:TextStyle(fontSize:12,color:accent?AppColors.primary:AppColors.onSurface))]));
+  Widget _spec(double width,IconData icon,String title,String value)=>Container(width:(width-8)/2,padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(16)),child:Row(children:[Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF382000),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:AppColors.primary,size:19)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppColors.muted,fontSize:11)),Text(value,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12))]))]));
+  Widget _episodeCard(MediaTitle t,MediaSeason season,MediaEpisode ep){
+    final streams=ep.streams.where((s)=>_episodeVariant.isEmpty||_hasVariant(s,_episodeVariant)).toList();
+    final name=ep.name?.trim();
+    final dub=streams.any((s)=>_hasVariant(s,'dub')),sub=streams.any((s)=>_hasVariant(s,'sub'));
+    final key='${season.id}:${season.number}:${ep.id}:${ep.number}';
+    final label='${season.displayName} - ${ep.displayLabel}';
+    return Padding(padding:const EdgeInsets.only(top:10),child:Card(child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
+      Container(width:64,height:66,alignment:Alignment.center,decoration:BoxDecoration(color:const Color(0xFF202020),borderRadius:BorderRadius.circular(13)),child:Text(ep.number?.toString()??ep.displayLabel,maxLines:2,textAlign:TextAlign.center,style:const TextStyle(color:AppColors.primary,fontWeight:FontWeight.bold,fontSize:20))),
+      const SizedBox(width:10),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(ep.displayLabel,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
+        if(name!=null&&name.isNotEmpty&&name!=ep.displayLabel)Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:11)),
+        const SizedBox(height:5),
+        Wrap(spacing:6,runSpacing:4,children:[if(dub)const Text('دوبله',style:TextStyle(color:AppColors.primary,fontSize:11)),if(sub)const Text('زیرنویس',style:TextStyle(fontSize:11)),if(ep.runtime!=null)Text(ep.runtime.toString()+' دقیقه',style:const TextStyle(color:AppColors.muted,fontSize:11))]),
+      ])),
+      if(!FamilyMode.enabled.value)IconButton(tooltip:'دانلود قسمت',icon:const Icon(Icons.download_outlined),onPressed:streams.any(_downloadable)?()=>_startDownload(t,streams:streams,episodeLabel:label):null),
+      IconButton.filled(style:IconButton.styleFrom(backgroundColor:const Color(0xFF382000),foregroundColor:AppColors.primary),tooltip:'پخش قسمت',icon:const Icon(Icons.play_arrow),onPressed:streams.any(_tvPlayable)?()=>_startPlay(t,streams:streams,episodeKey:key,episodeLabel:label):null),
+    ]))));
   }
 }

@@ -42,6 +42,7 @@ class MediaEpisode {
     this.label,
     this.name,
     this.stillUrl,
+    this.runtime,
     this.streams = const [],
   });
 
@@ -50,6 +51,7 @@ class MediaEpisode {
   final String? label;
   final String? name;
   final String? stillUrl;
+  final int? runtime;
   final List<Map<String, dynamic>> streams;
 
   String get displayLabel {
@@ -65,6 +67,7 @@ class MediaEpisode {
         label: json['label']?.toString(),
         name: json['name']?.toString(),
         stillUrl: json['still_url']?.toString(),
+        runtime: int.tryParse((json['runtime'] ?? json['duration_minutes'] ?? '').toString()),
         streams: MediaTitle.parseStreams(json['streams']),
       );
 }
