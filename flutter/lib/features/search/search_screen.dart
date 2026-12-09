@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/family/family_mode.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
@@ -42,11 +43,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _restoreHistory() async {
     final prefs = await SharedPreferences.getInstance();
-    if (mounted) setState(() => _recent = prefs.getStringList(_historyKey) ?? []);
+    if (mounted) setState(() => _recent = FamilyMode.enabled.value ? [] : prefs.getStringList(_historyKey) ?? []);
   }
 
   Future<void> _saveHistory(List<String> values) async {
-    if (!mounted) return;
+    if (!mounted || FamilyMode.enabled.value) return;
     setState(() => _recent = values);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_historyKey, values);
@@ -143,6 +144,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   List<MediaTitle> get _visible => _results.where((t) {
+    if (!FamilyMode.allows(t)) return false;
     if (_year > 0 && (t.year ?? 0) < _year) return false;
     if (_genre != null && !t.genres.any((g) => g.name == _genre)) return false;
     if (_preset == 'rating' && (t.rating ?? 0) < 8) return false;
@@ -172,7 +174,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
-    final genres = _results.expand((t) => t.genres).map((g) => g.name).where((g) => g.isNotEmpty).toSet().take(12).toList();
+    final genres = _results.where(FamilyMode.allows).expand((t) => t.genres).map((g) => g.name).where((g) => g.isNotEmpty).toSet().take(12).toList();
     final query = _controller.text.trim();
     final suggestions = _recent.where((s) => query.isNotEmpty && s != query && s.toLowerCase().contains(query.toLowerCase())).take(4).toList();
     final width = MediaQuery.sizeOf(context).width;

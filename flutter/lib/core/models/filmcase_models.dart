@@ -116,6 +116,7 @@ class MediaTitle {
     this.slug,
     this.title,
     this.originalTitle,
+    this.ageRating,
     this.type,
     this.posterUrl,
     this.backdropUrl,
@@ -133,6 +134,7 @@ class MediaTitle {
   final String? slug;
   final String? title;
   final String? originalTitle;
+  final String? ageRating;
   final String? type; // movie | series
   final String? posterUrl;
   final String? backdropUrl;
@@ -173,6 +175,7 @@ class MediaTitle {
       originalTitle: json['original_name']?.toString() ??
           json['original_title']?.toString() ??
           json['originalTitle']?.toString(),
+      ageRating: (json['rated'] ?? json['age_rating'] ?? json['certification'] ?? (json['omdb'] is Map ? json['omdb']['Rated'] : null))?.toString(),
       type: json['type']?.toString() ?? json['media_type']?.toString(),
       posterUrl: json['poster_url']?.toString() ??
           json['poster']?.toString() ??

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/service_locator.dart';
+import 'core/family/family_mode.dart';
 import 'core/notifications/new_episodes_notifier.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -9,6 +10,7 @@ import 'core/theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await setupLocator();
+  await FamilyMode.init();
   await NewEpisodesNotifier.init();
   runApp(const FilmCaseApp());
 }

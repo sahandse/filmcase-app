@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_screen.dart';
+import '../../features/family/family_screen.dart';
+import '../family/family_mode.dart';
 import '../../features/browse/browse_screen.dart';
 import '../../features/detail/detail_screen.dart';
 import '../../features/downloads/downloads_screen.dart';
@@ -19,6 +21,14 @@ import '../api/api_constants.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
+  refreshListenable: FamilyMode.enabled,
+  redirect: (_, state) {
+    if (!FamilyMode.enabled.value) return null;
+    final path = state.uri.path;
+    if (path == '/player' && !FamilyMode.canPlay(state.uri.queryParameters['url'])) return '/home';
+    if (const ['/downloads', '/history', '/watchlist', '/imdb', '/sync', '/auth', '/settings', '/profile'].contains(path)) return '/family';
+    return null;
+  },
   routes: [
     GoRoute(path: '/splash', name: NavRoutes.splash, builder: (_, __) => const SplashScreen()),
     ShellRoute(
@@ -31,6 +41,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
       ],
     ),
+    GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
@@ -58,18 +69,19 @@ class _MainNavigation extends StatelessWidget {
   static const paths = ['/home', '/movies', '/series', '/search', '/downloads'];
   @override
   Widget build(BuildContext context) {
+    final kids = FamilyMode.enabled.value;
     final index = paths.indexOf(location);
     return Scaffold(
       body: child,
       bottomNavigationBar: NavigationBar(
         selectedIndex: index < 0 ? 0 : index,
         onDestinationSelected: (i) => context.go(paths[i]),
-        destinations: const [
+        destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
           NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'فیلم‌ها'),
           NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'سریال‌ها'),
           NavigationDestination(icon: Icon(Icons.search), label: 'جستجو'),
-          NavigationDestination(icon: Icon(Icons.download_outlined), label: 'دانلودها'),
+          if (!kids) const NavigationDestination(icon: Icon(Icons.download_outlined), label: 'دانلودها'),
         ],
       ),
     );

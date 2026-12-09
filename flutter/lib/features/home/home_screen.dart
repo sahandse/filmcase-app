@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../history/watch_history.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/family/family_mode.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
@@ -91,8 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     final feed = _feed;
-    final banners = feed?.banners ?? const <MediaTitle>[];
-    final sections = feed?.sections ?? const <HomeSection>[];
+    final banners = (feed?.banners ?? const <MediaTitle>[]).where(FamilyMode.allows).toList();
+    final sections = (feed?.sections ?? const <HomeSection>[]).map((s) => HomeSection(title: s.title, type: s.type, items: s.items.where(FamilyMode.allows).toList())).where((s) => s.items.isNotEmpty).toList();
     final ranked = <String, MediaTitle>{};
     for (final item in [...banners, ...sections.expand((s) => s.items)]) {
       if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
@@ -115,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Text('فیلم کیس'),
               ]),
               actions: [
+                IconButton(icon: Icon(FamilyMode.enabled.value ? Icons.lock : Icons.family_restroom), tooltip: 'حالت کودک', onPressed: () => context.push('/family')),
                 IconButton(icon: const Icon(Icons.person_outline), tooltip: 'پروفایل', onPressed: () => context.push('/profile')),
                 IconButton(icon: const Icon(Icons.refresh), tooltip: 'به‌روزرسانی', onPressed: _load),
               ],
@@ -123,7 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 background: _BannerRow(items: banners),
               ),
             ),
-            SliverToBoxAdapter(child: Padding(
+            if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: Padding(
               padding: const EdgeInsets.all(16),
               child: OutlinedButton.icon(
                 onPressed: () => context.push('/imdb'),
@@ -131,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: const Text('مرکز سینمایی IMDb'),
               ),
             )),
-            SliverToBoxAdapter(child: const _ContinueWatching()),
+            if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
             if (top.length >= 3)
               SliverToBoxAdapter(child: _Section(title: '۱۰ عنوان برتر', items: top.take(10).toList(), ranked: true)),
             for (final section in sections)

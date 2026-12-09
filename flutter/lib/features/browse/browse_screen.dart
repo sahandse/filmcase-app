@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/family/family_mode.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
@@ -161,7 +162,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   List<MediaTitle> get _visible {
-    final items = _items.where((t) => _minRating == 0 || (t.rating ?? 0) >= _minRating).toList();
+    final items = _items.where((t) => FamilyMode.allows(t) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)).toList();
     if (_sort == 'year') items.sort((a,b) => (b.year ?? 0).compareTo(a.year ?? 0));
     if (_sort == 'title') items.sort((a,b) => a.displayTitle.compareTo(b.displayTitle));
     return items;

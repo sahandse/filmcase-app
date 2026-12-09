@@ -134,6 +134,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Divider(),
           ListTile(leading: const Icon(Icons.history), title: const Text('تاریخچه و ادامه تماشا'), onTap: () => context.push('/history')),
           ListTile(leading: const Icon(Icons.sync), title: const Text('همگام‌سازی لیست تماشا'), onTap: () async { await context.push('/sync'); if (mounted) await _load(); }),
+          ListTile(leading: const Icon(Icons.family_restroom), title: const Text('کنترل والدین'), onTap: () => context.push('/family')),
           const SizedBox(height: 24),
           if (_loggedIn)
             OutlinedButton(onPressed: _logout, child: const Text('خروج از حساب'))

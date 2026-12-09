@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/family/family_mode.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
@@ -142,6 +143,7 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _startPlay(MediaTitle t, {List<Map<String, dynamic>>? streams, String? episodeKey, String? episodeLabel}) async {
+    if (!FamilyMode.allows(t)) return;
     final sourceStreams = streams ?? t.streams;
     final hasAnyPlayable = sourceStreams.any(
       (s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false,
@@ -157,6 +159,7 @@ class _DetailScreenState extends State<DetailScreen> {
     if (stream == null || !mounted) return;
     final url = stream['url'].toString();
     final alternatives = sourceStreams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false).toList();
+    for (final item in alternatives) { FamilyMode.approve(item['url'].toString(), t); }
     final slug = t.slug ?? widget.slug ?? '';
     final key = episodeKey == null ? slug : '$slug:$episodeKey';
     await context.push(Uri(path: '/player', queryParameters: {'url': url, 'title': episodeLabel == null ? t.displayTitle : '${t.displayTitle} - $episodeLabel', 'slug': slug, 'mediaKey': key, if (t.posterUrl != null) 'poster': t.posterUrl!}).toString(), extra: alternatives);
@@ -168,6 +171,7 @@ class _DetailScreenState extends State<DetailScreen> {
     String? episodeLabel,
   }) async {
     final sourceStreams = streams ?? t.streams;
+    if (FamilyMode.enabled.value) return;
     final hasAnyDownloadable = sourceStreams.any((s) {
       final url = s['url']?.toString() ?? '';
       return url.isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(url);
@@ -252,6 +256,7 @@ class _DetailScreenState extends State<DetailScreen> {
     if (t == null) {
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('یافت نشد')));
     }
+    if (!FamilyMode.allows(t)) return Scaffold(appBar: AppBar(), body: const Center(child: Text('این عنوان در حالت کودک در دسترس نیست')));
     final meta = <String>[
       if (t.year != null) '${t.year}',
       if (t.runtime != null) '${t.runtime} دقیقه',
