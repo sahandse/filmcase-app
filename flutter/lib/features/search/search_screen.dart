@@ -13,7 +13,8 @@ import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.initialQuery});
+  final String? initialQuery;
   @override
   State<SearchScreen> createState() => _SearchScreenState();
 }
@@ -35,6 +36,8 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     _restoreHistory();
+    final initial = widget.initialQuery?.trim() ?? '';
+    if (initial.length >= 2) { _controller.text = initial; WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _search(record: true); }); }
   }
 
   Future<void> _restoreHistory() async {

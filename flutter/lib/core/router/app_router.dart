@@ -27,7 +27,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/home', name: NavRoutes.home, builder: (_, __) => const HomeScreen()),
     GoRoute(path: '/movies', name: NavRoutes.movies, builder: (_, __) => const BrowseScreen(type: 'movie')),
     GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => const BrowseScreen(type: 'series')),
-    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, __) => const SearchScreen()),
+    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => SearchScreen(key: ValueKey(state.uri.queryParameters['q']), initialQuery: state.uri.queryParameters['q'])),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
       ],
     ),
