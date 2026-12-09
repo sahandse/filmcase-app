@@ -7,7 +7,17 @@ class AppColors {
   static const Color border = Color(0xFF292929);
   static const Color onSurface = Color(0xFFF4F4F6);
   static const Color muted = Color(0xFFAAAAAA);
-  static const Color focusBorder = Color(0xFFFFFFFF);
+  static const Color focusBorder = Color(0xFFFF8A00);
+  static const Color rating = Color(0xFFF5C518);
+  static const Color onPrimary = Colors.black;
+}
+
+class FilmcaseDesign {
+  static const double pageInset = 16;
+  static const double cardRadius = 18;
+  static const double artworkRadius = 16;
+  static const double controlSize = 48;
+  static const double sectionGap = 24;
 }
 
 class AppTheme {
@@ -16,11 +26,11 @@ class AppTheme {
     return base.copyWith(
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primary,
-        onPrimary: Colors.black,
+        onPrimary: AppColors.onPrimary,
         primaryContainer: Color(0xFF382000),
         onPrimaryContainer: Color(0xFFFFB45C),
         secondary: Color(0xFFFF8A00),
-        tertiary: Color(0xFFF5C518),
+        tertiary: AppColors.rating,
         surfaceContainerHighest: Color(0xFF202020),
         onSurfaceVariant: Color(0xFFB8B8C2),
         error: Color(0xFFFF5252),
@@ -44,8 +54,8 @@ class AppTheme {
         titleTextStyle: TextStyle(
           fontFamily: 'Vazirmatn',
           color: AppColors.onSurface,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
           letterSpacing: -0.2,
         ),
       ),
@@ -54,7 +64,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(FilmcaseDesign.cardRadius),
           side: const BorderSide(color: AppColors.border, width: 0.8),
         ),
       ),
@@ -65,16 +75,16 @@ class AppTheme {
         hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
         labelStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(FilmcaseDesign.cardRadius),
           borderSide: const BorderSide(color: AppColors.border, width: 0.8),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(FilmcaseDesign.cardRadius),
           borderSide: const BorderSide(color: AppColors.border, width: 0.8),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(color: AppColors.onSurface, width: 1),
+          borderRadius: BorderRadius.circular(FilmcaseDesign.cardRadius),
+          borderSide: const BorderSide(color: AppColors.focusBorder, width: 1.5),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -82,8 +92,9 @@ class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.black,
           elevation: 0,
+          minimumSize: const Size(0, FilmcaseDesign.controlSize),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(FilmcaseDesign.cardRadius)),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
@@ -91,8 +102,9 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.onSurface,
           side: const BorderSide(color: AppColors.border, width: 1),
+          minimumSize: const Size(0, FilmcaseDesign.controlSize),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(FilmcaseDesign.cardRadius)),
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
         ),
       ),
@@ -132,10 +144,11 @@ class AppTheme {
         contentTextStyle: const TextStyle(color: AppColors.onSurface),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(FilmcaseDesign.cardRadius),
           side: const BorderSide(color: AppColors.border, width: 0.8),
         ),
       ),
+      iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size(FilmcaseDesign.controlSize, FilmcaseDesign.controlSize))),
       textTheme: base.textTheme.apply(
         bodyColor: AppColors.onSurface,
         displayColor: AppColors.onSurface,
