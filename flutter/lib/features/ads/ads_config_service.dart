@@ -41,7 +41,11 @@ class AdsConfigService with WidgetsBindingObserver {
   void _sessionChanged() {
     ++_generation; _retry?.cancel(); _expiry?.cancel();
     _memoryBody=null; _memoryAt=null; config.value=const AdsConfig();
-    unawaited(refresh());
+    unawaited(_resetSessionCache());
+  }
+  Future<void> _resetSessionCache() async {
+    await _prefs.remove(_diskKey);
+    await refresh();
   }
   void _familyChanged() {
     ++_generation; _retry?.cancel(); _expiry?.cancel();
@@ -55,7 +59,7 @@ class AdsConfigService with WidgetsBindingObserver {
     final remaining=_ttl-DateTime.now().difference(at);
     if(remaining<=Duration.zero) {config.value=const AdsConfig();return;}
     config.value=value;
-    _expiry=Timer(remaining,(){if(_current(gen)) config.value=const AdsConfig();});
+    _expiry=Timer(remaining,(){if(!FamilyMode.enabled.value && identical(config.value,value)) config.value=const AdsConfig();});
   }
   Future<void> refresh({bool retry=false}) async {
     if(!_started) return;
@@ -74,6 +78,7 @@ class AdsConfigService with WidgetsBindingObserver {
       }
       final body=response.data??'';
       final parsed=AdsConfig.fromBody(jsonDecode(body) as Map,_platform);
+      if((token==null||token.isEmpty)&&parsed.networkAdsEligible) throw const FormatException('Unexpected guest eligibility');
       final now=DateTime.now();
       _memoryBody=body;_memoryAt=now;
       // Disk cache may contain house ads, never reusable adult eligibility.
