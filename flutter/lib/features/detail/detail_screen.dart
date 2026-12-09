@@ -12,6 +12,7 @@ import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../downloads/download_repository.dart';
+import '../tv/tv_catalog.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, this.slug});
@@ -115,6 +116,9 @@ class _DetailScreenState extends State<DetailScreen> {
       }
     }
 
+    if (TvDevice.active) {
+      return showDialog<Map<String, dynamic>>(context: context, builder: (ctx) => AlertDialog(backgroundColor: const Color(0xFF181818), title: const Text('انتخاب کیفیت پخش'), content: SizedBox(width: 480, height: 300, child: ListView.builder(itemCount: valid.length, itemBuilder: (_, i) { final s = valid[i]; return TvFocusTile(autofocus: i == 0, onPressed: () => Navigator.pop(ctx, s), child: ListTile(leading: const Icon(Icons.play_arrow), title: Text((s['quality_label'] ?? s['quality'] ?? 'اصلی').toString()), subtitle: Text((s['audio_tag'] ?? '').toString()))); })), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف'))]));
+    }
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -171,7 +175,7 @@ class _DetailScreenState extends State<DetailScreen> {
     String? episodeLabel,
   }) async {
     final sourceStreams = streams ?? t.streams;
-    if (FamilyMode.enabled.value) return;
+    if (FamilyMode.enabled.value || TvDevice.active) return;
     final hasAnyDownloadable = sourceStreams.any((s) {
       final url = s['url']?.toString() ?? '';
       return url.isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(url);
@@ -237,6 +241,102 @@ class _DetailScreenState extends State<DetailScreen> {
     return [];
   }
 
+
+  Widget _tvDetail(MediaTitle t) {
+    final playable = t.streams.where(_tvPlayable).toList();
+    final hasEpisodes = t.seasons.any((s) => s.episodes.any((e) => e.streams.any(_tvPlayable)));
+    final omdb = _metadata['omdb'] is Map ? _metadata['omdb'] as Map : {};
+    final cast = _names(_metadata['cast'] ?? _metadata['actors'] ?? omdb['Actors']);
+    final countries = _names(_metadata['countries'] ?? _metadata['country'] ?? omdb['Country']);
+    final update = (_metadata['update_label'] ?? _metadata['last_episode_label'] ?? '').toString();
+    return TvShell(location: '/home', child: Scaffold(
+      backgroundColor: const Color(0xFF181818),
+      body: Stack(fit: StackFit.expand, children: [
+        CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox.shrink()),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xEF101114), Color(0x99101114), Color(0x22101114)]))),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Colors.transparent, Color(0xFF181818)], stops: [0, .35, .95]))),
+        LayoutBuilder(builder: (context, constraints) {
+          final compact = constraints.maxHeight < 540;
+          final font = compact ? 14.0 : 17.0;
+          return SingleChildScrollView(padding: EdgeInsets.fromLTRB(32, compact ? 20 : 42, 30, 24), child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: (constraints.maxHeight - (compact ? 44 : 66)).clamp(0.0, double.infinity).toDouble()),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .62, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t.originalTitle?.isNotEmpty == true ? t.originalTitle! : t.displayTitle, style: TextStyle(fontSize: compact ? 27 : 36, fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (t.originalTitle != null && t.originalTitle != t.displayTitle) Text(t.displayTitle, style: TextStyle(fontSize: font, color: Colors.white70)),
+                const SizedBox(height: 14),
+                Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  if (t.rating != null) ...[
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFF5C518), borderRadius: BorderRadius.circular(4)), child: const Text('IMDb', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
+                    Text(t.rating.toString() + '/10', style: TextStyle(fontSize: font + 2, fontWeight: FontWeight.bold)),
+                  ],
+                  if (t.year != null) _tvPill(t.year.toString()),
+                  if (t.ageRating?.isNotEmpty == true) _tvPill(t.ageRating!),
+                ]),
+                const SizedBox(height: 14),
+                if (t.genres.isNotEmpty) Wrap(spacing: 14, runSpacing: 6, children: [const Text('ژانر:'), for (final g in t.genres.take(5)) Text(g.name)]),
+                const SizedBox(height: 12),
+                if (t.overview?.isNotEmpty == true) Text(t.overview!, maxLines: compact ? 3 : 5, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: font, height: 1.7)),
+              ]))),
+              const SizedBox(height: 18),
+              if (cast.isNotEmpty) _tvInfo(Icons.person_outline, 'بازیگران', cast.take(5).toList()),
+              if (countries.isNotEmpty) _tvInfo(Icons.flag_outlined, 'کشور', countries.take(3).toList()),
+              if (update.isNotEmpty) _tvInfo(Icons.update, 'بروزرسانی', [update]),
+              const SizedBox(height: 18),
+              Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: const Color(0xFF4855A3), borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))]))),
+                if (playable.isEmpty && !hasEpisodes) const Text('لینک پخش در دسترس نیست'),
+                TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: SizedBox(width: 52, height: 50, child: Icon(_saved ? Icons.bookmark : Icons.bookmark_border))),
+                if (t.runtime != null) _tvPill(t.runtime.toString() + ' دقیقه'),
+                if (playable.any((s) => _hasVariant(s, 'sub')) || t.seasons.any((s) => s.episodes.any((e) => e.streams.any((v) => _hasVariant(v, 'sub'))))) _tvPill('CC • زیرنویس'),
+                if (playable.any((s) => _hasVariant(s, 'dub'))) _tvPill('دوبله فارسی'),
+                TvFocusTile(onPressed: () => context.pop(), child: const SizedBox(width: 52, height: 50, child: Icon(Icons.arrow_back))),
+              ]),
+            ]),
+          ));
+        }),
+      ]),
+    ));
+  }
+
+  bool _tvPlayable(Map<String, dynamic> s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid';
+
+  Widget _tvPill(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: const Color(0xDD303030), borderRadius: BorderRadius.circular(20)), child: Text(value));
+
+  Widget _tvInfo(IconData icon, String label, List<String> values) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+    Icon(icon, color: const Color(0xFFE9B949), size: 22),
+    const SizedBox(width: 10),
+    SizedBox(width: 78, child: Text(label)),
+    Expanded(child: Wrap(spacing: 8, runSpacing: 6, children: values.map(_tvPill).toList())),
+  ]));
+
+  Future<void> _tvEpisodes(MediaTitle t) async {
+    int selected = 0;
+    final result = await showDialog<List<int>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
+      backgroundColor: const Color(0xFF181818),
+      title: Text(t.displayTitle),
+      content: SizedBox(width: 700, height: 340, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(height: 46, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: t.seasons.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => TvFocusTile(autofocus: i == 0, selected: selected == i, onPressed: () => update(() => selected = i), child: Padding(padding: const EdgeInsets.all(9), child: Text(t.seasons[i].displayName))))),
+        const SizedBox(height: 14),
+        Expanded(child: ListView.builder(itemCount: t.seasons[selected].episodes.length, itemBuilder: (_, i) {
+          final e = t.seasons[selected].episodes[i];
+          final available = e.streams.any(_tvPlayable);
+          return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
+            leading: e.stillUrl == null ? const Icon(Icons.tv) : CachedNetworkImage(imageUrl: e.stillUrl!, width: 84, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv)),
+            title: Text(e.displayLabel),
+            subtitle: e.name == null ? null : Text(e.name!),
+            trailing: Icon(available ? Icons.play_circle_outline : Icons.lock_outline),
+          )));
+        })),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('بستن'))],
+    )));
+    if (!mounted || result == null) return;
+    final season = t.seasons[result[0]];
+    final ep = season.episodes[result[1]];
+    await _startPlay(t, streams: ep.streams.where(_tvPlayable).toList(), episodeKey: '${season.id}:${season.number}:${ep.id}:${ep.number}', episodeLabel: '${season.displayName} - ${ep.displayLabel}');
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -257,6 +357,7 @@ class _DetailScreenState extends State<DetailScreen> {
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('یافت نشد')));
     }
     if (!FamilyMode.allows(t)) return Scaffold(appBar: AppBar(), body: const Center(child: Text('این عنوان در حالت کودک در دسترس نیست')));
+    if (TvDevice.active) return _tvDetail(t);
     final meta = <String>[
       if (t.year != null) '${t.year}',
       if (t.runtime != null) '${t.runtime} دقیقه',
