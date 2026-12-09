@@ -10,7 +10,7 @@ class AuthUser {
   final String email;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
-        id: (json['id'] as num?)?.toInt() ?? 0,
+        id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
         name: (json['name'] ?? '').toString(),
         email: (json['email'] ?? '').toString(),
       );
@@ -55,10 +55,9 @@ class AuthRepository {
     final decoded = jsonDecode(raw);
     final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
     final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
-    final token = data['token']?.toString();
-    if (token != null && token.isNotEmpty) {
-      await _storage.writeToken(token);
-    }
+    final token = (data['token'] ?? data['access_token'] ?? map['token'])?.toString();
+    if (token == null || token.trim().isEmpty) throw Exception('سرور نشست ورود معتبر برنگرداند');
+    await _storage.writeToken(token);
     final userRaw = data['user'];
     final user = userRaw is Map
         ? AuthUser.fromJson(Map<String, dynamic>.from(userRaw))
@@ -82,12 +81,14 @@ class AuthRepository {
     if (t == null || t.isEmpty) return null;
     try {
       final resp = await _api.getRaw('/auth/me');
+      if (resp.statusCode == 401) { await _storage.clearToken(); return null; }
       if (!resp.isSuccessful) return null;
       final decoded = jsonDecode(resp.rawBody);
       final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
       final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
       final userRaw = data['user'] ?? data;
       if (userRaw is Map) {
+        await _storage.writeUserJson(jsonEncode(userRaw));
         return AuthUser.fromJson(Map<String, dynamic>.from(userRaw));
       }
       return null;

@@ -14,14 +14,20 @@ class AuthStorage {
   Future<String?> readToken() async {
     try {
       final t = await _secure.read(key: _tokenKey);
-      if (t != null && t.isNotEmpty) return t;
+      if (t != null && t.isNotEmpty) { await _prefs.remove(_tokenKey); return t; }
+      final legacy = _prefs.getString(_tokenKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        await _secure.write(key: _tokenKey, value: legacy);
+        await _prefs.remove(_tokenKey);
+        return legacy;
+      }
     } catch (_) {}
-    return _prefs.getString(_tokenKey);
+    return null;
   }
 
   Future<void> writeToken(String token) async {
     await _secure.write(key: _tokenKey, value: token);
-    await _prefs.setString(_tokenKey, token);
+    await _prefs.remove(_tokenKey);
   }
 
   Future<void> clearToken() async {

@@ -15,6 +15,9 @@ class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
+  final _form = GlobalKey<FormState>();
+  final _confirm = TextEditingController();
+  bool _obscure = true;
   bool _isLogin = true;
   bool _loading = false;
   String? _error;
@@ -26,10 +29,13 @@ class _AuthScreenState extends State<AuthScreen> {
     _email.dispose();
     _password.dispose();
     _name.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_loading || !(_form.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
@@ -47,7 +53,7 @@ class _AuthScreenState extends State<AuthScreen> {
         context.go('/home');
       }
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -62,11 +68,13 @@ class _AuthScreenState extends State<AuthScreen> {
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
-              child: Column(
+              child: Form(key: _form, child: AutofillGroup(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Center(child: Image.asset('assets/images/filmcase_logo.png', width: 82, height: 82)),
+                  const SizedBox(height: 16),
                   const Text(
-                    'FilmCase',
+                    'فیلم کیس',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5),
                   ),
@@ -78,20 +86,33 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 28),
                   if (!_isLogin) ...[
-                    TextField(controller: _name, decoration: const InputDecoration(labelText: 'نام')),
+                    TextFormField(controller: _name, enabled: !_loading, autofillHints: const [AutofillHints.name], textInputAction: TextInputAction.next, validator: (v) => (v?.trim().isEmpty ?? true) ? 'نام را وارد کنید' : null, decoration: const InputDecoration(labelText: 'نام', prefixIcon: Icon(Icons.person_outline))),
                     const SizedBox(height: 12),
                   ],
-                  TextField(
+                  TextFormField(
                     controller: _email,
+                    enabled: !_loading,
+                    autofillHints: const [AutofillHints.email],
+                    textInputAction: TextInputAction.next,
+                    validator: (v) { final value = v?.trim() ?? ''; return value.contains('@') && value.split('@').last.contains('.') ? null : 'ایمیل معتبر وارد کنید'; },
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'ایمیل'),
+                    decoration: const InputDecoration(labelText: 'ایمیل', prefixIcon: Icon(Icons.email_outlined)),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  TextFormField(
                     controller: _password,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'رمز عبور'),
+                    enabled: !_loading,
+                    obscureText: _obscure,
+                    autofillHints: [_isLogin ? AutofillHints.password : AutofillHints.newPassword],
+                    textInputAction: _isLogin ? TextInputAction.done : TextInputAction.next,
+                    onFieldSubmitted: (_) { if (_isLogin) _submit(); },
+                    validator: (v) => (v?.isEmpty ?? true) ? 'رمز عبور را وارد کنید' : (!_isLogin && v!.length < 8 ? 'حداقل ۸ نویسه وارد کنید' : null),
+                    decoration: InputDecoration(labelText: 'رمز عبور', prefixIcon: const Icon(Icons.lock_outline), suffixIcon: IconButton(tooltip: 'نمایش یا پنهان کردن رمز', onPressed: () => setState(() => _obscure = !_obscure), icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined))),
                   ),
+                  if (!_isLogin) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(controller: _confirm, enabled: !_loading, obscureText: _obscure, textInputAction: TextInputAction.done, onFieldSubmitted: (_) => _submit(), validator: (v) => v == _password.text ? null : 'تکرار رمز عبور مطابقت ندارد', decoration: const InputDecoration(labelText: 'تکرار رمز عبور')),
+                  ],
                   const SizedBox(height: 20),
                   if (_error != null) ...[
                     Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 13), textAlign: TextAlign.center),
@@ -105,7 +126,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 10),
                   TextButton(
-                    onPressed: _loading ? null : () => setState(() => _isLogin = !_isLogin),
+                    onPressed: _loading ? null : () => setState(() { _isLogin = !_isLogin; _error = null; _password.clear(); _confirm.clear(); }),
                     child: Text(
                       _isLogin ? 'حساب ندارید؟ ثبت‌نام' : 'حساب دارید؟ ورود',
                       style: const TextStyle(color: AppColors.onSurface, fontSize: 13),
@@ -119,7 +140,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                   ),
                 ],
-              ),
+              ))),
             ),
           ),
         ),
