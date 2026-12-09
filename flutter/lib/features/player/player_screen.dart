@@ -44,6 +44,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   List<_CaptionCue> _captions = [];
   int _captionGeneration = 0;
   double? _scrub;
+  bool _disposed=false;
   static const _accent = Color(0xFFFF8A00);
   String get _subtitleUrl {
     for (final source in widget.sources) {
@@ -63,11 +64,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Future<void> _init({Duration? resumeAt, bool autoPlay = true}) async {
+    if(!mounted||_disposed)return;
     final generation = ++_generation;
+    _save?.cancel(); _hide?.cancel();
     final old = _vp;
     old?.removeListener(_onVideo);
-    setState(() { _vp = null; _error = null; _loading = true; });
+    setState(() { _vp = null; _error = null; _loading = true; _scrub=null; });
     await old?.dispose();
+    if(!mounted||generation!=_generation)return;
     VideoPlayerController? controller;
     try {
       final url = _activeUrl.trim();
@@ -82,7 +86,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         throw const FormatException('unsupported URL');
       }
       final prefs = await SharedPreferences.getInstance();
-      await controller.initialize();
+      await controller.initialize().timeout(const Duration(seconds:35));
       final position = resumeAt?.inMilliseconds ?? prefs.getInt(_key) ?? 0;
       final duration = controller.value.duration.inMilliseconds;
       if (position > 0 && position < duration - 10000) {
@@ -179,8 +183,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   void _onVideo() {
-    if (!mounted) return;
-    if (_vp?.value.hasError == true) {
+    if (!mounted||_disposed) return;
+    if (_vp?.value.hasError == true && _error==null) {
       setState(() => _error = 'پخش متوقف شد. دوباره تلاش کنید.');
     }
   }
@@ -191,9 +195,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final duration = value.duration.inMilliseconds;
     final pos = value.position.inMilliseconds;
     if (duration <= 0) return;
+    if(FamilyMode.enabled.value)return;
     _prefs?.setInt(_key, pos >= duration - 5000 ? 0 : pos);
     final prefs = _prefs;
-    if (prefs != null && widget.slug != null && widget.mediaKey != null && pos >= 10000) {
+    if (!FamilyMode.enabled.value && prefs != null && widget.slug != null && widget.mediaKey != null && pos >= 10000) {
       unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': _activeUrl.startsWith('https://') && !Uri.parse(_activeUrl).hasQuery && Uri.parse(_activeUrl).userInfo.isEmpty ? _activeUrl : null}));
     }
   }
@@ -265,6 +270,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    _disposed=true;
     ++_generation;
     ++_captionGeneration;
     WidgetsBinding.instance.removeObserver(this);

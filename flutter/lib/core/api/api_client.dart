@@ -12,6 +12,7 @@ class ApiClient {
       : _authStorage = authStorage,
         _dio = Dio(BaseOptions(
           baseUrl: ApiConstants.baseApiUrl,
+          followRedirects: false,
           connectTimeout: const Duration(seconds: ApiConstants.connectTimeoutSeconds),
           receiveTimeout: const Duration(seconds: ApiConstants.readTimeoutSeconds),
           sendTimeout: const Duration(seconds: ApiConstants.writeTimeoutSeconds),
@@ -31,9 +32,7 @@ class ApiClient {
         handler.next(options);
       },
     ));
-    if (kDebugMode) {
-      _dio.interceptors.add(LogInterceptor(request: false, requestHeader: false, requestBody: false, responseHeader: false, responseBody: false));
-    }
+    // Do not log request URLs or response bodies containing account or media credentials.
   }
 
   final Dio _dio;
@@ -88,7 +87,7 @@ class ApiClient {
           msg = 'اتصال اینترنت برقرار نیست یا آدرس سرور در دسترس نمی‌باشد.';
           break;
         default:
-          msg = e.message ?? 'خطای شبکه';
+          msg = e.response?.statusCode == 401 ? 'نشست ورود منقضی شده است. دوباره وارد شوید.' : e.response?.statusCode == 403 ? 'دسترسی به این بخش مجاز نیست.' : 'خطای دریافت پاسخ سرور';
       }
       result = RawApiResponse(
         endpoint: endpointKey,
@@ -108,7 +107,7 @@ class ApiClient {
         durationMs: elapsed,
         rawBody: '',
         prettyBody: '',
-        errorMessage: 'خطای غیرمنتظره: ${e.toString()}',
+        errorMessage: 'خطای غیرمنتظره در ارتباط با سرور',
       );
     }
 
@@ -171,7 +170,7 @@ class ApiClient {
           msg = 'اتصال اینترنت برقرار نیست یا آدرس سرور در دسترس نمی‌باشد.';
           break;
         default:
-          msg = e.message ?? 'خطای شبکه';
+          msg = e.response?.statusCode == 401 ? 'نشست ورود منقضی شده است. دوباره وارد شوید.' : e.response?.statusCode == 403 ? 'دسترسی به این بخش مجاز نیست.' : 'خطای دریافت پاسخ سرور';
       }
       result = RawApiResponse(
         endpoint: endpointKey,
@@ -191,7 +190,7 @@ class ApiClient {
         durationMs: elapsed,
         rawBody: '',
         prettyBody: '',
-        errorMessage: 'خطای غیرمنتظره: ${e.toString()}',
+        errorMessage: 'خطای غیرمنتظره در ارتباط با سرور',
       );
     }
 

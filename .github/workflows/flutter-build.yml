@@ -88,9 +88,12 @@ jobs:
           path: flutter/build.log
           if-no-files-found: ignore
 
+      - name: Prepare beta APK
+        run: cp build/app/outputs/flutter-apk/app-debug.apk build/filmcase-1.1.0-beta.1.apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: filmcase-flutter-debug-apk
-          path: flutter/build/app/outputs/flutter-apk/*.apk
+          name: filmcase-android-beta-apk
+          path: flutter/build/filmcase-1.1.0-beta.1.apk
           if-no-files-found: error
