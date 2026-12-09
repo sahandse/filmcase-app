@@ -280,7 +280,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final playable = t.streams.where(_tvPlayable).toList();
     final hasEpisodes = t.seasons.any((s) => s.episodes.any((e) => e.streams.any(_tvPlayable)));
     final omdb = _metadata['omdb'] is Map ? _metadata['omdb'] as Map : {};
-    final cast = _names(_metadata['cast'] ?? _metadata['actors'] ?? omdb['Actors']);
+    final cast = CataloguePerson.parse(_metadata['cast'] ?? _metadata['actors'] ?? omdb['Actors']);
     final countries = _names(_metadata['countries'] ?? _metadata['country'] ?? omdb['Country']);
     final update = (_metadata['update_label'] ?? _metadata['last_episode_label'] ?? '').toString();
     return TvShell(location: '/home', child: Scaffold(
@@ -296,12 +296,13 @@ class _DetailScreenState extends State<DetailScreen> {
             constraints: BoxConstraints(minHeight: (constraints.maxHeight - (compact ? 44 : 66)).clamp(0.0, double.infinity).toDouble()),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .62, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if(t.logoUrl!=null) Padding(padding:const EdgeInsets.only(bottom:8),child:CachedNetworkImage(imageUrl:t.logoUrl!,height:compact?46:68,memCacheWidth:480,fit:BoxFit.contain,errorWidget:(_,__,___)=>const SizedBox.shrink())),
                 Text(t.originalTitle?.isNotEmpty == true ? t.originalTitle! : t.displayTitle, style: TextStyle(fontSize: compact ? 27 : 36, fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
                 if (t.originalTitle != null && t.originalTitle != t.displayTitle) Text(t.displayTitle, style: TextStyle(fontSize: font, color: Colors.white70)),
                 const SizedBox(height: 14),
                 Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (t.rating != null) ...[
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFF5C518), borderRadius: BorderRadius.circular(4)), child: const Text('IMDb', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFF5C518), borderRadius: BorderRadius.circular(4)), child: Text(t.imdbRating!=null?'IMDb':'★', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
                     Text(t.rating.toString() + '/10', style: TextStyle(fontSize: font + 2, fontWeight: FontWeight.bold)),
                   ],
                   if (t.year != null) _tvPill(t.year.toString()),
@@ -313,17 +314,25 @@ class _DetailScreenState extends State<DetailScreen> {
                 if (t.overview?.isNotEmpty == true) Text(t.overview!, maxLines: compact ? 3 : 5, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: font, height: 1.7)),
               ]))),
               const SizedBox(height: 18),
-              if (cast.isNotEmpty) _tvInfo(Icons.person_outline, 'بازیگران', cast.take(5).toList()),
+              if(cast.isNotEmpty)...[
+                const Text('بازیگران',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
+                const SizedBox(height:8),
+                Wrap(spacing:16,runSpacing:10,children:[for(final person in cast.take(compact?4:6))SizedBox(width:90,child:Column(mainAxisSize:MainAxisSize.min,children:[
+                  ClipOval(child:SizedBox(width:compact?44:60,height:compact?44:60,child:person.imageUrl==null?const ColoredBox(color:Color(0xFF303030),child:Icon(Icons.person_outline)):CachedNetworkImage(imageUrl:person.imageUrl!,memCacheWidth:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF303030),child:Icon(Icons.person_outline))))),
+                  const SizedBox(height:5),Text(person.name,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:12)),
+                ]))]),
+                const SizedBox(height:12),
+              ],
               if (countries.isNotEmpty) _tvInfo(Icons.flag_outlined, 'کشور', countries.take(3).toList()),
               if (update.isNotEmpty) _tvInfo(Icons.update, 'بروزرسانی', [update]),
               const SizedBox(height: 18),
               Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: const Color(0xFF4855A3), borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))]))),
                 if (playable.isEmpty && !hasEpisodes) const Text('لینک پخش در دسترس نیست'),
-                TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: SizedBox(width: 52, height: 50, child: Icon(_saved ? Icons.bookmark : Icons.bookmark_border))),
+                if(!FamilyMode.enabled.value) TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: SizedBox(width: 52, height: 50, child: Icon(_saved ? Icons.bookmark : Icons.bookmark_border))),
                 if (t.runtime != null) _tvPill(t.runtime.toString() + ' دقیقه'),
                 if (playable.any((s) => _hasVariant(s, 'sub')) || t.seasons.any((s) => s.episodes.any((e) => e.streams.any((v) => _hasVariant(v, 'sub'))))) _tvPill('CC • زیرنویس'),
-                if (playable.any((s) => _hasVariant(s, 'dub'))) _tvPill('دوبله فارسی'),
+                if (t.hasVariant('dub')) _tvPill('دوبله فارسی'),
                 TvFocusTile(onPressed: () => context.pop(), child: const SizedBox(width: 52, height: 50, child: Icon(Icons.arrow_back))),
               ]),
             ]),
@@ -346,6 +355,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<void> _tvEpisodes(MediaTitle t) async {
     int selected = 0;
+    final history=FamilyMode.enabled.value?const <Map<String,dynamic>>[]:WatchHistory.read(sl<SharedPreferences>());
     final result = await showDialog<List<int>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
       backgroundColor: const Color(0xFF181818),
       title: Text(t.displayTitle),
@@ -355,10 +365,18 @@ class _DetailScreenState extends State<DetailScreen> {
         Expanded(child: ListView.builder(itemCount: t.seasons[selected].episodes.length, itemBuilder: (_, i) {
           final e = t.seasons[selected].episodes[i];
           final available = e.streams.any(_tvPlayable);
+          final s=t.seasons[selected];
+          final key='${t.slug??widget.slug??''}:${s.id}:${s.number}:${e.id}:${e.number}';
+          final matches=history.where((item)=>item['key']==key);
+          final progress=matches.isEmpty?0.0:WatchHistory.progress(matches.first);
           return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
             leading: e.stillUrl == null ? const Icon(Icons.tv) : CachedNetworkImage(imageUrl: e.stillUrl!, memCacheWidth: 240, maxWidthDiskCache: 360, width: 84, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv)),
             title: Text(e.displayLabel),
-            subtitle: e.name == null ? null : Text(e.name!),
+            subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+              if(e.name?.isNotEmpty==true)Text(e.name!,maxLines:1,overflow:TextOverflow.ellipsis),
+              Wrap(spacing:10,children:[if(available&&e.isRecentAt(DateTime.now()))const Text('جدید',style:TextStyle(color:Color(0xFFA8B5FF),fontWeight:FontWeight.bold)),if(e.runtime!=null)Text('${e.runtime} دقیقه'),if(progress>=.95)const Text('تماشا شده')]),
+              if(progress>0)LinearProgressIndicator(value:progress,minHeight:3),
+            ]),
             trailing: Icon(available ? Icons.play_circle_outline : Icons.lock_outline),
           )));
         })),

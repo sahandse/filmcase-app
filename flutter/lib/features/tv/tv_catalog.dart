@@ -171,9 +171,10 @@ class _TvCatalogState extends State<TvCatalog> {
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xFF181818), Color(0xDD181818), Color(0x33181818)]))),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xFF181818)]))),
       Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .53, child: Padding(padding: EdgeInsets.all(height<210?10:22), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if(t.logoUrl!=null&&height>=240) Padding(padding:const EdgeInsets.only(bottom:6),child:CachedNetworkImage(imageUrl:t.logoUrl!,height:44,memCacheWidth:480,fit:BoxFit.contain,errorWidget:(_,__,___)=>const SizedBox.shrink())),
         Text(t.displayTitle, style: TextStyle(fontSize: height<210?18:26, fontWeight: FontWeight.bold), maxLines: height<180?1:2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 10),
-        Text([if (t.rating != null) 'IMDb ' + t.rating.toString(), if (t.year != null) t.year.toString()].join('  •  '), style: const TextStyle(color: Color(0xFFF5C518))),
+        Text([if (t.rating != null) (t.imdbRating!=null?'IMDb ':'★ ') + t.rating!.toStringAsFixed(1), if (t.year != null) t.year.toString()].join('  •  '), style: const TextStyle(color: Color(0xFFF5C518))),
         const SizedBox(height: 10),
         if(height>=180) Flexible(child:Text(t.overview ?? '', maxLines: height<240?2:3, overflow: TextOverflow.ellipsis)),
       ])))),
