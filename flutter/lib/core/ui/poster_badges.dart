@@ -24,8 +24,7 @@ class PosterBadges extends StatelessWidget {
       final narrow=box.maxWidth<112;
       return Stack(children:[
         if(!FamilyMode.enabled.value&&title.slug!=null&&sl.isRegistered<SharedPreferences>())Positioned(bottom:0,left:0,right:0,child:ValueListenableBuilder<int>(valueListenable:WatchHistory.revision,builder:(context,_,__){
-          final entries=WatchHistory.read(sl<SharedPreferences>()).where((e)=>e['slug']==title.slug&&e['completed']!=true);
-          final progress=entries.isEmpty?0.0:WatchHistory.progress(entries.first);
+          final progress=WatchHistory.progressForSlug(sl<SharedPreferences>(),title.slug!);
           return progress>0?LinearProgressIndicator(value:progress,minHeight:3,backgroundColor:Colors.black54,valueColor:const AlwaysStoppedAnimation(Color(0xFFFF8A00))):const SizedBox.shrink();
         })),
         if(year!=null&&year>0)Positioned(top:5,left:5,child:_badge(year.toString(),Colors.white,const Color(0xED111111))),

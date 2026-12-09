@@ -44,6 +44,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Color _captionColor = Colors.white;
   bool _captionBackground = true;
   List<_CaptionCue> _captions = [];
+  int _captionSecondMs=-1;
+  List<_CaptionCue>? _cachedCaptionList;
+  String _cachedCaption='';
+  String _captionAt(Duration position){
+    if(!_captionsEnabled)return '';
+    final ms=position.inMilliseconds;
+    // Reuse text only at identical timestamps; preserve exact cue boundaries.
+    if(identical(_cachedCaptionList,_captions)&&ms==_captionSecondMs)return _cachedCaption;
+    _cachedCaptionList=_captions;_captionSecondMs=ms;
+    _cachedCaption=_captions.where((cue)=>position>=cue.start&&position<cue.end).map((cue)=>cue.text).join('\n');
+    return _cachedCaption;
+  }
   int _captionGeneration = 0;
   double? _scrub;
   bool _disposed=false;
@@ -209,8 +221,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if(FamilyMode.enabled.value)return;
     _prefs?.setInt(_key, pos >= duration - 5000 ? 0 : pos);
     final prefs = _prefs;
+    final safeUri=Uri.tryParse(_activeUrl);
     if (!FamilyMode.enabled.value && prefs != null && widget.slug != null && widget.mediaKey != null && pos >= 10000) {
-      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': _activeUrl.startsWith('https://') && !Uri.parse(_activeUrl).hasQuery && Uri.parse(_activeUrl).userInfo.isEmpty ? _activeUrl : null}));
+      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': safeUri!=null && safeUri.scheme=='https' && safeUri.host.isNotEmpty && !safeUri.hasQuery && !safeUri.hasFragment && safeUri.userInfo.isEmpty ? _activeUrl : null}));
     }
   }
 
@@ -361,7 +374,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         builder: (context, value, _) {
           final duration = value.duration.inMilliseconds;
           final position = value.position.inMilliseconds.clamp(0, duration).toDouble();
-          final caption = _captionsEnabled ? _captions.where((cue) => value.position >= cue.start && value.position < cue.end).map((cue) => cue.text).join('\n') : '';
+          final caption = _captionAt(value.position);
           final sources = widget.sources.where((s) => (s['url']?.toString() ?? '').isNotEmpty && FamilyMode.canPlay(s['url'].toString()) && s['access_mode'] != 'paid').toList();
           return Stack(fit: StackFit.expand, children: [
             Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: VideoPlayer(c)))))),
@@ -425,7 +438,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         builder: (context, value, _) {
           final duration = value.duration.inMilliseconds;
           final position = (_scrub ?? value.position.inMilliseconds.toDouble()).clamp(0.0, duration.toDouble()).toDouble();
-          final caption = _captionsEnabled ? _captions.where((cue) => value.position >= cue.start && value.position < cue.end).map((cue) => cue.text).join('\n') : '';
+          final caption = _captionAt(value.position);
           final sources = widget.sources.where((s) => (s['url']?.toString() ?? '').isNotEmpty && FamilyMode.canPlay(s['url'].toString()) && s['access_mode'] != 'paid' && s['playable'] != false).toList();
           final current = sources.where((s) => s['url']?.toString() == _activeUrl);
           final quality = current.isEmpty ? '' : (current.first['quality_label'] ?? current.first['quality'] ?? '').toString();

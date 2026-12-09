@@ -6,6 +6,21 @@ class WatchHistory {
   static const key = 'filmcase_watch_history_v1';
   static final revision = ValueNotifier<int>(0);
 
+  static String? _indexedRaw;
+  static Map<String,double> _bySlug=const {};
+  static double progressForSlug(SharedPreferences prefs,String slug){
+    final raw=prefs.getString(key)??'[]';
+    if(raw!=_indexedRaw){
+      final next=<String,double>{};
+      for(final entry in read(prefs)){
+        final id=entry['slug'];
+        if(id is String&&id.isNotEmpty&&entry['completed']!=true){next.putIfAbsent(id,()=>progress(entry));}
+      }
+      _bySlug=next;_indexedRaw=raw;
+    }
+    return _bySlug[slug]??0;
+  }
+
   static List<Map<String, dynamic>> read(SharedPreferences prefs) {
     try {
       final raw = jsonDecode(prefs.getString(key) ?? '[]');
