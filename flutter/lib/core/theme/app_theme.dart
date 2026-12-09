@@ -1,21 +1,29 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primary = Color(0xFFE50914);
-  static const Color background = Color(0xFF0B0B0D);
-  static const Color surface = Color(0xFF141418);
-  static const Color border = Color(0xFF232329);
+  static const Color primary = Color(0xFF4F63E0);
+  static const Color background = Color(0xFF121316);
+  static const Color surface = Color(0xFF1A1B20);
+  static const Color border = Color(0xFF2B2C34);
   static const Color onSurface = Color(0xFFF4F4F6);
-  static const Color muted = Color(0xFF7E7E8A);
+  static const Color muted = Color(0xFF868694);
   static const Color focusBorder = Color(0xFFFFFFFF);
 }
 
 class AppTheme {
   static ThemeData dark() {
-    final base = ThemeData.dark(useMaterial3: true);
+    final base = ThemeData(useMaterial3: true, brightness: Brightness.dark, fontFamily: 'Vazirmatn');
     return base.copyWith(
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primary,
+        onPrimary: Colors.white,
+        primaryContainer: Color(0xFF252B4A),
+        onPrimaryContainer: Color(0xFFC8CEFF),
+        secondary: Color(0xFF4050C4),
+        tertiary: Color(0xFFF5C518),
+        surfaceContainerHighest: Color(0xFF24252C),
+        onSurfaceVariant: Color(0xFFB8B8C2),
+        error: Color(0xFFFF5252),
         surface: AppColors.surface,
         onSurface: AppColors.onSurface,
         outline: AppColors.border,
@@ -34,6 +42,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: 'Vazirmatn',
           color: AppColors.onSurface,
           fontSize: 18,
           fontWeight: FontWeight.w600,
@@ -45,7 +54,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           side: const BorderSide(color: AppColors.border, width: 0.8),
         ),
       ),
@@ -56,15 +65,15 @@ class AppTheme {
         hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
         labelStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.border, width: 0.8),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.border, width: 0.8),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.onSurface, width: 1),
         ),
       ),
@@ -103,6 +112,7 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
+            fontFamily: 'Vazirmatn',
             fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
             color: selected ? AppColors.onSurface : AppColors.muted,
@@ -133,7 +143,7 @@ class AppTheme {
   }
 
   static ThemeData light() {
-    return ThemeData.light(useMaterial3: true).copyWith(
+    return ThemeData(useMaterial3: true, brightness: Brightness.light, fontFamily: 'Vazirmatn').copyWith(
       colorScheme: const ColorScheme.light(primary: AppColors.primary),
     );
   }
