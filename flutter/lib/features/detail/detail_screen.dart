@@ -104,6 +104,15 @@ class _DetailScreenState extends State<DetailScreen> {
 
     if (valid.isEmpty) return null;
     if (valid.length == 1) return valid.first;
+    if (!forDownload) {
+      final prefs = await SharedPreferences.getInstance();
+      final quality = prefs.getString('filmcase_default_quality') ?? 'ask';
+      if (!mounted) return null;
+      if (quality != 'ask') {
+        final matching = valid.where((s) { final label = (s['quality_label'] ?? s['quality'] ?? '').toString().toLowerCase(); return label.contains(quality) || (quality == '2160' && label.contains('4k')); }).toList();
+        if (matching.length == 1) return matching.first;
+      }
+    }
 
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
@@ -177,7 +186,9 @@ class _DetailScreenState extends State<DetailScreen> {
     final qualityLabel = (stream['quality_label'] ?? stream['quality'] ?? 'اصلی').toString();
     final audioTag = stream['audio_tag']?.toString();
     final subtitleUrl = stream['subtitle_url']?.toString() ?? stream['subtitleUrl']?.toString();
+    final prefs = await SharedPreferences.getInstance();
     final entry = await _downloads.enqueueDownload(
+      wifiOnly: prefs.getBool('filmcase_wifi_only') ?? false,
       title: episodeLabel != null ? '${t.displayTitle} - $episodeLabel' : t.displayTitle,
       subtitle: t.year?.toString(),
       posterUrl: t.posterUrl,

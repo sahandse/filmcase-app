@@ -27,7 +27,7 @@ void newEpisodesCallbackDispatcher() {
       ));
       final response = await dio.get<String>(
         '${ApiConstants.baseApiUrl}${ApiConstants.endpointHome}',
-        options: Options(headers: const {'Accept': 'application/json'}),
+        options: Options(responseType: ResponseType.plain, headers: const {'Accept': 'application/json'}),
       );
       final body = response.data ?? '';
       if (body.isEmpty) return true;
@@ -35,7 +35,7 @@ void newEpisodesCallbackDispatcher() {
       final decoded = jsonDecode(body);
       final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
       final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
-      final episodes = data['latest_episodes'];
+      final episodes = data['latest_episodes'] ?? data['episodes'];
       if (episodes is! List) return true;
 
       final seenRaw = prefs.getString(_keySeenIds);
@@ -61,7 +61,7 @@ void newEpisodesCallbackDispatcher() {
         if (parts.isNotEmpty) fresh.add(parts.join(' • '));
       }
 
-      await prefs.setString(_keySeenIds, ids.take(60).join(','));
+      await prefs.setString(_keySeenIds, {...ids, ...seen}.take(300).join(','));
 
       if (fresh.isEmpty) return true;
 
