@@ -44,7 +44,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/player',
       name: NavRoutes.player,
-      builder: (_, state) => PlayerScreen(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title']),
+      builder: (_, state) => PlayerScreen(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title'], sources: state.extra is List<Map<String, dynamic>> ? state.extra as List<Map<String, dynamic>> : const []),
     ),
   ],
 );

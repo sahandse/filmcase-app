@@ -3,14 +3,17 @@ import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, this.url, this.title});
+  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey});
   final String? url;
   final String? title;
+  final String? mediaKey;
+  final List<Map<String, dynamic>> sources;
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
@@ -25,7 +28,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   double _speed = 1;
   int _generation = 0;
   int _sleepMinutes = 0;
-  String get _key => 'filmcase_position_${base64Url.encode(utf8.encode(widget.url ?? ''))}';
+  late String _activeUrl = widget.url ?? '';
+  bool _captionsEnabled = false;
+  double _captionSize = 18;
+  Color _captionColor = Colors.white;
+  bool _captionBackground = true;
+  List<_CaptionCue> _captions = [];
+  int _captionGeneration = 0;
+  String get _subtitleUrl {
+    for (final source in widget.sources) {
+      if (source['url']?.toString() == _activeUrl) return (source['subtitle_url'] ?? source['subtitleUrl'] ?? '').toString();
+    }
+    return '';
+  }
+  String _sourceLabel(Map<String, dynamic> s) => [s['quality_label'] ?? s['quality'] ?? 'اصلی', s['audio_tag'] ?? s['variant']].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
+  String get _key => 'filmcase_position_${base64Url.encode(utf8.encode(widget.mediaKey ?? widget.url ?? ''))}';
 
   @override
   void initState() {
@@ -34,7 +51,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _init();
   }
 
-  Future<void> _init() async {
+  Future<void> _init({Duration? resumeAt, bool autoPlay = true}) async {
     final generation = ++_generation;
     final old = _vp;
     old?.removeListener(_onVideo);
@@ -42,7 +59,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     await old?.dispose();
     VideoPlayerController? controller;
     try {
-      final url = widget.url?.trim() ?? '';
+      final url = _activeUrl.trim();
       if (url.isEmpty) throw const FormatException('empty URL');
       final uri = Uri.parse(url);
       if (url.startsWith('/') || uri.scheme == 'file') {
@@ -54,7 +71,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       }
       final prefs = await SharedPreferences.getInstance();
       await controller.initialize();
-      final position = prefs.getInt(_key) ?? 0;
+      final position = resumeAt?.inMilliseconds ?? prefs.getInt(_key) ?? 0;
       final duration = controller.value.duration.inMilliseconds;
       if (position > 0 && position < duration - 10000) {
         await controller.seekTo(Duration(milliseconds: position));
@@ -62,10 +79,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await controller.setPlaybackSpeed(_speed);
       if (!mounted || generation != _generation) { await controller.dispose(); return; }
       _prefs = prefs;
+      _captionSize = (prefs.getDouble('filmcase_caption_size') ?? 18).clamp(12.0, 32.0).toDouble();
+      _captionColor = Color(prefs.getInt('filmcase_caption_color') ?? 0xFFFFFFFF);
+      _captionBackground = prefs.getBool('filmcase_caption_background') ?? true;
       _vp = controller;
       controller.addListener(_onVideo);
       setState(() => _loading = false);
-      await controller.play();
+      if (autoPlay) await controller.play();
+      _loadCaptions();
       if (!mounted || generation != _generation) return;
       _save?.cancel();
       _save = Timer.periodic(const Duration(seconds: 10), (_) => _persist());
@@ -81,6 +102,59 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         _error = 'پخش ویدیو ناموفق بود. اتصال یا فایل را بررسی کنید.';
       });
     }
+  }
+
+  Future<void> _switchSource(String url) async {
+    if (url == _activeUrl || _loading) return;
+    final position = _vp?.value.position;
+    final playing = _vp?.value.isPlaying ?? true;
+    _persist();
+    _activeUrl = url;
+    ++_captionGeneration;
+    _captions = [];
+    await _init(resumeAt: position, autoPlay: playing);
+  }
+
+  Future<void> _loadCaptions() async {
+    final generation = ++_captionGeneration;
+    final url = _subtitleUrl;
+    if (url.isEmpty) return;
+    try {
+      final uri = Uri.parse(url);
+      if (uri.scheme != 'https' && uri.scheme != 'http') return;
+      final response = await Dio(BaseOptions(connectTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 15))).get<String>(
+        url, options: Options(responseType: ResponseType.plain),
+      );
+      final raw = response.data ?? '';
+      if (raw.length > 2000000) return;
+      final cues = _parseCaptions(raw);
+      if (!mounted || generation != _captionGeneration) return;
+      setState(() => _captions = cues);
+    } catch (_) {
+      if (mounted && generation == _captionGeneration) setState(() => _captions = []);
+    }
+  }
+
+  Future<void> _captionSettings() async {
+    _hide?.cancel();
+    await showModalBottomSheet<void>(context: context, builder: (context) => StatefulBuilder(
+      builder: (context, update) => SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: Column(
+        mainAxisSize: MainAxisSize.min, children: [
+          const Text('تنظیمات زیرنویس', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text('اندازه: ${_captionSize.round()}'),
+          Slider(min: 12, max: 32, divisions: 10, value: _captionSize, onChanged: (v) {update(() => _captionSize = v); setState(() {});}),
+          Wrap(spacing: 8, children: [
+            for (final color in [Colors.white, Colors.yellow, Colors.orange])
+              ChoiceChip(label: Icon(Icons.circle, color: color), selected: _captionColor == color, onSelected: (_) {update(() => _captionColor = color); setState(() {});}),
+          ]),
+          SwitchListTile(title: const Text('پس‌زمینه تیره'), value: _captionBackground, onChanged: (v) {update(() => _captionBackground = v); setState(() {});}),
+        ],
+      ))),
+    ));
+    _prefs?.setDouble('filmcase_caption_size', _captionSize);
+    _prefs?.setInt('filmcase_caption_color', _captionColor.toARGB32());
+    _prefs?.setBool('filmcase_caption_background', _captionBackground);
+    if (mounted) _show();
   }
 
   void _onVideo() {
@@ -164,6 +238,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   @override
   void dispose() {
     ++_generation;
+    ++_captionGeneration;
     WidgetsBinding.instance.removeObserver(this);
     _persist();
     _hide?.cancel(); _sleep?.cancel(); _save?.cancel();
@@ -195,6 +270,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         builder: (context, value, _) {
           final duration = value.duration.inMilliseconds;
           final position = value.position.inMilliseconds.clamp(0, duration).toDouble();
+          final caption = _captionsEnabled ? _captions.where((cue) => value.position >= cue.start && value.position < cue.end).map((cue) => cue.text).join('\n') : '';
           return Stack(fit: StackFit.expand, children: [
             Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(
               fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: VideoPlayer(c)),
@@ -205,6 +281,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               onDoubleTapDown: (details) { if (!_locked) _seek(details.localPosition.dx < MediaQuery.sizeOf(context).width / 2 ? -10 : 10); },
               onDoubleTap: () {},
             ),
+            if (caption.isNotEmpty) Positioned(left: 20, right: 20, bottom: _controls && !_locked ? 110 : 28, child: IgnorePointer(child: Center(child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              color: _captionBackground ? Colors.black87 : Colors.transparent,
+              child: Text(caption, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Vazirmatn', fontSize: _captionSize, color: _captionColor, shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
+            )))),
             if (value.isBuffering) const Center(child: CircularProgressIndicator()),
             if (_locked) Positioned(top: 12, right: 12, child: IconButton(
               tooltip: 'باز کردن قفل', icon: const Icon(Icons.lock, color: Colors.white), onPressed: () {setState(() => _locked = false); _show();})),
@@ -233,7 +314,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     onChangeEnd: (_) => _armHide())),
                   Text(_time(value.duration)),
                 ])),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (widget.sources.length > 1) PopupMenuButton<String>(tooltip: 'کیفیت و نسخه صوتی', icon: const Icon(Icons.high_quality), onSelected: _switchSource,
+                    itemBuilder: (_) => [for (final s in widget.sources) PopupMenuItem(value: s['url'].toString(), child: Text(_sourceLabel(s)))]),
+                  if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'زیرنویس', icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), onPressed: () {setState(() => _captionsEnabled = !_captionsEnabled); _show();}),
+                  if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'تنظیمات زیرنویس', icon: const Icon(Icons.subtitles), onPressed: _captionSettings),
                   PopupMenuButton<double>(tooltip: 'سرعت پخش', child: Padding(padding: const EdgeInsets.all(8), child: Text('${_speed}x')),
                     onSelected: (speed) async { await c.setPlaybackSpeed(speed); if (mounted) setState(() => _speed = speed); },
                     itemBuilder: (_) => [for(final speed in [.5,.75,1.0,1.25,1.5,1.75,2.0]) PopupMenuItem(value: speed, child: Text('${speed}x'))]),
@@ -241,7 +326,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   PopupMenuButton<int>(tooltip: 'تایمر خواب', icon: Icon(_sleepMinutes > 0 ? Icons.timer : Icons.timer_outlined),
                     onSelected: _setSleep, itemBuilder: (_) => [for(final m in [0,15,30,45,60]) PopupMenuItem(value: m, child: Text(m == 0 ? 'خاموش' : '$m دقیقه'))]),
                   IconButton(tooltip: 'تمام صفحه', icon: Icon(_full ? Icons.fullscreen_exit : Icons.fullscreen), onPressed: _fullscreen),
-                ]),
+                ])),
               ]))),
             ],
           ]);
@@ -249,4 +334,32 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       )),
     );
   }
+}
+
+class _CaptionCue {
+  const _CaptionCue(this.start, this.end, this.text);
+  final Duration start, end;
+  final String text;
+}
+
+List<_CaptionCue> _parseCaptions(String input) {
+  final result = <_CaptionCue>[];
+  final timestamp = RegExp(r'(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{3})');
+  Duration? parse(String value) {
+    final m = timestamp.firstMatch(value);
+    if (m == null) return null;
+    return Duration(hours: int.parse(m[1] ?? '0'), minutes: int.parse(m[2]!), seconds: int.parse(m[3]!), milliseconds: int.parse(m[4]!));
+  }
+  for (final block in input.replaceAll('\r\n', '\n').split(RegExp(r'\n\s*\n'))) {
+    final lines = block.split('\n');
+    final i = lines.indexWhere((line) => line.contains('-->'));
+    if (i < 0 || i + 1 >= lines.length) continue;
+    final parts = lines[i].split('-->');
+    if (parts.length != 2) continue;
+    final start = parse(parts[0]), end = parse(parts[1]);
+    if (start == null || end == null || end <= start) continue;
+    final text = lines.skip(i + 1).join('\n').replaceAll(RegExp(r'<[^>]*>'), '').trim();
+    if (text.isNotEmpty) result.add(_CaptionCue(start, end, text));
+  }
+  return result;
 }
