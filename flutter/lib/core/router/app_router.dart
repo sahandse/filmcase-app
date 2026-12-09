@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_screen.dart';
 import '../../features/tv/tv_catalog.dart';
+import '../../features/tv/tv_auth_screen.dart';
 import '../../features/family/family_screen.dart';
 import '../family/family_mode.dart';
 import '../../features/browse/browse_screen.dart';
@@ -50,7 +51,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
     GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, __) => const ImdbHubScreen()),
     GoRoute(path: '/sync', name: NavRoutes.sync, builder: (_, __) => const SyncScreen()),
-    GoRoute(path: '/auth', name: 'auth', builder: (_, __) => const AuthScreen()),
+    GoRoute(path: '/auth', name: 'auth', builder: (_, __) => TvDevice.active ? const TvAuthScreen() : const AuthScreen()),
     GoRoute(
       path: '/detail/:slug',
       name: NavRoutes.detail,

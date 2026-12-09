@@ -112,6 +112,7 @@ class ApiClient {
       );
     }
 
+    if (Uri.parse(fullUrl).path.contains('/auth/') || Uri.parse(fullUrl).path.contains('/sync')) return result;
     final current = Map<String, RawApiResponse>.from(rawResponses.value);
     current.remove(endpointKey);
     current[endpointKey] = result;
@@ -194,6 +195,7 @@ class ApiClient {
       );
     }
 
+    if (Uri.parse(fullUrl).path.contains('/auth/') || Uri.parse(fullUrl).path.contains('/sync')) return result;
     final current = Map<String, RawApiResponse>.from(rawResponses.value);
     current.remove(endpointKey);
     current[endpointKey] = result;
