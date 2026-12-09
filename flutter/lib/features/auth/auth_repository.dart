@@ -51,6 +51,12 @@ class AuthRepository {
     return _handleAuthResponse(resp.rawBody);
   }
 
+  Future<AuthUser> acceptDeviceLogin(String raw) async {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map || decoded['data'] is! Map || decoded['data']['user'] is! Map) throw Exception('اطلاعات حساب معتبر نیست');
+    return _handleAuthResponse(raw);
+  }
+
   Future<AuthUser> _handleAuthResponse(String raw) async {
     final decoded = jsonDecode(raw);
     final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};

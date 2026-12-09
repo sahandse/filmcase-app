@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_screen.dart';
+import '../../features/device_link/device_link_screen.dart';
 import '../../features/tv/tv_catalog.dart';
 import '../../features/tv/tv_auth_screen.dart';
 import '../../features/family/family_screen.dart';
@@ -25,11 +26,12 @@ final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
   refreshListenable: FamilyMode.enabled,
   redirect: (_, state) {
+    if (TvDevice.active && state.uri.path == '/device-link') return '/home';
     if (TvDevice.active && state.uri.path == '/downloads') return '/home';
     if (!FamilyMode.enabled.value) return null;
     final path = state.uri.path;
     if (path == '/player' && !FamilyMode.canPlay(state.uri.queryParameters['url'])) return '/home';
-    if (const ['/downloads', '/history', '/watchlist', '/imdb', '/sync', '/auth', '/settings', '/profile'].contains(path)) return '/family';
+    if (const ['/downloads', '/history', '/watchlist', '/imdb', '/sync', '/auth', '/device-link', '/settings', '/profile'].contains(path)) return '/family';
     return null;
   },
   routes: [
@@ -44,6 +46,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
       ],
     ),
+    GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkScreen()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),

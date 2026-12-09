@@ -10,6 +10,7 @@ import '../../core/di/service_locator.dart';
 import '../../core/storage/auth_storage.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
+import '../tv/tv_catalog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -135,6 +136,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ListTile(leading: const Icon(Icons.history), title: const Text('تاریخچه و ادامه تماشا'), onTap: () => context.push('/history')),
           ListTile(leading: const Icon(Icons.sync), title: const Text('همگام‌سازی لیست تماشا'), onTap: () async { await context.push('/sync'); if (mounted) await _load(); }),
           ListTile(leading: const Icon(Icons.family_restroom), title: const Text('کنترل والدین'), onTap: () => context.push('/family')),
+          if (_loggedIn && !TvDevice.active) ListTile(leading: const Icon(Icons.tv), title: const Text('اتصال به تلویزیون'), onTap: () => context.push('/device-link')),
           const SizedBox(height: 24),
           if (_loggedIn)
             OutlinedButton(onPressed: _logout, child: const Text('خروج از حساب'))
