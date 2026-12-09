@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../di/service_locator.dart';
 import '../models/filmcase_models.dart';
+import '../notifications/new_episodes_notifier.dart';
 
 class FamilyMode {
   static final enabled = ValueNotifier<bool>(false);
@@ -36,6 +37,7 @@ class FamilyMode {
     if (!await sl<SharedPreferences>().setBool(_modeKey, true)) return false;
     _approved.clear();
     enabled.value = true;
+    await NewEpisodesNotifier.familyModeChanged(true);
     return true;
   }
 
@@ -50,6 +52,7 @@ class FamilyMode {
     _failures = 0;
     _approved.clear();
     enabled.value = false;
+    await NewEpisodesNotifier.familyModeChanged(false);
     return true;
   }
 }

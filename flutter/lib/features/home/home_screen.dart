@@ -29,7 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _matches(MediaTitle t) {
     if (!FamilyMode.allows(t)) return false;
     if (_variant.isEmpty) return true;
-    return [...t.streams, ...t.seasons.expand((s)=>s.episodes).expand((e)=>e.streams)].any((s) { final tag = [s['variant'],s['audio_tag']].join(' ').toLowerCase(); return _variant=='dub' ? tag.contains('dub')||tag.contains('دوبله') : tag.contains('sub')||tag.contains('زیرنویس'); });
+    return t.hasVariant(_variant);
   }
 
   @override

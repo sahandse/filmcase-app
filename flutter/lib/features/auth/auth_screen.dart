@@ -71,7 +71,7 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Form(key: _form, child: AutofillGroup(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(child: Image.asset('assets/images/filmcase_logo.png', width: 82, height: 82)),
+                  Center(child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xFF382000),borderRadius:BorderRadius.circular(26),border:Border.all(color:AppColors.primary.withValues(alpha:.35))),child:Image.asset('assets/images/filmcase_logo.png',width:72,height:72))),
                   const SizedBox(height: 16),
                   const Text(
                     'فیلم کیس',
@@ -84,7 +84,9 @@ class _AuthScreenState extends State<AuthScreen> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13, color: AppColors.muted),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 22),
+                  SegmentedButton<bool>(segments:const [ButtonSegment(value:true,label:Text('ورود')),ButtonSegment(value:false,label:Text('ثبت‌نام'))],selected:{_isLogin},showSelectedIcon:false,onSelectionChanged:_loading?null:(values)=>setState((){_isLogin=values.first;_error=null;_password.clear();_confirm.clear();})),
+                  const SizedBox(height:20),
                   if (!_isLogin) ...[
                     TextFormField(controller: _name, enabled: !_loading, autofillHints: const [AutofillHints.name], textInputAction: TextInputAction.next, validator: (v) => (v?.trim().isEmpty ?? true) ? 'نام را وارد کنید' : null, decoration: const InputDecoration(labelText: 'نام', prefixIcon: Icon(Icons.person_outline))),
                     const SizedBox(height: 12),
@@ -121,7 +123,7 @@ class _AuthScreenState extends State<AuthScreen> {
                   ElevatedButton(
                     onPressed: _loading ? null : _submit,
                     child: _loading
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
                         : Text(_isLogin ? 'ورود' : 'ثبت‌نام'),
                   ),
                   const SizedBox(height: 10),

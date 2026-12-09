@@ -17,7 +17,8 @@ void newEpisodesCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (!(prefs.getBool(_prefKeyToggle) ?? true)) {
+      await prefs.reload();
+      if ((prefs.getBool('filmcase_family_mode') ?? false) || !(prefs.getBool(_prefKeyToggle) ?? true)) {
         return true;
       }
 
@@ -65,6 +66,8 @@ void newEpisodesCallbackDispatcher() {
 
       if (fresh.isEmpty) return true;
 
+      await prefs.reload();
+      if (prefs.getBool('filmcase_family_mode') ?? false) return true;
       await _showNotification(fresh);
     } catch (_) {
       // retry not critical
@@ -110,6 +113,12 @@ Future<void> _showNotification(List<String> fresh) async {
 }
 
 class NewEpisodesNotifier {
+  static Future<void> familyModeChanged(bool enabled) async {
+    if(enabled) {
+      try { await Workmanager().cancelByUniqueName(_workName); } catch (_) {}
+      try { final plugin=FlutterLocalNotificationsPlugin(); await plugin.cancel(4101); } catch (_) {}
+    } else if(await isEnabled()) { await schedule(); }
+  }
   static Future<void> setEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefKeyToggle, enabled);
@@ -129,6 +138,9 @@ class NewEpisodesNotifier {
 
   static Future<void> schedule() async {
     try {
+      final prefs=await SharedPreferences.getInstance();
+      await prefs.reload();
+      if(prefs.getBool('filmcase_family_mode')??false)return;
       await Workmanager().registerPeriodicTask(
         _workName,
         _workName,
