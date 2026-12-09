@@ -173,8 +173,7 @@ class _DownloadCard extends StatelessWidget {
                 if (entry.posterUrl != null && entry.posterUrl!.isNotEmpty) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: CachedNetworkImage(
-                      imageUrl: entry.posterUrl!,
+                    child: CachedNetworkImage(imageUrl: entry.posterUrl!, memCacheWidth: 240, maxWidthDiskCache: 360,
                       width: 64,
                       height: 92,
                       fit: BoxFit.cover,

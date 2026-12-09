@@ -94,7 +94,7 @@ class _ImdbHubScreenState extends State<ImdbHubScreen> {
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (_tab == 1 && (i == 0 || _rows[i-1]['date'] != item['date'])) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(date, style: const TextStyle(fontWeight: FontWeight.bold, color: gold))),
               Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 76, height: 108, child: poster.isEmpty ? const Icon(Icons.movie_outlined) : CachedNetworkImage(imageUrl: poster, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie_outlined)))),
+                ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 76, height: 108, child: poster.isEmpty ? const Icon(Icons.movie_outlined) : CachedNetworkImage(imageUrl: poster, memCacheWidth: 240, maxWidthDiskCache: 360, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie_outlined)))),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text((_tab == 0 ? str(item['rank']) + '. ' : '') + name, style: const TextStyle(fontWeight: FontWeight.bold)),

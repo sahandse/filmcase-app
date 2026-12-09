@@ -63,6 +63,9 @@ jobs:
           path: flutter/analyze.log
           if-no-files-found: ignore
 
+      - name: Run Flutter unit tests
+        run: flutter test
+
       - name: Build debug APK
         run: |
           set +e

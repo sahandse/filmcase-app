@@ -61,7 +61,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
         return FutureBuilder<MediaTitle?>(future: _cache.putIfAbsent(key, () => _title(key)), builder: (context, snapshot) {
           final t = snapshot.data;
           return ListTile(
-            leading: t?.posterUrl == null ? const Icon(Icons.bookmark_border) : CachedNetworkImage(imageUrl: t!.posterUrl!, width: 42, height: 62, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie)),
+            leading: t?.posterUrl == null ? const Icon(Icons.bookmark_border) : CachedNetworkImage(imageUrl: t!.posterUrl!, memCacheWidth: 240, maxWidthDiskCache: 360, width: 42, height: 62, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie)),
             title: Text(t?.displayTitle ?? key),
             onTap: () async { await context.push('/detail/${Uri.encodeComponent(key)}'); if (mounted) await _load(); },
             trailing: IconButton(tooltip: 'حذف', icon: const Icon(Icons.close), onPressed: () => _remove(key)),

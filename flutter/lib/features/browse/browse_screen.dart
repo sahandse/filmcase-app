@@ -221,7 +221,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final image = ClipRRect(
       borderRadius: BorderRadius.circular(16),
       child: Stack(fit: StackFit.expand, children: [
-        CachedNetworkImage(imageUrl: t.posterUrl ?? '', fit: BoxFit.cover,
+        CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover,
           errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
         if (t.year != null) Positioned(top:6,left:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(8)),child:Text(t.year.toString(),style:const TextStyle(fontSize:11)))),
         if (t.rating != null) Positioned(top: 6, right: 6, child: DecoratedBox(
@@ -247,7 +247,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     );
   }
 
-  Widget _featured(MediaTitle t) => Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:InkWell(onTap:()=>_open(t),borderRadius:BorderRadius.circular(18),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:AspectRatio(aspectRatio:2.05,child:Stack(fit:StackFit.expand,children:[CachedNetworkImage(imageUrl:t.backdropUrl??t.posterUrl??'',fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black87]))),Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:AppColors.primary,borderRadius:BorderRadius.circular(8)),child:const Text('پیشنهاد این دسته',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(bottom:12,left:12,right:12,child:Row(children:[Expanded(child:Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold))),const Icon(Icons.play_circle_fill,color:AppColors.primary,size:44)]))])))));
+  Widget _featured(MediaTitle t) => Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:InkWell(onTap:()=>_open(t),borderRadius:BorderRadius.circular(18),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:AspectRatio(aspectRatio:2.05,child:Stack(fit:StackFit.expand,children:[CachedNetworkImage(imageUrl: t.backdropUrl??t.posterUrl??'', memCacheWidth: 900, maxWidthDiskCache: 1080,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black87]))),Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:AppColors.primary,borderRadius:BorderRadius.circular(8)),child:const Text('پیشنهاد این دسته',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(bottom:12,left:12,right:12,child:Row(children:[Expanded(child:Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold))),const Icon(Icons.play_circle_fill,color:AppColors.primary,size:44)]))])))));
 
   @override
   Widget build(BuildContext context) {

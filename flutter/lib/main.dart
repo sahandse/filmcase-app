@@ -13,6 +13,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await setupLocator();
   await TvDevice.init();
+  final imageCache = PaintingBinding.instance.imageCache;
+  imageCache.maximumSize = TvDevice.active ? 160 : 120;
+  imageCache.maximumSizeBytes = (TvDevice.active ? 80 : 48) * 1024 * 1024;
   await FamilyMode.init();
   await NewEpisodesNotifier.init();
   runApp(const FilmCaseApp());
@@ -21,6 +24,8 @@ Future<void> main() async {
 
 class FilmCaseApp extends StatelessWidget {
   const FilmCaseApp({super.key});
+  static final ThemeData _mobileTheme = AppTheme.dark();
+  static final ThemeData _tvTheme = TvTheme.dark();
 
   @override
   Widget build(BuildContext context) {
@@ -30,8 +35,8 @@ class FilmCaseApp extends StatelessWidget {
       supportedLocales: const [Locale('fa'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
-      theme: TvDevice.active ? TvTheme.dark() : AppTheme.dark(),
-      darkTheme: TvDevice.active ? TvTheme.dark() : AppTheme.dark(),
+      theme: TvDevice.active ? _tvTheme : _mobileTheme,
+      darkTheme: TvDevice.active ? _tvTheme : _mobileTheme,
       themeMode: ThemeMode.dark,
       routerConfig: appRouter,
       builder: (context, child) {

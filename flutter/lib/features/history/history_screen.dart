@@ -36,7 +36,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           final e = entries[i];
           final poster = e['poster']?.toString() ?? '';
           return ListTile(
-            leading: poster.isEmpty ? const Icon(Icons.history) : CachedNetworkImage(imageUrl: poster, width: 42, height: 60, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie)),
+            leading: poster.isEmpty ? const Icon(Icons.history) : CachedNetworkImage(imageUrl: poster, memCacheWidth: 240, maxWidthDiskCache: 360, width: 42, height: 60, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie)),
             title: Text(e['title']?.toString() ?? ''),
             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(e['completed'] == true ? 'تماشا شده' : '${(WatchHistory.progress(e)*100).round()}٪'),

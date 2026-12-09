@@ -142,7 +142,7 @@ class _TvCatalogState extends State<TvCatalog> {
   Widget poster(MediaTitle t, {bool autofocus = false}) => TvFocusTile(
     autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted) setState(() => selected = t); },
     child: Column(children: [
-      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(7), child: SizedBox(width: double.infinity, child: CachedNetworkImage(imageUrl: t.posterUrl ?? '', fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF252525), child: Icon(Icons.movie_outlined)))))),
+      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(7), child: SizedBox(width: double.infinity, child: CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF252525), child: Icon(Icons.movie_outlined)))))),
       const SizedBox(height: 6),
       Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
       Text([if (t.rating != null) '★ ' + t.rating.toString(), if (t.year != null) t.year.toString()].join(' | '), style: const TextStyle(color: Color(0xFFE9B949), fontSize: 11)),
@@ -152,7 +152,7 @@ class _TvCatalogState extends State<TvCatalog> {
     final t = selected;
     if (t == null) return SizedBox(height: height);
     return SizedBox(height: height, child: Stack(fit: StackFit.expand, children: [
-      CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox()),
+      CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', memCacheWidth: 1440, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox()),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xFF181818), Color(0xDD181818), Color(0x33181818)]))),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xFF181818)]))),
       Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .53, child: Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -182,7 +182,7 @@ class _BannerRowState extends State<_BannerRow> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                CachedNetworkImage(imageUrl: image ?? '', fit: BoxFit.cover,
+                CachedNetworkImage(imageUrl: image ?? '', memCacheWidth: 900, maxWidthDiskCache: 1080, fit: BoxFit.cover,
                   errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface)),
                 const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
                   begin: Alignment.topCenter, end: Alignment.bottomCenter,
@@ -264,8 +264,7 @@ class _Section extends StatelessWidget {
                       Expanded(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(16),
-                          child: CachedNetworkImage(
-                            imageUrl: t.posterUrl ?? '',
+                          child: CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 420, maxWidthDiskCache: 720,
                             fit: BoxFit.cover,
                             width: double.infinity,
                             errorWidget: (_, __, ___) => Container(color: AppColors.surface),
@@ -309,7 +308,7 @@ class _ContinueWatching extends StatelessWidget {
           return InkWell(onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty) context.push('/detail/${Uri.encodeComponent(slug)}'); },
             child: SizedBox(width: 208, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Stack(fit: StackFit.expand, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(16), child: CachedNetworkImage(imageUrl: e['poster']?.toString() ?? '', fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface))),
+                ClipRRect(borderRadius: BorderRadius.circular(16), child: CachedNetworkImage(imageUrl: e['poster']?.toString() ?? '', memCacheWidth: 420, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface))),
                 const Center(child: Icon(Icons.play_circle_fill, color: AppColors.primary, size: 48)),
                 Positioned(top:4,left:4,child:IconButton(tooltip:'حذف از ادامه تماشا',onPressed:()=>WatchHistory.remove(sl<SharedPreferences>(),e['key'].toString()),icon:const Icon(Icons.cancel,color:Colors.white))),
               ])),

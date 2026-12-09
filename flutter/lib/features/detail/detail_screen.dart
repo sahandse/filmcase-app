@@ -256,7 +256,7 @@ class _DetailScreenState extends State<DetailScreen> {
     return TvShell(location: '/home', child: Scaffold(
       backgroundColor: const Color(0xFF181818),
       body: Stack(fit: StackFit.expand, children: [
-        CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox.shrink()),
+        CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', memCacheWidth: 1440, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox.shrink()),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xEF101114), Color(0x99101114), Color(0x22101114)]))),
         const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Colors.transparent, Color(0xFF181818)], stops: [0, .35, .95]))),
         LayoutBuilder(builder: (context, constraints) {
@@ -326,7 +326,7 @@ class _DetailScreenState extends State<DetailScreen> {
           final e = t.seasons[selected].episodes[i];
           final available = e.streams.any(_tvPlayable);
           return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
-            leading: e.stillUrl == null ? const Icon(Icons.tv) : CachedNetworkImage(imageUrl: e.stillUrl!, width: 84, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv)),
+            leading: e.stillUrl == null ? const Icon(Icons.tv) : CachedNetworkImage(imageUrl: e.stillUrl!, memCacheWidth: 240, maxWidthDiskCache: 360, width: 84, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv)),
             title: Text(e.displayLabel),
             subtitle: e.name == null ? null : Text(e.name!),
             trailing: Icon(available ? Icons.play_circle_outline : Icons.lock_outline),
@@ -384,7 +384,7 @@ class _DetailScreenState extends State<DetailScreen> {
     return Scaffold(
       body: ListView(padding:EdgeInsets.zero,children:[
         SizedBox(height:(MediaQuery.sizeOf(context).height*.47).clamp(280.0,430.0).toDouble(),child:Stack(fit:StackFit.expand,children:[
-          CachedNetworkImage(imageUrl:t.backdropUrl??t.posterUrl??'',fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),
+          CachedNetworkImage(imageUrl: t.backdropUrl??t.posterUrl??'', memCacheWidth: 1440, maxWidthDiskCache: 1920,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),
           const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black54,Colors.transparent,AppColors.background],stops:[0,.35,1]))),
           Positioned(top:MediaQuery.paddingOf(context).top+8,left:12,right:12,child:Row(children:[
             _heroButton(Icons.arrow_forward,'بازگشت',()=>context.pop()),
@@ -394,7 +394,7 @@ class _DetailScreenState extends State<DetailScreen> {
             if(!FamilyMode.enabled.value)_heroButton(Icons.share,'اشتراک‌گذاری',()=>_shareTitle(t)),
           ])),
           Positioned(bottom:8,left:16,right:16,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-            if(t.posterUrl?.isNotEmpty==true) ClipRRect(borderRadius:BorderRadius.circular(16),child:CachedNetworkImage(imageUrl:t.posterUrl!,width:96,height:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const SizedBox.shrink())),
+            if(t.posterUrl?.isNotEmpty==true) ClipRRect(borderRadius:BorderRadius.circular(16),child:CachedNetworkImage(imageUrl: t.posterUrl!, memCacheWidth: 480, maxWidthDiskCache: 720,width:96,height:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const SizedBox.shrink())),
             const SizedBox(width:14),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:26,fontWeight:FontWeight.w800)),
@@ -465,7 +465,7 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           if(_section==2) ...[
             const SizedBox(height:16),
-            for(final item in related)ListTile(leading:CachedNetworkImage(imageUrl:item.posterUrl??'',width:40,fit:BoxFit.cover,errorWidget:(_,__,___)=>const Icon(Icons.movie)),title:Text(item.displayTitle),onTap:()=>context.push('/detail/'+Uri.encodeComponent(item.slug!))),
+            for(final item in related)ListTile(leading:CachedNetworkImage(imageUrl: item.posterUrl??'', memCacheWidth: 240, maxWidthDiskCache: 360,width:40,fit:BoxFit.cover,errorWidget:(_,__,___)=>const Icon(Icons.movie)),title:Text(item.displayTitle),onTap:()=>context.push('/detail/'+Uri.encodeComponent(item.slug!))),
           ],
         ])),
       ]),
