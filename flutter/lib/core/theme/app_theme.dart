@@ -117,6 +117,7 @@ class AppTheme {
         labelStyle: const TextStyle(color: AppColors.onSurface, fontSize: 12),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       ),
+      tooltipTheme: TooltipThemeData(waitDuration:const Duration(milliseconds:450),decoration:BoxDecoration(color:AppColors.surface,borderRadius:BorderRadius.circular(8),border:Border.all(color:AppColors.border)),textStyle:const TextStyle(color:AppColors.onSurface,fontSize:12)),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: AppColors.background,
         elevation: 0,

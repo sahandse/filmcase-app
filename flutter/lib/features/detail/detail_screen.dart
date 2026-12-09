@@ -398,7 +398,7 @@ class _DetailScreenState extends State<DetailScreen> {
       return Scaffold(
         appBar: AppBar(),
         body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error!, textAlign: TextAlign.center),
+          const Text('دریافت اطلاعات عنوان ناموفق بود', textAlign: TextAlign.center),
           const SizedBox(height: 12),
           ElevatedButton(onPressed: _load, child: const Text('تلاش مجدد')),
         ])),

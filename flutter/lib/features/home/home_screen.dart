@@ -252,7 +252,8 @@ class _Section extends StatelessWidget {
             separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, i) {
               final t = items[i];
-              return GestureDetector(
+              return InkWell(
+                borderRadius:BorderRadius.circular(FilmcaseDesign.artworkRadius),
                 onTap: () {
                   if (t.slug != null && t.slug!.isNotEmpty) {
                     context.push('/detail/${Uri.encodeComponent(t.slug!)}');

@@ -1,3 +1,4 @@
+import '../ui/cinema_transition.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
@@ -58,7 +59,11 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/detail/:slug',
       name: NavRoutes.detail,
-      builder: (_, state) => DetailScreen(slug: state.pathParameters['slug']),
+      pageBuilder: (context,state) {
+        final child=DetailScreen(slug:state.pathParameters['slug']);
+        if(TvDevice.active||MediaQuery.disableAnimationsOf(context))return NoTransitionPage(key:state.pageKey,child:child);
+        return CustomTransitionPage(key:state.pageKey,child:child,transitionDuration:const Duration(milliseconds:200),reverseTransitionDuration:const Duration(milliseconds:150),transitionsBuilder:(context,animation,secondaryAnimation,child)=>CinemaTransition(animation:animation,child:child));
+      },
     ),
     GoRoute(
       path: '/player',
