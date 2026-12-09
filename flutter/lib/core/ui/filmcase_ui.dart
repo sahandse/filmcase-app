@@ -28,7 +28,7 @@ class FilmcaseEmpty extends StatelessWidget {
 class FilmcaseLoading extends StatelessWidget {
   const FilmcaseLoading({super.key});
   @override
-  Widget build(BuildContext context)=>const Center(child:Semantics(label:'در حال بارگذاری',child:Padding(padding:EdgeInsets.all(24),child:SizedBox(width:32,height:32,child:CircularProgressIndicator(strokeWidth:2.5)))));
+  Widget build(BuildContext context)=>Center(child:Semantics(label:'در حال بارگذاری',child:const Padding(padding:EdgeInsets.all(24),child:SizedBox(width:32,height:32,child:CircularProgressIndicator(strokeWidth:2.5)))));
 }
 
 class FilmcaseRetry extends StatelessWidget {
