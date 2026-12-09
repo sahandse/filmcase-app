@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/notifications/new_episodes_notifier.dart';
+import '../../core/theme/app_theme.dart';
+import '../tv/tv_catalog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -48,48 +50,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _notifications = value);
   }
 
+  Widget _heading(String label)=>Padding(padding:const EdgeInsets.fromLTRB(2,20,2,10),child:Text(label,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)));
   @override
   Widget build(BuildContext context) {
+    final tv=TvDevice.active;
+    final accent=tv?const Color(0xFF818CF8):AppColors.primary;
     return Scaffold(
-      appBar: AppBar(title: const Text('تنظیمات')),
-      body: ListView(
-        children: [
-          const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 8), child: Text('پخش و دانلود', style: TextStyle(fontWeight: FontWeight.bold))),
-          ListTile(
-            leading: const Icon(Icons.high_quality_outlined),
-            title: const Text('کیفیت پیش‌فرض پخش'),
-            subtitle: const Text('در صورت نبود کیفیت انتخابی، فهرست کیفیت‌ها نمایش داده می‌شود.'),
-            trailing: DropdownButton<String>(value: _quality, items: qualities.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(), onChanged: _loading ? null : (value) async {
-              if (value == null) return;
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setString('filmcase_default_quality', value);
-              if (mounted) setState(() => _quality = value);
-            }),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.wifi),
-            title: const Text('دانلود فقط با Wi-Fi'),
-            subtitle: const Text('برای دانلودهای جدید؛ دانلودهای قبلی تنظیم خود را حفظ می‌کنند.'),
-            value: _wifiOnly,
-            onChanged: _loading ? null : (value) async {
-              final prefs = await SharedPreferences.getInstance();
-              await prefs.setBool('filmcase_wifi_only', value);
-              if (mounted) setState(() => _wifiOnly = value);
-            },
-          ),
+      appBar:AppBar(title:const Text('تنظیمات')),
+      body:_loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+        _heading('پخش و دانلود'),
+        Card(child:Column(children:[
+          ListTile(leading:Icon(Icons.high_quality_outlined,color:accent),title:const Text('کیفیت پیش‌فرض پخش'),subtitle:Text(qualities[_quality]??qualities['ask']!),trailing:const Icon(Icons.chevron_left),onTap:()async{
+            final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('کیفیت پخش'),content:Column(mainAxisSize:MainAxisSize.min,children:[for(final option in qualities.entries)ListTile(title:Text(option.value),trailing:option.key==_quality?Icon(Icons.check_circle,color:accent):null,onTap:()=>Navigator.pop(ctx,option.key))])));
+            if(value==null||!mounted)return;
+            final prefs=await SharedPreferences.getInstance();
+            if(await prefs.setString('filmcase_default_quality',value)&&mounted)setState(()=>_quality=value);
+          }),
+          if(!tv)...[
+            const Divider(),
+            SwitchListTile(secondary:Icon(Icons.wifi,color:accent),title:const Text('دانلود فقط با Wi-Fi'),subtitle:const Text('برای دانلودهای جدید'),value:_wifiOnly,onChanged:(value)async{final prefs=await SharedPreferences.getInstance();if(await prefs.setBool('filmcase_wifi_only',value)&&mounted)setState(()=>_wifiOnly=value);}),
+          ],
+        ])),
+        _heading('اعلان‌ها'),
+        Card(child:SwitchListTile(secondary:Icon(Icons.notifications_outlined,color:accent),title:const Text('اعلان قسمت‌های جدید'),subtitle:Text(_notifications?'روشن':'خاموش'),value:_notifications,onChanged:_toggle)),
+        _heading('حریم خصوصی و کتابخانه'),
+        Card(child:Column(children:[
+          ListTile(leading:Icon(Icons.family_restroom,color:accent),title:const Text('کنترل والدین'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/family')),
           const Divider(),
-          const Padding(padding: EdgeInsets.fromLTRB(16, 20, 16, 8), child: Text('اعلان‌ها', style: TextStyle(fontWeight: FontWeight.bold))),
-          SwitchListTile(
-            title: const Text('اعلان قسمت‌های جدید'),
-            subtitle: Text(_notifications ? 'روشن' : 'خاموش'),
-            value: _notifications,
-            onChanged: _loading ? null : _toggle,
-          ),
-          const Divider(),
-          ListTile(leading: const Icon(Icons.history), title: const Text('تاریخچه تماشا'), onTap: () => context.push('/history')),
-          ListTile(leading: const Icon(Icons.download_outlined), title: const Text('مدیریت دانلودها'), onTap: () => context.go('/downloads')),
-        ],
-      ),
+          ListTile(leading:Icon(Icons.history,color:accent),title:const Text('تاریخچه تماشا'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/history')),
+          if(!tv)...[const Divider(),ListTile(leading:Icon(Icons.download_outlined,color:accent),title:const Text('مدیریت دانلودها'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.go('/downloads'))],
+        ])),
+        const SizedBox(height:30),
+        Center(child:Image.asset('assets/images/filmcase_logo.png',width:40,height:40)),
+        const SizedBox(height:8),
+        const Text('فیلم کیس',textAlign:TextAlign.center,style:TextStyle(color:AppColors.muted)),
+        const SizedBox(height:24),
+      ]),
     );
   }
 }

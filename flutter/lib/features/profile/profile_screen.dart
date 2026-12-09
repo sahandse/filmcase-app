@@ -39,7 +39,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final token = await storage.readToken();
     final prefs = sl<SharedPreferences>();
     final downloads = sl<DownloadRepository>();
-    await downloads.loadPersistedAndSync();
+    if(!TvDevice.active) await downloads.loadPersistedAndSync();
     final raw = storage.readUserJson();
     String? name;
     String? email;
@@ -80,73 +80,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border, width: 0.8),
-            ),
-            child: Row(
-              children: [
-                const CircleAvatar(
-                  radius: 22,
-                  backgroundColor: AppColors.background,
-                  child: Icon(Icons.person_outline, color: AppColors.onSurface),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _name ?? (_loggedIn ? 'کاربر' : 'کاربر مهمان'),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
-                      if (_email != null) ...[
-                        const SizedBox(height: 2),
-                        Text(_email!, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            padding:const EdgeInsets.all(20),
+            decoration:BoxDecoration(gradient:LinearGradient(colors:TvDevice.active?const [Color(0xFF252B4A),Color(0xFF171717)]:const [Color(0xFF35200B),Color(0xFF171717)],begin:Alignment.topRight,end:Alignment.bottomLeft),borderRadius:BorderRadius.circular(22),border:Border.all(color:AppColors.border)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Row(children:[
+                CircleAvatar(radius:30,backgroundColor:TvDevice.active?const Color(0xFF252B4A):const Color(0xFF4A2900),child:Icon(Icons.person,color:TvDevice.active?Colors.white:AppColors.primary,size:32)),
+                const SizedBox(width:14),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(_loggedIn?(_name??'کاربر فیلم کیس'):'کاربر مهمان',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:19)),
+                  const SizedBox(height:4),
+                  Text(_loggedIn?(_email??'حساب کاربری'):'برای همگام‌سازی وارد حساب شوید',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:12)),
+                ])),
+              ]),
+              if(!_loggedIn)...[const SizedBox(height:18),ElevatedButton.icon(onPressed:() async {await context.push('/auth');if(mounted)await _load();},icon:const Icon(Icons.login),label:const Text('ورود / ثبت‌نام'))],
+            ]),
           ),
-          const SizedBox(height: 20),
-          Row(children: [
-            Expanded(child: Card(child: ListTile(leading: const Icon(Icons.bookmark_outline), title: Text('$_savedCount'), subtitle: const Text('لیست تماشا'), onTap: () async { await context.push('/watchlist'); if (mounted) await _load(); }))),
-            Expanded(child: Card(child: ListTile(leading: const Icon(Icons.download_outlined), title: Text('$_downloadCount'), subtitle: const Text('دانلود کامل'), onTap: () async { await context.push('/downloads'); if (mounted) await _load(); }))),
+          const SizedBox(height:16),
+          Row(children:[
+            Expanded(child:_stat(Icons.bookmark_outline,'لیست تماشا',_savedCount,'/watchlist')),
+            if(!TvDevice.active)...[const SizedBox(width:10),Expanded(child:_stat(Icons.download_done,'دانلود کامل',_downloadCount,'/downloads'))],
           ]),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            leading: const Icon(Icons.bookmark_outline, size: 22),
-            title: const Text('لیست تماشا', style: TextStyle(fontSize: 14)),
-            trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
-            onTap: () async { await context.push('/watchlist'); if (mounted) await _load(); },
-          ),
-          const Divider(),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            leading: const Icon(Icons.settings_outlined, size: 22),
-            title: const Text('تنظیمات', style: TextStyle(fontSize: 14)),
-            trailing: const Icon(Icons.chevron_right, size: 20, color: AppColors.muted),
-            onTap: () => context.push('/settings'),
-          ),
-          const Divider(),
-          ListTile(leading: const Icon(Icons.history), title: const Text('تاریخچه و ادامه تماشا'), onTap: () => context.push('/history')),
-          ListTile(leading: const Icon(Icons.sync), title: const Text('همگام‌سازی لیست تماشا'), onTap: () async { await context.push('/sync'); if (mounted) await _load(); }),
-          ListTile(leading: const Icon(Icons.family_restroom), title: const Text('کنترل والدین'), onTap: () => context.push('/family')),
-          if (_loggedIn && !TvDevice.active) ListTile(leading: const Icon(Icons.tv), title: const Text('اتصال به تلویزیون'), onTap: () => context.push('/device-link')),
-          const SizedBox(height: 24),
-          if (_loggedIn)
-            OutlinedButton(onPressed: _logout, child: const Text('خروج از حساب'))
-          else
-            ElevatedButton(
-              onPressed: () async { await context.push('/auth'); if (mounted) await _load(); },
-              child: const Text('ورود / ثبت‌نام'),
-            ),
+          const SizedBox(height:24),
+          if(_loggedIn&&!TvDevice.active)...[
+            Card(child:ListTile(contentPadding:const EdgeInsets.all(14),leading:const Icon(Icons.tv,color:AppColors.primary,size:32),title:const Text('اتصال به تلویزیون',style:TextStyle(fontWeight:FontWeight.bold)),subtitle:const Text('ورود آسان با کد شش‌رقمی'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/device-link'))),
+            const SizedBox(height:20),
+          ],
+          const Padding(padding:EdgeInsets.only(bottom:10),child:Text('کتابخانه و حساب',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16))),
+          Card(child:Column(children:[
+            _menu(Icons.history,'تاریخچه و ادامه تماشا','/history'),
+            const Divider(),
+            _menu(Icons.bookmark_outline,'لیست تماشا','/watchlist'),
+            if(_loggedIn)...[const Divider(),_menu(Icons.cloud_sync_outlined,'همگام‌سازی حساب','/sync')],
+          ])),
+          const SizedBox(height:20),
+          const Padding(padding:EdgeInsets.only(bottom:10),child:Text('تنظیمات و خانواده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16))),
+          Card(child:Column(children:[
+            _menu(Icons.settings_outlined,'تنظیمات','/settings'),
+            const Divider(),
+            _menu(Icons.family_restroom,'کنترل والدین','/family'),
+          ])),
+          if(_loggedIn)...[
+            const SizedBox(height:24),
+            OutlinedButton.icon(onPressed:_logout,icon:const Icon(Icons.logout,color:Colors.redAccent),label:const Text('خروج از حساب')),
+          ],
+          const SizedBox(height:24),
         ],
       )),
     );
   }
+  Widget _stat(IconData icon,String label,int value,String route)=>Card(child:InkWell(borderRadius:BorderRadius.circular(18),onTap:()async{await context.push(route);if(mounted)await _load();},child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[Icon(icon,color:TvDevice.active?Colors.white:AppColors.primary),const SizedBox(height:6),Text(value.toString(),style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:AppColors.muted,fontSize:12))]))));
+  Widget _menu(IconData icon,String title,String route)=>ListTile(leading:Icon(icon,color:TvDevice.active?Colors.white70:AppColors.primary),title:Text(title),trailing:const Icon(Icons.chevron_left,color:AppColors.muted),onTap:()async{await context.push(route);if(mounted)await _load();});
 }

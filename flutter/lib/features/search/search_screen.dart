@@ -28,6 +28,7 @@ class _SearchScreenState extends State<SearchScreen> {
   List<MediaTitle> _results = [];
   List<String> _recent = [];
   String _type = '', _preset = '';
+  bool _filtersExpanded = false;
   String? _genre, _error, _next;
   int _year = 0;
   bool _loading = false, _more = false, _searched = false;
@@ -148,12 +149,12 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_year > 0 && (t.year ?? 0) < _year) return false;
     if (_genre != null && !t.genres.any((g) => g.name == _genre)) return false;
     if (_preset == 'rating' && (t.rating ?? 0) < 8) return false;
-    if (_preset == 'recent' && (t.year ?? 0) < 2023) return false;
+    if (_preset == 'recent' && (t.year ?? 0) < DateTime.now().year - 3) return false;
     return true;
   }).toList();
 
   Widget _chips(List<Widget> children) => SizedBox(
-    height: 44,
+    height: 48,
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -178,9 +179,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final query = _controller.text.trim();
     final suggestions = _recent.where((s) => query.isNotEmpty && s != query && s.toLowerCase().contains(query.toLowerCase())).take(4).toList();
     final width = MediaQuery.sizeOf(context).width;
-    final columns = width >= 1400 ? 6 : width >= 840 ? 5 : width >= 600 ? 4 : 3;
+    final columns = width >= 1400 ? 6 : width >= 840 ? 5 : width >= 600 ? 4 : 2;
     return Scaffold(
-      appBar: AppBar(title: const Text('جستجو')),
+      appBar: AppBar(title: const Text('جستجو',style:TextStyle(fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'فیلترهای بیشتر',icon:Icon(Icons.tune,color:_filtersExpanded?AppColors.primary:AppColors.muted),onPressed:()=>setState(()=>_filtersExpanded=!_filtersExpanded))]),
       body: Column(children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: TextField(
           controller: _controller,
@@ -202,8 +203,8 @@ class _SearchScreenState extends State<SearchScreen> {
         if (suggestions.isNotEmpty && !_searched) _chips([
           for (final s in suggestions) ActionChip(avatar: const Icon(Icons.history, size: 15), label: Text(s), onPressed: () => _choose(s)),
         ]),
-        if (_results.isNotEmpty) ...[
-          _chips([for (final entry in const {'':'همه نتایج','rating':'امتیاز ۸ به بالا','recent':'جدیدتر از ۲۰۲۲'}.entries)
+        if (_results.isNotEmpty && _filtersExpanded) ...[
+          _chips([for (final entry in const {'':'همه نتایج','rating':'امتیاز ۸ به بالا','recent':'سه سال اخیر'}.entries)
             ChoiceChip(label: Text(entry.value), selected: _preset == entry.key, onSelected: (_) => setState(() => _preset = entry.key))]),
           _chips([for (final year in [0,2020,2015,2010])
             ChoiceChip(label: Text(year == 0 ? 'همه سال‌ها' : '$year+'), selected: _year == year, onSelected: (_) => setState(() => _year = year))]),
@@ -224,7 +225,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     title: Text(value), onTap: () => _choose(value),
                     trailing: IconButton(icon: const Icon(Icons.close), tooltip: 'حذف', onPressed: () => _saveHistory(_recent.where((s) => s != value).toList())),
                   ),
-                ] else const Padding(padding: EdgeInsets.all(32), child: Center(child: Text('برای جستجو حداقل دو حرف وارد کنید'))),
+                ] else const Padding(padding: EdgeInsets.symmetric(vertical:48,horizontal:20),child:Column(children:[Icon(Icons.search_rounded,size:72,color:AppColors.primary),SizedBox(height:18),Text('فیلم یا سریال مورد علاقه‌ات را پیدا کن',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),SizedBox(height:8),Text('برای جستجو حداقل دو حرف وارد کنید',textAlign:TextAlign.center,style:TextStyle(color:AppColors.muted))])),
               ])
             : CustomScrollView(slivers: [
                 if (_searched) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: Text('${visible.length} نتیجه بارگذاری‌شده', style: const TextStyle(color: AppColors.muted)))),
@@ -233,17 +234,19 @@ class _SearchScreenState extends State<SearchScreen> {
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .60, crossAxisSpacing: 10, mainAxisSpacing: 14),
                   delegate: SliverChildBuilderDelegate((_, i) {
                     final t = visible[i];
-                    return InkWell(onTap: () => _open(t), borderRadius: BorderRadius.circular(10), child: Column(
+                    return InkWell(onTap: () => _open(t), borderRadius: BorderRadius.circular(16), child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Stack(fit: StackFit.expand, children: [
+                        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Stack(fit: StackFit.expand, children: [
                           CachedNetworkImage(imageUrl: t.posterUrl ?? '', fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
+                          if(t.year!=null)Positioned(top:6,left:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(7)),child:Text(t.year.toString(),style:const TextStyle(fontSize:11)))),
+                          if(t.hasVariant('dub')||t.hasVariant('sub'))Positioned(bottom:6,right:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:4),decoration:BoxDecoration(color:const Color(0xEE382000),borderRadius:BorderRadius.circular(8)),child:Text([if(t.hasVariant('dub'))'دوبله',if(t.hasVariant('sub'))'زیرنویس'].join(' • '),style:const TextStyle(color:AppColors.primary,fontSize:10)))),
                           if (t.rating != null) Positioned(top: 6, right: 6, child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                             decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)),
                             child: Text('★ ${t.rating}', style: const TextStyle(color: Color(0xFFF5C518), fontSize: 11)))),
                         ]))),
                         const SizedBox(height: 6),
-                        Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                        Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14,fontWeight:FontWeight.w600)),
                         if (t.year != null) Text('${t.year}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
                       ],
                     ));
