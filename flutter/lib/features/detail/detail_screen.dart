@@ -147,7 +147,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final stream = await _pickStream(sourceStreams, forDownload: false);
     if (stream == null || !mounted) return;
     final url = stream['url'].toString();
-    context.push('/player?url=${Uri.encodeComponent(url)}');
+    context.push(Uri(path: '/player', queryParameters: {'url': url, 'title': t.displayTitle}).toString());
   }
 
   Future<void> _startDownload(
