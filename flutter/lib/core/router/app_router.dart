@@ -52,7 +52,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
-    GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, __) => const ImdbHubScreen()),
+    GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, state) => ImdbHubScreen(initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
     GoRoute(path: '/sync', name: NavRoutes.sync, builder: (_, __) => const SyncScreen()),
     GoRoute(path: '/auth', name: 'auth', builder: (_, __) => TvDevice.active ? const TvAuthScreen() : const AuthScreen()),
     GoRoute(
@@ -84,8 +84,8 @@ class _MainNavigation extends StatelessWidget {
         onDestinationSelected: (i) => context.go(paths[i]),
         destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-          NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'فیلم‌ها'),
-          NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'سریال‌ها'),
+          NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'فیلم'),
+          NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'سریال'),
           NavigationDestination(icon: Icon(Icons.search), label: 'جستجو'),
           if (!kids) const NavigationDestination(icon: Icon(Icons.download_outlined), label: 'دانلودها'),
         ],

@@ -8,7 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 class ImdbHubScreen extends StatefulWidget {
-  const ImdbHubScreen({super.key});
+  const ImdbHubScreen({super.key, this.initialTab=0});
+  final int initialTab;
   @override
   State<ImdbHubScreen> createState() => _ImdbHubScreenState();
 }
@@ -21,7 +22,7 @@ class _ImdbHubScreenState extends State<ImdbHubScreen> {
   DateTime? _updated;
   List<Map<String,dynamic>> _rows = [];
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() { super.initState(); _tab=widget.initialTab.clamp(0,2).toInt(); _load(); }
 
   Future<void> _load({bool refresh = false}) async {
     final generation = ++_generation;

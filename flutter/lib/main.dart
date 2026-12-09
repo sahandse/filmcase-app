@@ -30,8 +30,8 @@ class FilmCaseApp extends StatelessWidget {
       supportedLocales: const [Locale('fa'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      darkTheme: AppTheme.dark(),
+      theme: TvDevice.active ? TvTheme.dark() : AppTheme.dark(),
+      darkTheme: TvDevice.active ? TvTheme.dark() : AppTheme.dark(),
       themeMode: ThemeMode.dark,
       routerConfig: appRouter,
       builder: (context, child) {

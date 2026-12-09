@@ -195,7 +195,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   Widget _chips(List<Widget> children) => SizedBox(
-    height: 44,
+    height: 48,
     child: ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       scrollDirection: Axis.horizontal,
@@ -207,10 +207,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   Widget _poster(MediaTitle t, {bool list = false}) {
     final image = ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(16),
       child: Stack(fit: StackFit.expand, children: [
         CachedNetworkImage(imageUrl: t.posterUrl ?? '', fit: BoxFit.cover,
           errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
+        if (t.year != null) Positioned(top:6,left:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(8)),child:Text(t.year.toString(),style:const TextStyle(fontSize:11)))),
         if (t.rating != null) Positioned(top: 6, right: 6, child: DecoratedBox(
           decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)),
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -224,7 +225,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
     ]);
     return InkWell(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(16),
       onTap: () => _open(t),
       child: list
           ? Row(children: [SizedBox(width: 78, height: 112, child: image), const SizedBox(width: 12), Expanded(child: info), const Icon(Icons.chevron_left)])
@@ -232,11 +233,13 @@ class _BrowseScreenState extends State<BrowseScreen> {
     );
   }
 
+  Widget _featured(MediaTitle t) => Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:InkWell(onTap:()=>_open(t),borderRadius:BorderRadius.circular(18),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:AspectRatio(aspectRatio:2.05,child:Stack(fit:StackFit.expand,children:[CachedNetworkImage(imageUrl:t.backdropUrl??t.posterUrl??'',fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black87]))),Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:AppColors.primary,borderRadius:BorderRadius.circular(8)),child:const Text('پیشنهاد این دسته',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(bottom:12,left:12,right:12,child:Row(children:[Expanded(child:Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold))),const Icon(Icons.play_circle_fill,color:AppColors.primary,size:44)]))])))));
+
   @override
   Widget build(BuildContext context) {
     final items = _visible;
     final width = MediaQuery.sizeOf(context).width;
-    final columns = (_mode == 1 ? 2 : 3) + (width >= 1400 ? 3 : width >= 840 ? 2 : width >= 600 ? 1 : 0);
+    final columns = (_mode == 1 ? 3 : 2) + (width >= 1400 ? 3 : width >= 840 ? 2 : width >= 600 ? 1 : 0);
     final active = _genre != null || _audio.isNotEmpty || _sort.isNotEmpty || _minRating > 0 || _search.text.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
@@ -265,10 +268,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
             _debounce = Timer(const Duration(milliseconds: 450), () {if (mounted) _load();});
           },
         )),
-        _chips([for (final entry in const {'':'همه', 'dub':'دوبله فارسی', 'sub':'زیرنویس فارسی'}.entries)
+        _chips([for (final entry in const {'':'همه نسخه‌ها', 'dub':'دوبله فارسی', 'sub':'زیرنویس فارسی'}.entries)
           ChoiceChip(label: Text(entry.value), selected: _audio == entry.key, onSelected: (_) {setState(() => _audio = entry.key); _load();})]),
         if (_genres.isNotEmpty) _chips([
-          ChoiceChip(label: const Text('همه ژانرها'), selected: _genre == null, onSelected: (_) {setState(() => _genre = null); _load();}),
+          ChoiceChip(label: const Text('همه'), selected: _genre == null, onSelected: (_) {setState(() => _genre = null); _load();}),
           for (final genre in _genres) ChoiceChip(label: Text(genre.name), selected: _genre == genre, onSelected: (_) {setState(() => _genre = genre); _load();}),
         ]),
         if (!_loading) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
@@ -283,6 +286,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               if (items.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: Center(child: Text('عنوانی یافت نشد')))),
+              if (items.isNotEmpty && _mode != 2) SliverToBoxAdapter(child: _featured(items.first)),
               if (_mode == 2)
                 SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverList(delegate: SliverChildBuilderDelegate(
                   (_, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _poster(items[i], list: true)), childCount: items.length)))

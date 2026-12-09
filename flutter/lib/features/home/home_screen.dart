@@ -25,6 +25,12 @@ class _HomeScreenState extends State<HomeScreen> {
   HomeFeed? _feed;
   String? _error;
   bool _loading = true;
+  String _variant = '';
+  bool _matches(MediaTitle t) {
+    if (!FamilyMode.allows(t)) return false;
+    if (_variant.isEmpty) return true;
+    return [...t.streams, ...t.seasons.expand((s)=>s.episodes).expand((e)=>e.streams)].any((s) { final tag = [s['variant'],s['audio_tag']].join(' ').toLowerCase(); return _variant=='dub' ? tag.contains('dub')||tag.contains('دوبله') : tag.contains('sub')||tag.contains('زیرنویس'); });
+  }
 
   @override
   void initState() {
@@ -93,8 +99,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     final feed = _feed;
-    final banners = (feed?.banners ?? const <MediaTitle>[]).where(FamilyMode.allows).toList();
-    final sections = (feed?.sections ?? const <HomeSection>[]).map((s) => HomeSection(title: s.title, type: s.type, items: s.items.where(FamilyMode.allows).toList())).where((s) => s.items.isNotEmpty).toList();
+    final banners = (feed?.banners ?? const <MediaTitle>[]).where(_matches).toList();
+    final sections = (feed?.sections ?? const <HomeSection>[]).map((s) => HomeSection(title: s.title, type: s.type, items: s.items.where(_matches).toList())).where((s) => s.items.isNotEmpty).toList();
     final ranked = <String, MediaTitle>{};
     for (final item in [...banners, ...sections.expand((s) => s.items)]) {
       if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
@@ -110,11 +116,11 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverAppBar(
               pinned: true,
               backgroundColor: AppColors.background,
-              expandedHeight: banners.isEmpty ? 56 : (MediaQuery.sizeOf(context).height * .85).clamp(580.0, 760.0).toDouble(),
+              expandedHeight: banners.isEmpty ? 56 : (MediaQuery.sizeOf(context).height * .52).clamp(300.0, 460.0).toDouble(),
               title: Row(children: [
                 Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30),
                 const SizedBox(width: 8),
-                const Text('فیلم کیس'),
+                const Text('فیلم کیس', style: TextStyle(fontWeight: FontWeight.w800,fontSize:21)),
               ]),
               actions: [
                 IconButton(icon: Icon(FamilyMode.enabled.value ? Icons.lock : Icons.family_restroom), tooltip: 'حالت کودک', onPressed: () => context.push('/family')),
@@ -126,14 +132,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 background: _BannerRow(items: banners),
               ),
             ),
-            if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: OutlinedButton.icon(
-                onPressed: () => context.push('/imdb'),
-                icon: const Icon(Icons.movie_filter_outlined, color: Color(0xFFF5C518)),
-                label: const Text('مرکز سینمایی IMDb'),
-              ),
-            )),
+            SliverToBoxAdapter(child: SizedBox(height:58,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
+              for(final entry in const {'':'همه آثار','dub':'دوبله فارسی','sub':'زیرنویس فارسی'}.entries)
+                Padding(padding:const EdgeInsetsDirectional.only(end:8),child:ChoiceChip(label:Text(entry.value),selected:_variant==entry.key,onSelected:(_)=>setState(()=>_variant=entry.key))),
+            ]))),
+            if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: _CinemaHub()),
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
             if (top.length >= 3)
               SliverToBoxAdapter(child: _Section(title: '۱۰ عنوان برتر', items: top.take(10).toList(), ranked: true)),
@@ -235,11 +238,11 @@ class _Section extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
           child: Text(
             title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
         ),
         SizedBox(
-          height: 196,
+          height: 224,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -254,13 +257,13 @@ class _Section extends StatelessWidget {
                   }
                 },
                 child: SizedBox(
-                  width: 112,
+                  width: 136,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(16),
                           child: CachedNetworkImage(
                             imageUrl: t.posterUrl ?? '',
                             fit: BoxFit.cover,
@@ -301,21 +304,33 @@ class _ContinueWatching extends StatelessWidget {
           const Expanded(child: Text('ادامه تماشا', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
           TextButton(onPressed: () => context.push('/history'), child: const Text('همه')),
         ])),
-        SizedBox(height: 154, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: entries.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (context, i) {
+        SizedBox(height: 186, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: entries.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (context, i) {
           final e = entries[i];
           return InkWell(onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty) context.push('/detail/${Uri.encodeComponent(slug)}'); },
-            child: SizedBox(width: 164, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: SizedBox(width: 208, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Stack(fit: StackFit.expand, children: [
-                ClipRRect(borderRadius: BorderRadius.circular(10), child: CachedNetworkImage(imageUrl: e['poster']?.toString() ?? '', fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface))),
-                const Center(child: Icon(Icons.play_circle_fill, color: Colors.white, size: 36)),
+                ClipRRect(borderRadius: BorderRadius.circular(16), child: CachedNetworkImage(imageUrl: e['poster']?.toString() ?? '', fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface))),
+                const Center(child: Icon(Icons.play_circle_fill, color: AppColors.primary, size: 48)),
+                Positioned(top:4,left:4,child:IconButton(tooltip:'حذف از ادامه تماشا',onPressed:()=>WatchHistory.remove(sl<SharedPreferences>(),e['key'].toString()),icon:const Icon(Icons.cancel,color:Colors.white))),
               ])),
               LinearProgressIndicator(value: WatchHistory.progress(e)),
               const SizedBox(height: 6),
               Text(e['title']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text('${(WatchHistory.progress(e)*100).round()}٪ تماشا شده', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+              Text((( ((e['duration'] as num?) ?? 0) - ((e['position'] as num?) ?? 0) ) / 60000).ceil().clamp(0,9999).toString() + ' دقیقه مانده', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
             ])));
         })),
       ]);
     },
   );
+}
+
+class _CinemaHub extends StatelessWidget {
+  @override
+  Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.fromLTRB(16,12,16,24),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Row(children:[Text('دنیای سینما',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),SizedBox(width:8),DecoratedBox(decoration:BoxDecoration(color:Color(0xFFF5C518),borderRadius:BorderRadius.all(Radius.circular(5))),child:Padding(padding:EdgeInsets.symmetric(horizontal:6,vertical:2),child:Text('IMDb',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold))))]),
+    const SizedBox(height:12),
+    Row(children:[
+      for(int i=0;i<3;i++) Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),child:InkWell(borderRadius:BorderRadius.circular(16),onTap:()=>context.push('/imdb?tab='+i.toString()),child:Container(height:108,padding:const EdgeInsets.all(10),decoration:BoxDecoration(borderRadius:BorderRadius.circular(16),color:const [Color(0xFF29240E),Color(0xFF112B35),Color(0xFF33200F)][i],border:Border.all(color:const [Color(0xFF756521),Color(0xFF24617A),Color(0xFF78451B)][i])),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(const [Icons.emoji_events,Icons.calendar_month,Icons.newspaper][i],color:const [Color(0xFFF5C518),Colors.lightBlue,AppColors.primary][i],size:28),const SizedBox(height:8),Text(const ['باکس آفیس','تاریخ انتشار','اخبار سینما'][i],textAlign:TextAlign.center,maxLines:2,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12))]))))),
+    ]),
+  ]));
 }
