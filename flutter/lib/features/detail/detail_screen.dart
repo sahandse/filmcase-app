@@ -21,6 +21,8 @@ class _DetailScreenState extends State<DetailScreen> {
   late final ApiClient _api = sl<ApiClient>();
   late final DownloadRepository _downloads = sl<DownloadRepository>();
   MediaTitle? _title;
+  Map<String, dynamic> _metadata = {};
+  bool _expandedOverview = false;
   bool _loading = true;
   String? _error;
 
@@ -37,7 +39,8 @@ class _DetailScreenState extends State<DetailScreen> {
     });
     try {
       final slug = widget.slug ?? '';
-      final resp = await _api.getRaw('/titles/$slug');
+      final resp = await _api.getRaw('/titles/${Uri.encodeComponent(slug)}');
+      if (!mounted) return;
       if (!resp.isSuccessful) {
         setState(() {
           _error = resp.errorMessage;
@@ -50,13 +53,16 @@ class _DetailScreenState extends State<DetailScreen> {
       if (decoded is Map) {
         final map = Map<String, dynamic>.from(decoded);
         final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
-        t = MediaTitle.fromJson(data);
+        final item = data['title'] is Map ? Map<String, dynamic>.from(data['title'] as Map) : data;
+        _metadata = item;
+        t = MediaTitle.fromJson(item);
       }
       setState(() {
         _title = t;
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -66,6 +72,7 @@ class _DetailScreenState extends State<DetailScreen> {
 
   dynamic _decode(String s) {
     try {
+      s = s.trim();
       if (s.startsWith('{') || s.startsWith('[')) {
         return jsonDecode(s);
       }
@@ -198,6 +205,15 @@ class _DetailScreenState extends State<DetailScreen> {
       if (t.rating != null) '★ ${t.rating}',
     ].join('  •  ');
 
+    final playable = t.streams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false).toList();
+    final downloadable = t.streams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['downloadable'] != false && !isHlsStreamUrl(s['url'].toString())).toList();
+    final qualities = t.streams.map((s) => (s['quality_label'] ?? s['quality'] ?? '').toString()).where((s) => s.isNotEmpty).toSet().join(' / ');
+    final specs = <String, String>{
+      if (t.runtime != null) 'مدت زمان': '${t.runtime} دقیقه',
+      if (t.year != null) 'سال انتشار': '${t.year}',
+      if (qualities.isNotEmpty) 'کیفیت': qualities,
+      if (t.status != null && t.status!.isNotEmpty) 'وضعیت': t.status!,
+    };
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -212,10 +228,10 @@ class _DetailScreenState extends State<DetailScreen> {
               children: [
                 CachedNetworkImage(
                   imageUrl: t.backdropUrl ?? t.posterUrl ?? '',
-                  height: 280,
+                  height: (MediaQuery.sizeOf(context).height * .46).clamp(280.0, 480.0).toDouble(),
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(height: 280, color: AppColors.surface),
+                  errorWidget: (_, __, ___) => Container(height: (MediaQuery.sizeOf(context).height * .46).clamp(280.0, 480.0).toDouble(), color: AppColors.surface),
                 ),
                 Positioned.fill(
                   child: DecoratedBox(
@@ -246,6 +262,10 @@ class _DetailScreenState extends State<DetailScreen> {
                   t.displayTitle,
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3),
                 ),
+                if (t.originalTitle != null && t.originalTitle != t.displayTitle) ...[
+                  const SizedBox(height: 4),
+                  Text(t.originalTitle!, style: const TextStyle(fontSize: 14, color: AppColors.muted)),
+                ],
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(meta, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
@@ -275,7 +295,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: () => _startPlay(t),
+                          onPressed: playable.isEmpty ? null : () => _startPlay(t),
                           icon: const Icon(Icons.play_arrow, size: 20),
                           label: const Text('پخش'),
                         ),
@@ -283,7 +303,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton.icon(
-                          onPressed: () => _startDownload(t),
+                          onPressed: downloadable.isEmpty ? null : () => _startDownload(t),
                           icon: const Icon(Icons.download_outlined, size: 20),
                           label: const Text('دانلود'),
                         ),
@@ -291,16 +311,29 @@ class _DetailScreenState extends State<DetailScreen> {
                     ],
                   ),
                 ],
+                if (specs.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  Wrap(spacing: 8, runSpacing: 8, children: [for (final entry in specs.entries)
+                    Container(width: (MediaQuery.sizeOf(context).width - 48) / 2, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.border)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(entry.key, style: const TextStyle(fontSize: 11, color: AppColors.muted)), const SizedBox(height: 4), Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w600))])),
+                  ]),
+                ],
                 if (t.overview != null && t.overview!.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   Text(
                     t.overview!,
+                    maxLines: _expandedOverview ? null : 4,
+                    overflow: _expandedOverview ? null : TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.7,
                       color: AppColors.onSurface.withValues(alpha: 0.84),
                     ),
                   ),
+                ],
+                if ((t.overview?.length ?? 0) > 160) TextButton(onPressed: () => setState(() => _expandedOverview = !_expandedOverview), child: Text(_expandedOverview ? 'نمایش کمتر' : 'ادامه خلاصه داستان')),
+                if (_metadata['director'] is String && (_metadata['director'] as String).trim().isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text('کارگردان: ${_metadata['director']}'),
                 ],
                 if (t.seasons.isNotEmpty) ...[
                   const SizedBox(height: 24),
