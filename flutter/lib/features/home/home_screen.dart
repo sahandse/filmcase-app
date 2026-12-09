@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../history/watch_history.dart';
+import '../ads/filmcase_home_ad.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/family/family_mode.dart';
@@ -136,8 +137,10 @@ class _HomeScreenState extends State<HomeScreen> {
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
             if (top.length >= 3)
               SliverToBoxAdapter(child: _Section(title: '۱۰ عنوان برتر', items: top.take(10).toList(), ranked: true)),
-            for (final section in sections)
+            for (final section in sections) ...[
               SliverToBoxAdapter(child: _Section(title: section.title, items: section.items)),
+              if (section == sections.first) const SliverToBoxAdapter(child: FilmcaseHomeAd()),
+            ],
             if (banners.isEmpty && sections.isEmpty)
               const SliverToBoxAdapter(child: Padding(
                 padding: EdgeInsets.all(32),
