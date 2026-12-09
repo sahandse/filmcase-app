@@ -7,7 +7,7 @@ import '../../core/models/download_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'download_repository.dart';
 
-enum DownloadListFilter { all, active, completed }
+enum DownloadListFilter { all, active, completed, failed }
 
 class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({super.key});
@@ -32,6 +32,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         return entries;
       case DownloadListFilter.active:
         return entries.where((e) => e.status != DownloadStatus.completed).toList();
+      case DownloadListFilter.failed:
+        return entries.where((e) => e.status == DownloadStatus.failed).toList();
       case DownloadListFilter.completed:
         return entries.where((e) => e.status == DownloadStatus.completed).toList();
     }
@@ -77,15 +79,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Row(
+                child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
                   children: [
                     _filterChip('همه', DownloadListFilter.all),
                     const SizedBox(width: 8),
                     _filterChip('فعال', DownloadListFilter.active),
                     const SizedBox(width: 8),
                     _filterChip('کامل', DownloadListFilter.completed),
+                    const SizedBox(width: 8),
+                    _filterChip('ناموفق', DownloadListFilter.failed),
                   ],
-                ),
+                )),
               ),
               const SizedBox(height: 8),
               Expanded(
@@ -101,11 +105,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           onPlayOffline: () {
                             final path = _repo.buildOfflinePlaybackPath(filtered[i]);
                             if (path != null) {
-                              context.push('/player?url=${Uri.encodeComponent(path)}');
+                              final entry = filtered[i];
+                              final subtitle = _repo.offlineSubtitlePath(entry);
+                              context.push(Uri(path: '/player', queryParameters: {'url': path, 'title': entry.title}).toString(), extra: <Map<String, dynamic>>[{'url': path, if (subtitle != null) 'subtitle_url': subtitle}]);
                             }
                           },
                           onRetry: () => _repo.retryDownload(filtered[i]),
-                          onDelete: () => _repo.deleteDownload(filtered[i]),
+                          onDelete: () async {
+                            final entry = filtered[i];
+                            final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('حذف دانلود؟'), content: Text(entry.title), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف'))]));
+                            if (confirmed == true) await _repo.deleteDownload(entry);
+                          },
                           onPause: () => _repo.pauseDownload(filtered[i]),
                           onResume: () => _repo.resumeDownload(filtered[i]),
                         ),
@@ -220,9 +230,8 @@ class _DownloadCard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(entry.status == DownloadStatus.paused ? 'متوقف' : 'در حال دانلود'),
-                      if (entry.status != DownloadStatus.pending)
-                        TextButton(
+                      Text(entry.status == DownloadStatus.paused ? 'متوقف' : entry.status == DownloadStatus.pending ? 'در صف' : 'در حال دانلود'),
+                      TextButton(
                           onPressed: entry.status == DownloadStatus.paused ? onResume : onPause,
                           child: Text(entry.status == DownloadStatus.paused ? 'ادامه' : 'توقف'),
                         ),

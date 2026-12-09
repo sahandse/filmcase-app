@@ -121,11 +121,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (url.isEmpty) return;
     try {
       final uri = Uri.parse(url);
+      String raw;
+      if (_activeUrl.startsWith('/') || _activeUrl.startsWith('file:')) {
+        final file = uri.scheme == 'file' ? File.fromUri(uri) : File(url);
+        if (!await file.exists() || await file.length() > 2000000) return;
+        raw = await file.readAsString();
+      } else {
       if (uri.scheme != 'https' && uri.scheme != 'http') return;
       final response = await Dio(BaseOptions(connectTimeout: const Duration(seconds: 10), receiveTimeout: const Duration(seconds: 15))).get<String>(
         url, options: Options(responseType: ResponseType.plain),
       );
-      final raw = response.data ?? '';
+      raw = response.data ?? '';
+      }
       if (raw.length > 2000000) return;
       final cues = _parseCaptions(raw);
       if (!mounted || generation != _captionGeneration) return;
