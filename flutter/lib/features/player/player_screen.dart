@@ -379,7 +379,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   IconButton(iconSize: 32, tooltip: '۱۰ ثانیه جلو', onPressed: () => _seek(10), icon: const Icon(Icons.forward_10)),
                   const Spacer(),
                   if (sources.length > 1) TextButton.icon(icon: const Icon(Icons.high_quality), label: const Text('کیفیت'), onPressed: () => _tvOptions<String>('کیفیت و نسخه صوتی', sources.map((s) => s['url'].toString()).toSet().toList(), (url) => _sourceLabel(sources.firstWhere((s) => s['url'].toString() == url)), _activeUrl, _switchSource)),
-                  if (_subtitleUrl.isNotEmpty) TextButton.icon(icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), label: const Text('زیرنویس'), onPressed: () { setState(() => _captionsEnabled = !_captionsEnabled); _show(); }),
+                  if (_subtitleUrl.isNotEmpty) TextButton.icon(icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), label: const Text('زیرنویس'), onPressed: () { setState(() => _captionsEnabled = !_captionsEnabled); _prefs?.setBool('filmcase_captions_enabled',_captionsEnabled); _show(); }),
                   if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'تنظیمات زیرنویس', icon: const Icon(Icons.subtitles), onPressed: () async { _dialogOpen = true; try { await _captionSettings(); } finally { _dialogOpen = false; if (mounted) _show(); } }),
                   TextButton(onPressed: () => _tvOptions<double>('سرعت پخش', [.5,.75,1,1.25,1.5,2], (s) => s.toString() + 'x', _speed, (s) async { await c.setPlaybackSpeed(s); if (mounted) setState(() => _speed = s); }), child: Text(_speed.toString() + 'x')),
                   IconButton(tooltip: 'نسبت تصویر', icon: const Icon(Icons.aspect_ratio), onPressed: () { setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain); _show(); }),
@@ -491,7 +491,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Future<void> _mobileOptions<T>(String title,List<T> values,String Function(T) label,T current,FutureOr<void> Function(T) apply)async{
     _hide?.cancel();_dialogOpen=true;
     try{
-      final choice=await showModalBottomSheet<T>(context:context,backgroundColor:const Color(0xFF171717),showDragHandle:true,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,16),children:[
+      final choice=await showModalBottomSheet<T>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF171717),showDragHandle:true,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,16),children:[
         Padding(padding:const EdgeInsets.all(12),child:Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
         for(final v in values)ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),selected:v==current,selectedTileColor:const Color(0xFF382000),selectedColor:_accent,title:Text(label(v)),trailing:v==current?const Icon(Icons.check_circle,color:_accent):null,onTap:()=>Navigator.pop(ctx,v)),
       ])));

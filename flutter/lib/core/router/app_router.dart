@@ -84,10 +84,10 @@ class _MainNavigation extends StatelessWidget {
         onDestinationSelected: (i) => context.go(paths[i]),
         destinations: [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-          NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'فیلم'),
-          NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'سریال'),
+          NavigationDestination(icon: Icon(Icons.movie_outlined),selectedIcon:Icon(Icons.movie), label: 'فیلم'),
+          NavigationDestination(icon: Icon(Icons.tv_outlined),selectedIcon:Icon(Icons.tv), label: 'سریال'),
           NavigationDestination(icon: Icon(Icons.search), label: 'جستجو'),
-          if (!kids) const NavigationDestination(icon: Icon(Icons.download_outlined), label: 'دانلودها'),
+          if (!kids) const NavigationDestination(icon: Icon(Icons.download_outlined),selectedIcon:Icon(Icons.download), label: 'دانلودها'),
         ],
       ),
     );

@@ -1,3 +1,4 @@
+import '../../core/ui/cinema_skeleton.dart';
 import '../../core/ui/poster_badges.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
@@ -84,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body:CinemaSkeleton());
     }
     if (_error != null) {
       return Scaffold(
@@ -92,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_error!, textAlign: TextAlign.center),
+              const Text('دریافت اطلاعات ناموفق بود',textAlign:TextAlign.center),
               const SizedBox(height: 12),
               ElevatedButton(onPressed: _load, child: const Text('تلاش مجدد')),
             ],
@@ -141,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: _CinemaHub()),
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
             if (top.length >= 3)
-              SliverToBoxAdapter(child: _Section(title: '۱۰ عنوان برتر', items: top.take(10).toList(), ranked: true)),
+              SliverToBoxAdapter(child: _Section(title: 'برترین عناوین این صفحه', items: top.take(10).toList(), ranked: true)),
             for (final section in sections) ...[
               SliverToBoxAdapter(child: _Section(title: section.title, items: section.items)),
               if (section == sections.first) const SliverToBoxAdapter(child: FilmcaseHomeAd()),
@@ -179,8 +180,7 @@ class _BannerRowState extends State<_BannerRow> {
           onPageChanged: (i) => setState(() => _index = i),
           itemBuilder: (context, i) {
             final t = items[i];
-            final portrait = MediaQuery.sizeOf(context).width < 600;
-            final image = portrait ? t.posterUrl ?? t.backdropUrl : t.backdropUrl ?? t.posterUrl;
+            final image = t.backdropUrl ?? t.posterUrl;
             return Stack(
               fit: StackFit.expand,
               children: [
@@ -203,7 +203,7 @@ class _BannerRowState extends State<_BannerRow> {
                     SizedBox(width: double.infinity, child: ElevatedButton.icon(
                       onPressed: t.slug == null || t.slug!.isEmpty ? null : () => context.push('/detail/${Uri.encodeComponent(t.slug!)}'),
                       icon: const Icon(Icons.play_arrow),
-                      label: const Text('مشاهده جزئیات'),
+                      label: const Text('مشاهده و پخش'),
                     )),
                   ],
                 )),
@@ -255,26 +255,29 @@ class _Section extends StatelessWidget {
               return GestureDetector(
                 onTap: () {
                   if (t.slug != null && t.slug!.isNotEmpty) {
-                    context.push('/detail/${t.slug}');
+                    context.push('/detail/${Uri.encodeComponent(t.slug!)}');
                   }
                 },
                 child: SizedBox(
-                  width: 136,
+                  width: ranked?174:136,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
-                        child: ClipRRect(
+                        child: Stack(fit:StackFit.expand,children:[
+                          if(ranked) Align(alignment:Alignment.bottomRight,child:Text((i+1).toString(),style:const TextStyle(fontSize:96,height:1,fontWeight:FontWeight.w900,color:Color(0xFF555555)))),
+                          Padding(padding:EdgeInsets.only(right:ranked?38:0),child:ClipRRect(
                           borderRadius: BorderRadius.circular(16),
                           child: Stack(fit:StackFit.expand,children:[
                           CachedNetworkImage(imageUrl: t.posterUrl ?? '',memCacheWidth:420,maxWidthDiskCache:720,fit:BoxFit.cover,errorWidget:(_,__,___)=>Container(color:AppColors.surface)),
                           PosterBadges(title:t),
                         ]),
-                        ),
+                        )),
+                        ]),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        ranked ? '${i + 1}. ${t.displayTitle}' : t.displayTitle,
+                        t.displayTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 12, color: AppColors.onSurface),

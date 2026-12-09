@@ -1,0 +1,3 @@
+# Cinematic beta 3
+Applied: static home loading placeholders, backdrop-first hero, ranked poster typography, shared poster history progress, episode artwork and watch state, additional OMDb metadata, mobile quality sheet scrolling, TV subtitle preference, TV focus scale with reduced motion, navigation selected icons.
+Deferred: title logos and actor portraits until explicit server fields are verified; fresh episode badges require reliable publication timestamps; automatic next episode requires validated next-episode context; poster-to-detail shared transitions require unique route hero identifiers; real device tests remain pending. No new dependencies, no production publication.

@@ -49,16 +49,16 @@ class TvShell extends StatelessWidget {
   );
   Widget _nav(BuildContext context, String path, IconData icon, String label) => Padding(
     padding: EdgeInsets.all(MediaQuery.sizeOf(context).height < 500 ? 2 : 6),
-    child: TvFocusTile(selected: location == path, onPressed: () => context.go(path), child: SizedBox(height: MediaQuery.sizeOf(context).height < 500 ? 36 : 48, width: 54, child: Tooltip(message: label, child: Icon(icon, size: 26)))),
+    child: TvFocusTile(selected: location == path, onPressed: () => context.go(path), child: SizedBox(height: MediaQuery.sizeOf(context).height < 500 ? 36 : 48, width: 54, child: Tooltip(message: label, child: Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icon,size:22),Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9))])))),
   );
 }
 
 class TvFocusTile extends StatefulWidget {
-  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode});
+  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false});
   final Widget child;
   final VoidCallback onPressed;
   final ValueChanged<bool>? onFocus;
-  final bool selected, autofocus;
+  final bool selected, autofocus,enlarge;
   final Color fill;
   final FocusNode? focusNode;
   @override
@@ -78,16 +78,16 @@ class _TvFocusTileState extends State<TvFocusTile> {
       if(value) WidgetsBinding.instance.addPostFrameCallback((_) {
         if(!mounted||gen!=_focusGeneration||!focused)return;
         widget.onFocus?.call(true);
-        if(Scrollable.maybeOf(context)!=null)Scrollable.ensureVisible(context,duration:const Duration(milliseconds:120),alignment:.5);
+        if(Scrollable.maybeOf(context)!=null)Scrollable.ensureVisible(context,duration:FilmcaseLayout.motion(context,milliseconds:120),alignment:.5);
       }); else widget.onFocus?.call(false);
     },
     shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent(), SingleActivator(LogicalKeyboardKey.enter): ActivateIntent()},
     actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { widget.onPressed(); return null; })},
-    child: GestureDetector(onTap: widget.onPressed, child: AnimatedContainer(
+    child: GestureDetector(onTap: widget.onPressed, child: AnimatedScale(scale:focused&&widget.enlarge?1.025:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
       duration: FilmcaseLayout.motion(context,milliseconds:120),
       decoration: BoxDecoration(color: focused || widget.selected ? const Color(0xFF22263B) : widget.fill, borderRadius: BorderRadius.circular(10), border: Border.all(color: focused ? const Color(0xFF9BA8FF) : Colors.transparent, width: 3)),
       child: widget.child,
-    )),
+    ))),
   );
 }
 
@@ -152,7 +152,7 @@ class _TvCatalogState extends State<TvCatalog> {
   }
   void open(MediaTitle t) { if (t.slug != null && FamilyMode.allows(t)) context.push('/detail/' + Uri.encodeComponent(t.slug!)); }
   Widget poster(MediaTitle t, {bool autofocus = false,FocusNode? focusNode}) => TvFocusTile(
-    focusNode:focusNode,
+    focusNode:focusNode,enlarge:true,
     autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
     child: Column(children: [
       Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(7),child:Stack(fit:StackFit.expand,children:[
