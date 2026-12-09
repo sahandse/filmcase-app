@@ -35,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     try {
       final resp = await _api.getRaw(ApiConstants.endpointHome);
+      if (!mounted) return;
       if (!resp.isSuccessful) {
         setState(() {
           _error = resp.errorMessage;
@@ -48,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -57,6 +59,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   dynamic _safeDecode(String s) {
     try {
+      s = s.trim();
       if (s.startsWith('{') || s.startsWith('[')) {
         return jsonDecode(s);
       }
@@ -88,7 +91,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final feed = _feed;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('FilmCase'),
+        title: Row(children: [Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30), const SizedBox(width: 8), const Text('فیلم کیس')]),
         actions: [
           IconButton(
             icon: const Icon(Icons.search, size: 22),
@@ -122,33 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.border, width: 0.7)),
-        ),
-        child: NavigationBar(
-          selectedIndex: 0,
-          onDestinationSelected: (idx) {
-            switch (idx) {
-              case 1:
-                context.push('/movies');
-                break;
-              case 2:
-                context.push('/series');
-                break;
-              case 3:
-                context.push('/downloads');
-                break;
-            }
-          },
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-            NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'فیلم‌ها'),
-            NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'سریال‌ها'),
-            NavigationDestination(icon: Icon(Icons.download_outlined), label: 'دانلودها'),
-          ],
-        ),
-      ),
+
     );
   }
 }

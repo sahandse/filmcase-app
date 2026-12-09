@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/api_client.dart';
+import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
-import '../../core/storage/auth_storage.dart';
+import '../../core/theme/app_theme.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -11,6 +15,9 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  String? _error;
+  bool _updateRequired = false;
+
   @override
   void initState() {
     super.initState();
@@ -18,20 +25,80 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _bootstrap() async {
-    final storage = sl<AuthStorage>();
-    final token = await storage.readToken();
-    if (!mounted) return;
-    if (token != null && token.isNotEmpty) {
+    setState(() { _error = null; _updateRequired = false; });
+    try {
+      final results = await Future.wait([
+        sl<ApiClient>().getRaw(ApiConstants.endpointAppConfig),
+        Future<void>.delayed(const Duration(milliseconds: 700)),
+      ]);
+      if (!mounted) return;
+      final response = results.first as dynamic;
+      if (response.isSuccessful != true) {
+        throw Exception(response.errorMessage ?? 'خطا در دریافت تنظیمات');
+      }
+      final decoded = jsonDecode(response.rawBody as String);
+      if (decoded is! Map) throw const FormatException('Invalid config');
+      final config = decoded['data'] is Map ? decoded['data'] as Map : decoded;
+      if (config['force_update'] == true || config['forceUpdate'] == true) {
+        setState(() { _updateRequired = true; _error = 'به‌روزرسانی برنامه لازم است'; });
+        return;
+      }
+      if (config['maintenance'] == true) {
+        setState(() { _updateRequired = true; _error = 'سامانه در حال به‌روزرسانی است'; });
+        return;
+      }
       context.go('/home');
-    } else {
-      context.go('/auth');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'خطا در دریافت تنظیمات اپلیکیشن');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 32),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 550),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, child) => Opacity(
+                opacity: value, child: Transform.scale(scale: .88 + .12 * value, child: child)),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 132, height: 132,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(gradient: RadialGradient(
+                      colors: [AppColors.primary.withValues(alpha: .22), Colors.transparent])),
+                    child: Image.asset('assets/images/filmcase_logo.png', width: 92, height: 92),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text('فیلم کیس', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  const Text('FilmCase', style: TextStyle(fontSize: 14, color: AppColors.primary)),
+                  const SizedBox(height: 36),
+                  if (_error == null) ...[
+                    const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                    const SizedBox(height: 12),
+                    const Text('در حال دریافت اطلاعات...', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ] else ...[
+                    Text(_error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    ElevatedButton(onPressed: _bootstrap, child: const Text('تلاش مجدد')),
+                    if (!_updateRequired)
+                      TextButton(onPressed: () => context.go('/home'), child: const Text('ادامه')),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
