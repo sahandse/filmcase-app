@@ -122,7 +122,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
     autofocus: first,
     fill: const Color(0xFF323232),
     onPressed: () { if (!busy) action(); },
-    child: SizedBox(height: 37, child: Center(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)))),
+    child: SizedBox(height: MediaQuery.sizeOf(context).height < 500 ? 28 : 37, child: Center(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)))),
   )));
 
   Widget keyPanel() {
@@ -158,7 +158,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFF181818),
     body: SafeArea(child: LayoutBuilder(builder: (context, box) => SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 18),
+      padding: EdgeInsets.symmetric(horizontal: 28, vertical: box.maxHeight < 500 ? 8 : 18),
       child: Column(children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(flex: 4, child: panel([

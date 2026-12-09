@@ -24,10 +24,12 @@ class TvShell extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFF181818),
     body: SafeArea(child: Row(children: [
-      SizedBox(width: 76, child: Column(children: [
-        const SizedBox(height: 22),
-        Image.asset('assets/images/filmcase_logo.png', width: 44, height: 44),
-        const SizedBox(height: 26),
+      SizedBox(width: MediaQuery.sizeOf(context).height < 500 ? 62 : 76, child: LayoutBuilder(builder: (context, bounds) {
+        final compact = bounds.maxHeight < 500;
+        return Column(children: [
+        SizedBox(height: compact ? 8 : 22),
+        Image.asset('assets/images/filmcase_logo.png', width: compact ? 32 : 44, height: compact ? 32 : 44),
+        SizedBox(height: compact ? 6 : 26),
         if (!FamilyMode.enabled.value) _nav(context, '/imdb', Icons.diamond_outlined, 'مرکز سینمایی'),
         _nav(context, '/search', Icons.search, 'جستجو'),
         _nav(context, '/home', Icons.home, 'خانه'),
@@ -36,14 +38,15 @@ class TvShell extends StatelessWidget {
         const Spacer(),
         _nav(context, '/family', Icons.family_restroom, 'حالت کودک'),
         if (!FamilyMode.enabled.value) _nav(context, '/profile', Icons.person, 'پروفایل'),
-        const SizedBox(height: 12),
-      ])),
+        SizedBox(height: compact ? 4 : 12),
+      ]);
+      })),
       Expanded(child: child),
     ])),
   );
   Widget _nav(BuildContext context, String path, IconData icon, String label) => Padding(
-    padding: const EdgeInsets.all(6),
-    child: TvFocusTile(selected: location == path, onPressed: () => context.go(path), child: SizedBox(height: 48, width: 54, child: Tooltip(message: label, child: Icon(icon, size: 26)))),
+    padding: EdgeInsets.all(MediaQuery.sizeOf(context).height < 500 ? 2 : 6),
+    child: TvFocusTile(selected: location == path, onPressed: () => context.go(path), child: SizedBox(height: MediaQuery.sizeOf(context).height < 500 ? 36 : 48, width: 54, child: Tooltip(message: label, child: Icon(icon, size: 26)))),
   );
 }
 
@@ -218,7 +221,7 @@ class _TvCatalogState extends State<TvCatalog> {
     final letters = numeric ? ['1234567890','@#&()-_+','!?:/'] : latin ? ['qwertyuiop','asdfghjkl','zxcvbnm'] : ['ابپتثجچحخد','ذرزژسشصضطظ','عغفقکگلمنوهی'];
     Widget key(String label, VoidCallback action, {int flex = 1, bool first = false}) => Expanded(flex: flex, child: Padding(padding: const EdgeInsets.all(3), child: TvFocusTile(
       autofocus: first, fill: const Color(0xFF323232), onPressed: action,
-      child: SizedBox(height: 37, child: Center(child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)))),
+      child: SizedBox(height: MediaQuery.sizeOf(context).height < 500 ? 28 : 37, child: Center(child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)))),
     )));
     return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: Container(
       padding: const EdgeInsets.all(9),
@@ -242,8 +245,9 @@ class _TvCatalogState extends State<TvCatalog> {
   }
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-    final cardWidth = ((box.maxWidth - 64) / 6).clamp(90.0, 210.0).toDouble();
-    final cardHeight = cardWidth * 1.65 + 40;
+    final columns = box.maxWidth < 680 ? 4 : box.maxWidth < 1050 ? 5 : box.maxWidth < 1550 ? 6 : 8;
+    final cardWidth = ((box.maxWidth - 32 - (columns - 1) * 12) / columns).clamp(60.0, 260.0).toDouble();
+    final cardHeight = cardWidth * 1.5 + 44;
     return Column(children: [
       if (widget.search) Padding(padding: const EdgeInsets.all(14), child: Row(children: [
         Expanded(child: OutlinedButton.icon(focusNode: queryFocus, onPressed: () => setState(() => keyboard = !keyboard), icon: const Icon(Icons.search), label: Text(query.isEmpty ? 'جستجو...' : query, maxLines: 1, overflow: TextOverflow.ellipsis))),
@@ -253,13 +257,13 @@ class _TvCatalogState extends State<TvCatalog> {
       if (loading) const LinearProgressIndicator(),
       if (error != null) TextButton(onPressed: () => load(), child: Text(error! + ' — تلاش مجدد')),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
-        hero(box.maxHeight * .42),
+        hero((box.maxHeight * .42).clamp(120.0, 480.0).toDouble()),
         for (final section in sections) ...[
           Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(section.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
           SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items[i], autofocus: section == sections.first && i == 0)))),
           if (section == sections.first) const FilmcaseHomeAd(tv: true),
         ],
-      ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 6, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search))),
+      ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search))),
       if (widget.search && keyboard) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: keys()),
       if (!home && (!widget.search || !keyboard) && next != null) TextButton(focusNode: resultFocus, onPressed: more ? null : () => load(append: true), child: const Text('نمایش بیشتر')),
       if (!loading && visible.isEmpty && (!widget.search || !keyboard)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
