@@ -1,3 +1,4 @@
+import '../../core/ui/poster_badges.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -224,14 +225,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
       child: Stack(fit: StackFit.expand, children: [
         CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover,
           errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
-        if (t.year != null) Positioned(top:6,left:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(8)),child:Text(t.year.toString(),style:const TextStyle(fontSize:11)))),
-        if (t.rating != null) Positioned(top: 6, right: 6, child: DecoratedBox(
-          decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)),
-          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            child: Text('★ ${t.rating}', style: const TextStyle(color: Color(0xFFF5C518), fontSize: 11))),
-        )),
+        PosterBadges(title:t,compact:list,bookmarkSpace:!list&&!FamilyMode.enabled.value&&(t.slug!=null||t.id!=null)),
         if(!list&&!FamilyMode.enabled.value&&(t.slug!=null||t.id!=null)) Positioned(bottom:6,left:6,child:IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black87,foregroundColor:Colors.white,minimumSize:const Size(36,36),padding:EdgeInsets.zero),tooltip:'لیست تماشا',onPressed:()=>_bookmark(t),icon:Icon(_saved.contains(t.slug??t.id?.toString())?Icons.bookmark:Icons.bookmark_border,size:19))),
-        if(!list&&(t.hasVariant('dub')||t.hasVariant('sub'))) Positioned(bottom:8,right:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:4),decoration:BoxDecoration(color:const Color(0xEE382000),borderRadius:BorderRadius.circular(8)),child:Text([if(t.hasVariant('dub'))'دوبله',if(t.hasVariant('sub'))'زیرنویس'].join(' • '),style:const TextStyle(color:AppColors.primary,fontSize:10,fontWeight:FontWeight.bold)))),
+
       ]),
     );
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

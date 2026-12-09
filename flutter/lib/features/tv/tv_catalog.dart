@@ -1,3 +1,4 @@
+import '../../core/ui/poster_badges.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
 import '../ads/filmcase_home_ad.dart';
@@ -154,10 +155,12 @@ class _TvCatalogState extends State<TvCatalog> {
     focusNode:focusNode,
     autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
     child: Column(children: [
-      Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(7), child: SizedBox(width: double.infinity, child: CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF252525), child: Icon(Icons.movie_outlined)))))),
+      Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(7),child:Stack(fit:StackFit.expand,children:[
+        CachedNetworkImage(imageUrl:t.posterUrl??'',memCacheWidth:480,maxWidthDiskCache:720,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF252525),child:Icon(Icons.movie_outlined))),
+        PosterBadges(title:t),
+      ]))),
       const SizedBox(height: 6),
       Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
-      Text([if (t.rating != null) '★ ' + t.rating.toString(), if (t.year != null) t.year.toString()].join(' | '), style: const TextStyle(color: Color(0xFFE9B949), fontSize: 11)),
     ]),
   );
   Widget hero(double height) {

@@ -1,3 +1,4 @@
+import '../../core/ui/poster_badges.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
 
@@ -265,11 +266,10 @@ class _Section extends StatelessWidget {
                       Expanded(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(16),
-                          child: CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 420, maxWidthDiskCache: 720,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            errorWidget: (_, __, ___) => Container(color: AppColors.surface),
-                          ),
+                          child: Stack(fit:StackFit.expand,children:[
+                          CachedNetworkImage(imageUrl: t.posterUrl ?? '',memCacheWidth:420,maxWidthDiskCache:720,fit:BoxFit.cover,errorWidget:(_,__,___)=>Container(color:AppColors.surface)),
+                          PosterBadges(title:t),
+                        ]),
                         ),
                       ),
                       const SizedBox(height: 6),

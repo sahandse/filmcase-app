@@ -1,3 +1,4 @@
+import '../../core/ui/poster_badges.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -239,12 +240,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Stack(fit: StackFit.expand, children: [
                           CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
-                          if(t.year!=null)Positioned(top:6,left:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(7)),child:Text(t.year.toString(),style:const TextStyle(fontSize:11)))),
-                          if(t.hasVariant('dub')||t.hasVariant('sub'))Positioned(bottom:6,right:6,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:4),decoration:BoxDecoration(color:const Color(0xEE382000),borderRadius:BorderRadius.circular(8)),child:Text([if(t.hasVariant('dub'))'دوبله',if(t.hasVariant('sub'))'زیرنویس'].join(' • '),style:const TextStyle(color:AppColors.primary,fontSize:10)))),
-                          if (t.rating != null) Positioned(top: 6, right: 6, child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                            decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(5)),
-                            child: Text('★ ${t.rating}', style: const TextStyle(color: Color(0xFFF5C518), fontSize: 11)))),
+                          PosterBadges(title:t),
                         ]))),
                         const SizedBox(height: 6),
                         Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14,fontWeight:FontWeight.w600)),
