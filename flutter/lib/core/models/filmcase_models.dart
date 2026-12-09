@@ -1,3 +1,28 @@
+/// Accept only explicit, public HTTPS artwork URLs from catalogue metadata.
+String? catalogueArtwork(dynamic raw) {
+  if(raw is! String)return null;
+  final uri=Uri.tryParse(raw.trim());
+  if(uri==null||uri.scheme!='https'||uri.host.isEmpty||uri.userInfo.isNotEmpty)return null;
+  return uri.toString();
+}
+
+class CataloguePerson {
+  const CataloguePerson(this.name,{this.imageUrl});
+  final String name;
+  final String? imageUrl;
+  static List<CataloguePerson> parse(dynamic raw){
+    final list=raw is List?raw:raw is String?raw.split(RegExp(r'[,،]')):const [];
+    final found=<String,CataloguePerson>{};
+    for(final item in list){
+      final name=(item is Map?item['name']??item['title']??'':item).toString().trim();
+      if(name.isEmpty||name.toUpperCase()=='N/A')continue;
+      final image=item is Map?catalogueArtwork(item['profile_url']??item['image_url']??item['photo_url']):null;
+      if(!found.containsKey(name)||image!=null)found[name]=CataloguePerson(name,imageUrl:image);
+    }
+    return found.values.toList();
+  }
+}
+
 
 /// Raw API response record (mirrors Kotlin RawApiResponse).
 class RawApiResponse {
@@ -42,6 +67,7 @@ class MediaEpisode {
     this.label,
     this.name,
     this.stillUrl,
+    this.publishedAt,
     this.runtime,
     this.streams = const [],
   });
@@ -51,6 +77,8 @@ class MediaEpisode {
   final String? label;
   final String? name;
   final String? stillUrl;
+  final DateTime? publishedAt;
+  bool isRecentAt(DateTime now){final date=publishedAt;if(date==null)return false;final age=now.difference(date);return !age.isNegative&&age< const Duration(days:7);}
   final int? runtime;
   final List<Map<String, dynamic>> streams;
 
@@ -67,6 +95,7 @@ class MediaEpisode {
         label: json['label']?.toString(),
         name: json['name']?.toString(),
         stillUrl: json['still_url']?.toString(),
+        publishedAt: DateTime.tryParse((json['published_at']??json['release_date']??json['air_date']??'').toString()),
         runtime: int.tryParse((json['runtime'] ?? json['duration_minutes'] ?? '').toString()),
         streams: MediaTitle.parseStreams(json['streams']),
       );
@@ -123,6 +152,7 @@ class MediaTitle {
     this.type,
     this.posterUrl,
     this.backdropUrl,
+    this.logoUrl,
     this.rating,
     this.imdbRating,
     this.imdbId,
@@ -145,6 +175,7 @@ class MediaTitle {
   final String? type; // movie | series
   final String? posterUrl;
   final String? backdropUrl;
+  final String? logoUrl;
   final double? rating, imdbRating;
   final String? imdbId;
   final int? year;
@@ -204,6 +235,7 @@ class MediaTitle {
           json['cover']?.toString(),
       imdbRating: imdb,
       imdbId: _cleanText(json['imdb_id']) ?? _cleanText(json['imdbID']) ?? _cleanText(omdb['imdbID']),
+      logoUrl: catalogueArtwork(json['logo_url']??json['title_logo_url']),
       rating: imdb ?? _validRating(json['score']) ?? _validRating(json['rating']) ?? _validRating(json['vote_average']),
       year: _parseYear(json['year']?.toString()) ?? _parseYear(omdb['Year']?.toString()) ??
           _parseYear(json['release_date']?.toString()) ?? _parseYear(json['first_air_date']?.toString()),
