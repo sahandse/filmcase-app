@@ -19,6 +19,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
   final loginFocus = FocusNode();
   final emailFocus = FocusNode();
   final passwordFocus = FocusNode();
+  final firstKeyFocus=FocusNode(debugLabel:'TV keyboard first key');
   int field = 0;
   bool keyboard = true, numeric = false, shift = false, busy = false;
   String? error;
@@ -69,14 +70,14 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
   @override
   void dispose() {
     ++_generation; _timer?.cancel();
-    email.dispose(); password.dispose(); loginFocus.dispose(); emailFocus.dispose(); passwordFocus.dispose();
+    email.dispose(); password.dispose(); loginFocus.dispose(); emailFocus.dispose(); passwordFocus.dispose(); firstKeyFocus.dispose();
     super.dispose();
   }
 
   TextEditingController get target => field == 0 ? email : password;
   void insert(String value) {
     if (busy) return;
-    if (target.text.length >= 256) return;
+    if (target.text.length + value.length > 256) return;
     setState(() { target.text += value; shift = false; error = null; });
   }
   void erase() {
@@ -113,13 +114,14 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
         side: BorderSide(color: active ? const Color(0xFF5664B5) : const Color(0xFF30343E), width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-      onPressed: busy ? null : () => setState(() { field = index; keyboard = true; }),
+      onPressed: busy ? null : () {setState(() { field = index; keyboard = true; });WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted&&keyboard)firstKeyFocus.requestFocus();});},
       child: Align(alignment: Alignment.centerRight, child: Text(value.isEmpty ? hint : value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: value.isEmpty ? Colors.white60 : Colors.white))),
     ));
   }
 
   Widget key(String label, VoidCallback action, {int flex = 1, bool first = false}) => Expanded(flex: flex, child: Padding(padding: const EdgeInsets.all(3), child: TvFocusTile(
     autofocus: first,
+    focusNode:first?firstKeyFocus:null,
     fill: const Color(0xFF323232),
     onPressed: () { if (!busy) action(); },
     child: SizedBox(height: MediaQuery.sizeOf(context).height < 500 ? 28 : 37, child: Center(child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)))),
@@ -149,7 +151,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
   }
 
   Widget panel(List<Widget> children) => Container(
-    padding: const EdgeInsets.all(20),
+    padding: EdgeInsets.all(MediaQuery.sizeOf(context).height<500?12:20),
     decoration: BoxDecoration(border: Border.all(color: const Color(0xFF242424)), borderRadius: BorderRadius.circular(24)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
   );
@@ -181,7 +183,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
           ])),
           const SizedBox(width: 20),
           Expanded(flex: 6, child: panel([
-            const Text('ورود به حساب کاربری', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text('ورود به حساب کاربری', style: TextStyle(fontSize: box.maxHeight<500?18:22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             input(0, 'ایمیل', emailFocus),
             input(1, 'رمز عبور', passwordFocus),

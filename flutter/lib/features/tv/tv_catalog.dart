@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/api/api_client.dart';
+import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/family/family_mode.dart';
@@ -51,24 +52,32 @@ class TvShell extends StatelessWidget {
 }
 
 class TvFocusTile extends StatefulWidget {
-  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent});
+  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode});
   final Widget child;
   final VoidCallback onPressed;
   final ValueChanged<bool>? onFocus;
   final bool selected, autofocus;
   final Color fill;
+  final FocusNode? focusNode;
   @override
   State<TvFocusTile> createState() => _TvFocusTileState();
 }
 class _TvFocusTileState extends State<TvFocusTile> {
   bool focused = false;
+  int _focusGeneration=0;
   @override
   Widget build(BuildContext context) => FocusableActionDetector(
+    focusNode:widget.focusNode,
     autofocus: widget.autofocus,
     onFocusChange: (value) {
+      if(!mounted)return;
       setState(() => focused = value);
-      widget.onFocus?.call(value);
-      if (value && Scrollable.maybeOf(context) != null) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 150), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      final gen=++_focusGeneration;
+      if(value) WidgetsBinding.instance.addPostFrameCallback((_) {
+        if(!mounted||gen!=_focusGeneration||!focused)return;
+        widget.onFocus?.call(true);
+        if(Scrollable.maybeOf(context)!=null)Scrollable.ensureVisible(context,duration:const Duration(milliseconds:120),alignment:.5);
+      }); else widget.onFocus?.call(false);
     },
     shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent(), SingleActivator(LogicalKeyboardKey.enter): ActivateIntent()},
     actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { widget.onPressed(); return null; })},
@@ -94,12 +103,13 @@ class _TvCatalogState extends State<TvCatalog> {
   MediaTitle? selected;
   bool loading = false, latin = false, keyboard = true, more = false;
   String? error, next;
-  String query = '', sort = 'updated', variant = '', age = '';
+  String query = '', sort = 'updated', variant = '', age = '', country = '';
   bool numeric = false, shift = false;
   double minRating = 0;
   Genre? genre;
   List<Genre> genres = [];
   final resultFocus = FocusNode();
+  final firstResultFocus=FocusNode(debugLabel:'First TV result');
   final queryFocus = FocusNode();
   int generation = 0;
   final scroll = ScrollController();
@@ -107,7 +117,7 @@ class _TvCatalogState extends State<TvCatalog> {
   @override
   void initState() { super.initState(); query = widget.initialQuery; if (!widget.search || query.trim().length >= 2) { keyboard = false; load(); } if (!home) loadGenres(); }
   @override
-  void dispose() { scroll.dispose(); resultFocus.dispose(); queryFocus.dispose(); super.dispose(); }
+  void dispose() { scroll.dispose(); resultFocus.dispose(); firstResultFocus.dispose(); queryFocus.dispose(); super.dispose(); }
   Future<void> load({bool append = false}) async {
     if (append && (loading || more || next == null)) return;
     final gen = ++generation;
@@ -128,19 +138,20 @@ class _TvCatalogState extends State<TvCatalog> {
         final unique = <String,MediaTitle>{if (append) for (final t in items) (t.slug ?? t.displayTitle): t, for (final t in page.items.where(FamilyMode.allows)) (t.slug ?? t.displayTitle): t};
         items = unique.values.toList();
         final raw = page.nextPageUrl;
-        final uri = raw == null ? null : Uri.parse('https://new.filmcase.ir/api/v1/titles').resolve(raw);
-        final candidate = uri != null && uri.origin == 'https://new.filmcase.ir' ? uri.toString() : null;
-        next = candidate == next && append ? null : candidate;
+        final uri = raw == null ? null : Uri.parse(ApiConstants.baseApiUrl+'/titles').resolve(raw);
+        final candidate = uri != null && uri.origin == Uri.parse(ApiConstants.baseApiUrl).origin ? uri.toString() : null;
+        next = (candidate == next && append) ? null : candidate;
       }
-      setState(() { selected = items.isEmpty ? null : items.first; loading = false; more = false; });
-      if (widget.search && !keyboard && !append) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) resultFocus.requestFocus(); });
+      setState(() { selected = append && selected != null ? selected : items.isEmpty ? null : items.first; loading = false; more = false; });
+      if (widget.search && !keyboard && !append) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) {if(visible.isNotEmpty) firstResultFocus.requestFocus(); else queryFocus.requestFocus();} });
     } catch (_) {
       if (mounted && gen == generation) setState(() { loading = false; more = false; error = 'دریافت اطلاعات ناموفق بود'; });
     }
   }
   void open(MediaTitle t) { if (t.slug != null && FamilyMode.allows(t)) context.push('/detail/' + Uri.encodeComponent(t.slug!)); }
-  Widget poster(MediaTitle t, {bool autofocus = false}) => TvFocusTile(
-    autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted) setState(() => selected = t); },
+  Widget poster(MediaTitle t, {bool autofocus = false,FocusNode? focusNode}) => TvFocusTile(
+    focusNode:focusNode,
+    autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
     child: Column(children: [
       Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(7), child: SizedBox(width: double.infinity, child: CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF252525), child: Icon(Icons.movie_outlined)))))),
       const SizedBox(height: 6),
@@ -149,18 +160,18 @@ class _TvCatalogState extends State<TvCatalog> {
     ]),
   );
   Widget hero(double height) {
-    final t = selected;
+    final t = selected!=null&&FamilyMode.allows(selected!)?selected:null;
     if (t == null) return SizedBox(height: height);
     return SizedBox(height: height, child: Stack(fit: StackFit.expand, children: [
       CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', memCacheWidth: 1440, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox()),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xFF181818), Color(0xDD181818), Color(0x33181818)]))),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xFF181818)]))),
-      Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .53, child: Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(t.displayTitle, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold), maxLines: 2, overflow: TextOverflow.ellipsis),
+      Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .53, child: Padding(padding: EdgeInsets.all(height<210?10:22), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(t.displayTitle, style: TextStyle(fontSize: height<210?18:26, fontWeight: FontWeight.bold), maxLines: height<180?1:2, overflow: TextOverflow.ellipsis),
         const SizedBox(height: 10),
         Text([if (t.rating != null) 'IMDb ' + t.rating.toString(), if (t.year != null) t.year.toString()].join('  •  '), style: const TextStyle(color: Color(0xFFF5C518))),
         const SizedBox(height: 10),
-        Text(t.overview ?? '', maxLines: 3, overflow: TextOverflow.ellipsis),
+        if(height>=180) Flexible(child:Text(t.overview ?? '', maxLines: height<240?2:3, overflow: TextOverflow.ellipsis)),
       ])))),
     ]));
   }
@@ -183,7 +194,7 @@ class _TvCatalogState extends State<TvCatalog> {
     } catch (_) {}
   }
 
-  List<MediaTitle> get visible => items.where((t) => FamilyMode.allows(t) && (minRating == 0 || (t.rating ?? 0) >= minRating) && (age.isEmpty || (t.ageRating ?? '').trim().toUpperCase() == age)).toList();
+  List<MediaTitle> get visible => items.where((t) => FamilyMode.allows(t) && (minRating == 0 || (t.rating ?? 0) >= minRating) && (country.isEmpty||t.countries.contains(country)) && (age.isEmpty || (t.ageRating ?? '').trim().toUpperCase() == age)).toList();
 
   Future<void> pickFilter(String title, Map<String,String> values, String current, ValueChanged<String> apply) async {
     final result = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -198,6 +209,7 @@ class _TvCatalogState extends State<TvCatalog> {
 
   Widget filterBar() {
     final ratings = <String,String>{'0':'همه', '6':'۶ به بالا', '7':'۷ به بالا', '8':'۸ به بالا', '9':'۹ به بالا'};
+    final countries=<String,String>{'':'همه',for(final t in items)for(final name in t.countries)name:name};
     final ages = <String,String>{'':'همه', for (final t in items) if ((t.ageRating ?? '').trim().isNotEmpty) t.ageRating!.trim().toUpperCase(): t.ageRating!.trim().toUpperCase()};
     Widget filter(String label, IconData icon, VoidCallback action, bool active) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: TvFocusTile(selected: active, onPressed: action, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 17), const SizedBox(width: 5), Text(label)]))));
     return SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(10), child: Row(children: [
@@ -205,9 +217,10 @@ class _TvCatalogState extends State<TvCatalog> {
       filter(sort == 'rating' ? 'امتیاز IMDb' : 'مرتب‌سازی', Icons.sort, () => pickFilter('مرتب‌سازی', {'updated':'جدیدترین', 'rating':'امتیاز IMDb'}, sort, (v) { setState(() => sort = v); load(); }), sort != 'updated'),
       if (genres.isNotEmpty) filter(genre?.name ?? 'ژانر', Icons.local_offer_outlined, () => pickFilter('ژانر', {'':'همه', for (final g in genres) (g.slug ?? g.id.toString()): g.name}, genre == null ? '' : (genre!.slug ?? genre!.id.toString()), (v) { setState(() { genre = v.isEmpty ? null : genres.firstWhere((g) => (g.slug ?? g.id.toString()) == v); }); load(); }), genre != null),
       filter(variant == 'dub' ? 'دوبله' : variant == 'sub' ? 'زیرنویس' : 'نوع', Icons.closed_caption_outlined, () => pickFilter('نوع نسخه', {'':'همه','dub':'دوبله فارسی','sub':'زیرنویس فارسی'}, variant, (v) { setState(() => variant = v); load(); }), variant.isNotEmpty),
+      if(countries.length>1)filter(country.isEmpty?'کشور':country,Icons.public,()=>pickFilter('کشور (صفحات دریافت‌شده)',countries,country,(v)=>setState(()=>country=v)),country.isNotEmpty),
       if (ages.length > 1) filter(age.isEmpty ? 'رده سنی' : age, Icons.family_restroom, () => pickFilter('رده سنی (صفحات دریافت‌شده)', ages, age, (v) => setState(() => age = v)), age.isNotEmpty),
       filter(minRating == 0 ? 'امتیاز' : minRating.toStringAsFixed(0) + '+', Icons.star_border, () => pickFilter('امتیاز (صفحات دریافت‌شده)', ratings, minRating.toStringAsFixed(0), (v) => setState(() => minRating = double.tryParse(v) ?? 0)), minRating > 0),
-      filter('پاک کردن', Icons.delete_outline, () { setState(() { sort = 'updated'; variant = ''; age = ''; minRating = 0; genre = null; }); load(); }, false),
+      filter('پاک کردن', Icons.delete_outline, () { setState(() { sort = 'updated'; variant = ''; age = ''; country = ''; minRating = 0; genre = null; }); load(); }, false),
     ]));
   }
 
@@ -258,12 +271,12 @@ class _TvCatalogState extends State<TvCatalog> {
       if (error != null) TextButton(onPressed: () => load(), child: Text(error! + ' — تلاش مجدد')),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
         hero((box.maxHeight * .42).clamp(120.0, 480.0).toDouble()),
-        for (final section in sections) ...[
+        for (final section in sections.where((s)=>s.items.any(FamilyMode.allows))) ...[
           Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(section.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-          SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items[i], autofocus: section == sections.first && i == 0)))),
+          SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.where(FamilyMode.allows).length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items.where(FamilyMode.allows).elementAt(i), autofocus: section == sections.first && i == 0)))),
           if (section == sections.first) const FilmcaseHomeAd(tv: true),
         ],
-      ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search))),
+      ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search,focusNode:i==0?firstResultFocus:null))),
       if (widget.search && keyboard) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: keys()),
       if (!home && (!widget.search || !keyboard) && next != null) TextButton(focusNode: resultFocus, onPressed: more ? null : () => load(append: true), child: const Text('نمایش بیشتر')),
       if (!loading && visible.isEmpty && (!widget.search || !keyboard)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
