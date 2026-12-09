@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import '../history/watch_history.dart';
+import '../tv/tv_catalog.dart';
+import '../../core/family/family_mode.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster});
@@ -23,6 +25,9 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
   VideoPlayerController? _vp;
+  final _remoteFocus = FocusNode(debugLabel: 'TV player');
+  final _playFocus = FocusNode(debugLabel: 'TV play');
+  bool _dialogOpen = false;
   SharedPreferences? _prefs;
   Timer? _hide, _sleep, _save;
   String? _error;
@@ -51,6 +56,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (TvDevice.active) SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _init();
   }
 
@@ -64,6 +70,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     try {
       final url = _activeUrl.trim();
       if (url.isEmpty) throw const FormatException('empty URL');
+      if (!FamilyMode.canPlay(url)) throw const FormatException('restricted');
       final uri = Uri.parse(url);
       if (url.startsWith('/') || uri.scheme == 'file') {
         controller = VideoPlayerController.file(uri.scheme == 'file' ? File.fromUri(uri) : File(url));
@@ -108,7 +115,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Future<void> _switchSource(String url) async {
-    if (url == _activeUrl || _loading) return;
+    if (url == _activeUrl || _loading || !FamilyMode.canPlay(url)) return;
     final position = _vp?.value.position;
     final playing = _vp?.value.isPlaying ?? true;
     _persist();
@@ -198,7 +205,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   void _armHide() {
     _hide?.cancel();
     _hide = Timer(const Duration(seconds: 4), () {
-      if (mounted && _vp?.value.isPlaying == true && !_locked) setState(() => _controls = false);
+      if (mounted && !_dialogOpen && _vp?.value.isPlaying == true && !_locked) {
+        setState(() => _controls = false);
+        if (TvDevice.active) _remoteFocus.requestFocus();
+      }
     });
   }
 
@@ -258,12 +268,120 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _hide?.cancel(); _sleep?.cancel(); _save?.cancel();
     _vp?.removeListener(_onVideo);
     _vp?.dispose();
-    if (_full) {
+    _remoteFocus.dispose(); _playFocus.dispose();
+    if (_full || TvDevice.active) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
     super.dispose();
   }
+
+
+  KeyEventResult _remoteKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (_dialogOpen) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.mediaPlayPause || key == LogicalKeyboardKey.mediaPlay || key == LogicalKeyboardKey.mediaPause) {
+      if (event is KeyDownEvent) {
+        final playing = _vp?.value.isPlaying ?? false;
+        if (key == LogicalKeyboardKey.mediaPlayPause || (key == LogicalKeyboardKey.mediaPlay && !playing) || (key == LogicalKeyboardKey.mediaPause && playing)) _toggle();
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.mediaFastForward || key == LogicalKeyboardKey.mediaRewind) {
+      _seek(key == LogicalKeyboardKey.mediaFastForward ? 10 : -10);
+      return KeyEventResult.handled;
+    }
+    if (!_controls) {
+      if (key == LogicalKeyboardKey.arrowLeft || key == LogicalKeyboardKey.arrowRight) {
+        _seek(key == LogicalKeyboardKey.arrowLeft ? -10 : 10);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
+        _show();
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && _controls) _playFocus.requestFocus(); });
+        return KeyEventResult.handled;
+      }
+    } else {
+      _armHide();
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Future<void> _tvOptions<T>(String title, List<T> values, String Function(T) label, T current, FutureOr<void> Function(T) apply) async {
+    _hide?.cancel();
+    _dialogOpen = true;
+    try {
+      final result = await showDialog<T>(context: context, builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF181818),
+        title: Text(title),
+        content: SizedBox(width: 440, height: 300, child: ListView(children: [
+          for (final item in values) TvFocusTile(
+            autofocus: item == current, selected: item == current,
+            onPressed: () => Navigator.pop(ctx, item),
+            child: Padding(padding: const EdgeInsets.all(14), child: Text(label(item))),
+          ),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('بستن'))],
+      ));
+      if (mounted && result != null) await apply(result);
+    } finally {
+      _dialogOpen = false;
+      if (mounted) _show();
+    }
+  }
+
+  Widget _tvPlayer(VideoPlayerController c) => Scaffold(
+    backgroundColor: Colors.black,
+    body: Focus(
+      focusNode: _remoteFocus, autofocus: true, onKeyEvent: _remoteKey,
+      child: ValueListenableBuilder<VideoPlayerValue>(
+        valueListenable: c,
+        builder: (context, value, _) {
+          final duration = value.duration.inMilliseconds;
+          final position = value.position.inMilliseconds.clamp(0, duration).toDouble();
+          final caption = _captionsEnabled ? _captions.where((cue) => value.position >= cue.start && value.position < cue.end).map((cue) => cue.text).join('\n') : '';
+          final sources = widget.sources.where((s) => (s['url']?.toString() ?? '').isNotEmpty && FamilyMode.canPlay(s['url'].toString()) && s['access_mode'] != 'paid').toList();
+          return Stack(fit: StackFit.expand, children: [
+            Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: VideoPlayer(c)))))),
+            if (value.isBuffering) const Center(child: CircularProgressIndicator()),
+            if (caption.isNotEmpty) Positioned(left: 30, right: 30, bottom: _controls ? 150 : 35, child: Center(child: Container(
+              color: _captionBackground ? Colors.black87 : Colors.transparent,
+              padding: const EdgeInsets.all(6),
+              child: Text(caption, textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Vazirmatn', color: _captionColor, fontSize: _captionSize + 4, shadows: const [Shadow(color: Colors.black, blurRadius: 4)])),
+            ))),
+            if (_controls) ...[
+              const IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black87, Colors.transparent, Colors.transparent, Colors.black], stops: [0,.28,.52,1])))),
+              Positioned(top: 18, right: 28, left: 28, child: Row(children: [
+                IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'بازگشت', onPressed: () => Navigator.of(context).maybePop()),
+                Expanded(child: Text(widget.title ?? 'فیلم کیس', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                if (_sleepMinutes > 0) Text('تایمر خواب: ' + _sleepMinutes.toString() + ' دقیقه'),
+              ])),
+              Positioned(bottom: 20, right: 32, left: 32, child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Directionality(textDirection: TextDirection.ltr, child: Row(children: [
+                  Text(_time(value.position)),
+                  Expanded(child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1, activeColor: const Color(0xFF818CF8), onChanged: duration <= 0 ? null : (v) { c.seekTo(Duration(milliseconds: v.toInt())); _armHide(); })),
+                  Text(_time(value.duration)),
+                ])),
+                Row(children: [
+                  IconButton(iconSize: 32, tooltip: '۱۰ ثانیه عقب', onPressed: () => _seek(-10), icon: const Icon(Icons.replay_10)),
+                  IconButton(focusNode: _playFocus, autofocus: true, iconSize: 48, tooltip: 'پخش / توقف', onPressed: _toggle, icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill)),
+                  IconButton(iconSize: 32, tooltip: '۱۰ ثانیه جلو', onPressed: () => _seek(10), icon: const Icon(Icons.forward_10)),
+                  const Spacer(),
+                  if (sources.length > 1) TextButton.icon(icon: const Icon(Icons.high_quality), label: const Text('کیفیت'), onPressed: () => _tvOptions<String>('کیفیت و نسخه صوتی', sources.map((s) => s['url'].toString()).toSet().toList(), (url) => _sourceLabel(sources.firstWhere((s) => s['url'].toString() == url)), _activeUrl, _switchSource)),
+                  if (_subtitleUrl.isNotEmpty) TextButton.icon(icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), label: const Text('زیرنویس'), onPressed: () { setState(() => _captionsEnabled = !_captionsEnabled); _show(); }),
+                  if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'تنظیمات زیرنویس', icon: const Icon(Icons.subtitles), onPressed: () async { _dialogOpen = true; try { await _captionSettings(); } finally { _dialogOpen = false; if (mounted) _show(); } }),
+                  TextButton(onPressed: () => _tvOptions<double>('سرعت پخش', [.5,.75,1,1.25,1.5,2], (s) => s.toString() + 'x', _speed, (s) async { await c.setPlaybackSpeed(s); if (mounted) setState(() => _speed = s); }), child: Text(_speed.toString() + 'x')),
+                  IconButton(tooltip: 'نسبت تصویر', icon: const Icon(Icons.aspect_ratio), onPressed: () { setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain); _show(); }),
+                  IconButton(tooltip: 'تایمر خواب', icon: const Icon(Icons.timer_outlined), onPressed: () => _tvOptions<int>('تایمر خواب', [0,15,30,45,60], (m) => m == 0 ? 'خاموش' : m.toString() + ' دقیقه', _sleepMinutes, _setSleep)),
+                ]),
+              ])),
+            ],
+          ]);
+        },
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -277,6 +395,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             ElevatedButton(onPressed: _init, child: const Text('تلاش مجدد')),
           ]))));
     }
+    if (TvDevice.active) return _tvPlayer(c);
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(child: ValueListenableBuilder<VideoPlayerValue>(
