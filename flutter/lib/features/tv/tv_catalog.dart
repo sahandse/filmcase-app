@@ -56,11 +56,11 @@ class TvShell extends StatelessWidget {
 }
 
 class TvFocusTile extends StatefulWidget {
-  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false});
+  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false,this.enabled=true});
   final Widget child;
   final VoidCallback onPressed;
   final ValueChanged<bool>? onFocus;
-  final bool selected, autofocus,enlarge;
+  final bool selected, autofocus,enlarge,enabled;
   final Color fill;
   final FocusNode? focusNode;
   @override
@@ -68,11 +68,17 @@ class TvFocusTile extends StatefulWidget {
 }
 class _TvFocusTileState extends State<TvFocusTile> {
   bool focused = false;
+  late final FocusNode _ownedFocus=FocusNode(debugLabel:'TV tile');
+  FocusNode get _node=>widget.focusNode??_ownedFocus;
+  void _activate(){if(widget.enabled)widget.onPressed();}
+  @override
+  void dispose(){_ownedFocus.dispose();super.dispose();}
   int _focusGeneration=0;
   @override
   Widget build(BuildContext context) => FocusableActionDetector(
-    focusNode:widget.focusNode,
-    autofocus: widget.autofocus,
+    focusNode:_node,
+    enabled:widget.enabled,
+    autofocus: widget.autofocus&&widget.enabled,
     onFocusChange: (value) {
       if(!mounted)return;
       setState(() => focused = value);
@@ -84,8 +90,8 @@ class _TvFocusTileState extends State<TvFocusTile> {
       }); else widget.onFocus?.call(false);
     },
     shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent(), SingleActivator(LogicalKeyboardKey.enter): ActivateIntent()},
-    actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { widget.onPressed(); return null; })},
-    child: GestureDetector(onTap: widget.onPressed, child: AnimatedScale(scale:focused&&widget.enlarge?1.025:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
+    actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { _activate(); return null; })},
+    child: GestureDetector(onTap: widget.enabled?_activate:null, child: AnimatedScale(scale:focused&&widget.enlarge?1.025:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
       duration: FilmcaseLayout.motion(context,milliseconds:120),
       decoration: BoxDecoration(color: focused || widget.selected ? const Color(0xFF22263B) : widget.fill, borderRadius: BorderRadius.circular(10), border: Border.all(color: focused ? const Color(0xFF9BA8FF) : Colors.transparent, width: 3)),
       child: widget.child,
@@ -152,7 +158,15 @@ class _TvCatalogState extends State<TvCatalog> {
       if (mounted && gen == generation) setState(() { loading = false; more = false; error = 'دریافت اطلاعات ناموفق بود'; });
     }
   }
-  void open(MediaTitle t) { if (t.slug != null && FamilyMode.allows(t)) context.push('/detail/' + Uri.encodeComponent(t.slug!)); }
+  Future<void> open(MediaTitle t) async {
+    if(t.slug==null||!FamilyMode.allows(t))return;
+    final previous=FocusManager.instance.primaryFocus;
+    await context.push('/detail/'+Uri.encodeComponent(t.slug!));
+    if(!mounted||!FamilyMode.allows(t))return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted&&previous?.context!=null&&previous!.canRequestFocus)previous.requestFocus();
+    });
+  }
   Widget continueRail(){
     if(FamilyMode.enabled.value)return const SizedBox.shrink();
     return ValueListenableBuilder<int>(valueListenable:WatchHistory.revision,builder:(context,_,__){
@@ -179,7 +193,7 @@ class _TvCatalogState extends State<TvCatalog> {
     });
   }
   Widget poster(MediaTitle t, {bool autofocus = false,FocusNode? focusNode}) => TvFocusTile(
-    focusNode:focusNode,enlarge:true,
+    key:ValueKey(t.slug??t.id??t.displayTitle),focusNode:focusNode,enlarge:true,
     autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
     child: Column(children: [
       Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Stack(fit:StackFit.expand,children:[
@@ -294,7 +308,7 @@ class _TvCatalogState extends State<TvCatalog> {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
     final columns = box.maxWidth < 680 ? 4 : box.maxWidth < 1050 ? 5 : box.maxWidth < 1550 ? 6 : 8;
     final cardWidth = ((box.maxWidth - 32 - (columns - 1) * 12) / columns).clamp(60.0, 260.0).toDouble();
-    final cardHeight = cardWidth * 1.5 + 44;
+    final cardHeight = cardWidth * 1.5 + 58;
     return Column(children: [
       if (widget.search) Padding(padding: const EdgeInsets.all(14), child: Row(children: [
         Expanded(child: OutlinedButton.icon(focusNode: queryFocus, onPressed: () => setState(() => keyboard = !keyboard), icon: const Icon(Icons.search), label: Text(query.isEmpty ? 'جستجو...' : query, maxLines: 1, overflow: TextOverflow.ellipsis))),

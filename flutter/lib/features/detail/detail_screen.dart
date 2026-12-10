@@ -375,22 +375,42 @@ class _DetailScreenState extends State<DetailScreen> {
   ]));
 
   Future<void> _tvEpisodes(MediaTitle t) async {
-    int selected = 0;
+    if(!FamilyMode.allows(t)||t.seasons.isEmpty)return;
+    int selected=0;
+    int? recentSeason,recentEpisode;
     final history=FamilyMode.enabled.value?const <Map<String,dynamic>>[]:WatchHistory.read(sl<SharedPreferences>());
+    final slug=t.slug??widget.slug??'';
+    for(final item in history){
+      if(item['slug']!=slug||item['completed']==true)continue;
+      for(var s=0;s<t.seasons.length;s++){
+        final season=t.seasons[s];
+        for(var e=0;e<season.episodes.length;e++){
+          final ep=season.episodes[e];
+          final key='$slug:${season.id}:${season.number}:${ep.id}:${ep.number}';
+          if(item['key']==key&&ep.streams.any(_tvPlayable)){
+            recentSeason=s;recentEpisode=e;break;
+          }
+        }
+        if(recentSeason!=null)break;
+      }
+      if(recentSeason!=null)break;
+    }
+    selected=recentSeason??0;
     final result = await showDialog<List<int>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
       backgroundColor: const Color(0xFF181818),
-      title: Text(t.displayTitle),
-      content: SizedBox(width: 700, height: 340, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(height: 46, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: t.seasons.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => TvFocusTile(autofocus: i == 0, selected: selected == i, onPressed: () => update(() => selected = i), child: Padding(padding: const EdgeInsets.all(9), child: Text(t.seasons[i].displayName))))),
+      title: Text(t.displayTitle,maxLines:1,overflow:TextOverflow.ellipsis),
+      content: SizedBox(width: 700, height: (MediaQuery.sizeOf(ctx).height*.64).clamp(160.0,440.0).toDouble(), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if(recentSeason!=null&&recentEpisode!=null&&!FamilyMode.enabled.value)Padding(padding:const EdgeInsets.only(bottom:8),child:TvFocusTile(autofocus:true,onPressed:()=>Navigator.pop(ctx,[recentSeason!,recentEpisode!]),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.play_circle_fill,color:Color(0xFFA8B5FF)),const SizedBox(width:10),Expanded(child:Text('ادامه تماشا • '+t.seasons[recentSeason!].displayName+' • '+t.seasons[recentSeason!].episodes[recentEpisode!].displayLabel,maxLines:1,overflow:TextOverflow.ellipsis))])))),
+        SizedBox(height: 46, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: t.seasons.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => TvFocusTile(autofocus: recentSeason==null&&i == selected, selected: selected == i, onPressed: () => update(() => selected = i), child: Padding(padding: const EdgeInsets.all(9), child: Text(t.seasons[i].displayName))))),
         const SizedBox(height: 14),
-        Expanded(child: ListView.builder(itemCount: t.seasons[selected].episodes.length, itemBuilder: (_, i) {
+        Expanded(child: ListView.builder(key:ValueKey(selected),itemCount: t.seasons[selected].episodes.length, itemBuilder: (_, i) {
           final e = t.seasons[selected].episodes[i];
           final available = e.streams.any(_tvPlayable);
           final s=t.seasons[selected];
           final key='${t.slug??widget.slug??''}:${s.id}:${s.number}:${e.id}:${e.number}';
           final matches=history.where((item)=>item['key']==key);
           final progress=matches.isEmpty?0.0:WatchHistory.progress(matches.first);
-          return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
+          return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(enabled:available,onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
             leading: e.stillUrl == null ? const Icon(Icons.tv) : CachedNetworkImage(imageUrl: e.stillUrl!, memCacheWidth: 240, maxWidthDiskCache: 360, width: 84, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv)),
             title: Text(e.displayLabel),
             subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
@@ -404,7 +424,7 @@ class _DetailScreenState extends State<DetailScreen> {
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('بستن'))],
     )));
-    if (!mounted || result == null) return;
+    if (!mounted || result == null || !FamilyMode.allows(t)) return;
     final season = t.seasons[result[0]];
     final ep = season.episodes[result[1]];
     await _startPlay(t, streams: ep.streams.where(_tvPlayable).toList(), episodeKey: '${season.id}:${season.number}:${ep.id}:${ep.number}', episodeLabel: '${season.displayName} - ${ep.displayLabel}');
