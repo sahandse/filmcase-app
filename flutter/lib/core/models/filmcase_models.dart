@@ -1,3 +1,25 @@
+String mediaQualityLabel(Map<String,dynamic> s){
+  final raw=(s['quality_label']??s['quality']??'').toString().trim();
+  return raw.isEmpty||raw.toUpperCase()=='N/A'?'اصلی':raw;
+}
+String mediaSizeLabel(Map<String,dynamic> s){
+  if(isHlsMedia(s))return '';
+  final label=(s['size_label']??s['size']??'').toString().trim();
+  if(label.isNotEmpty&&label.toUpperCase()!='N/A'&&double.tryParse(label)==null)return label;
+  final bytes=num.tryParse((s['size_bytes']??'').toString());
+  if(bytes==null||!bytes.isFinite||bytes<=0)return '';
+  if(bytes>=1073741824)return (bytes/1073741824).toStringAsFixed(2)+' GB';
+  return (bytes/1048576).toStringAsFixed(1)+' MB';
+}
+String mediaSelectionKey(Map<String,dynamic> s)=>mediaVersionLabel(s)+'|'+mediaQualityLabel(s);
+Map<String,List<Map<String,dynamic>>> groupMediaSources(List<Map<String,dynamic>> sources){
+  final groups=<String,List<Map<String,dynamic>>>{};
+  for(final s in sources){
+    final label=mediaVersionLabel(s);
+    groups.putIfAbsent(label.isEmpty?'نسخه اصلی / نامشخص':label,()=>[]).add(s);
+  }
+  return groups;
+}
 /// HLS is an online playback format, not a language variant.
 bool isHlsMedia(Map<String,dynamic> stream){
   final url=(stream['url']??'').toString().toLowerCase();

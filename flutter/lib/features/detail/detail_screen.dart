@@ -106,59 +106,45 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  Future<Map<String, dynamic>?> _pickStream(
-    List<Map<String, dynamic>> streams, {
-    required bool forDownload,
-  }) async {
-    final valid = streams.where((s) {
-      final url = s['url']?.toString() ?? '';
-      if (url.isEmpty || s['access_mode'] == 'paid') return false;
-      if (forDownload) return s['downloadable'] != false && !isHlsMedia(s)&&!isHlsStreamUrl(url);
-      return s['playable'] != false;
-    }).toList();
-
-    if (valid.isEmpty) return null;
-    if (valid.length == 1) return valid.first;
-    if (!forDownload) {
-      final prefs = await SharedPreferences.getInstance();
-      final quality = prefs.getString('filmcase_default_quality') ?? 'ask';
-      if (!mounted) return null;
-      if (quality != 'ask') {
-        final matching = valid.where((s) { final label = (s['quality_label'] ?? s['quality'] ?? '').toString().toLowerCase(); return label.contains(quality) || (quality == '2160' && label.contains('4k')); }).toList();
-        if (matching.length == 1) return matching.first;
-      }
+  Future<Map<String,dynamic>?> _pickStream(List<Map<String,dynamic>> streams,{required bool forDownload})async{
+    if(forDownload&&(TvDevice.active||FamilyMode.enabled.value))return null;
+    final valid=streams.where(forDownload?_downloadable:_tvPlayable).toList();
+    if(valid.isEmpty)return null;
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return null;
+    final preferred=prefs.getString('filmcase_default_quality')??'ask';
+    final last=FamilyMode.enabled.value?null:prefs.getString(forDownload?'filmcase_last_download_quality':'filmcase_last_play_quality');
+    if(!forDownload&&preferred!='ask'){
+      final matching=valid.where((s){final label=mediaQualityLabel(s).toLowerCase();return label.contains(preferred)||(preferred=='2160'&&label.contains('4k'));}).toList();
+      if(matching.length==1)return matching.first;
     }
-
-    if (TvDevice.active) {
-      return showDialog<Map<String, dynamic>>(context: context, builder: (ctx) => AlertDialog(backgroundColor: const Color(0xFF181818), title: const Text('انتخاب کیفیت پخش'), content: SizedBox(width: 480, height: 300, child: ListView.builder(itemCount: valid.length, itemBuilder: (_, i) { final s = valid[i]; return TvFocusTile(autofocus: i == 0, onPressed: () => Navigator.pop(ctx, s), child: ListTile(leading: const Icon(Icons.play_arrow), title: Text((s['quality_label'] ?? s['quality'] ?? 'اصلی').toString()), subtitle: Text(mediaVersionLabel(s)))); })), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف'))]));
+    final groups=groupMediaSources(valid);
+    Widget content(BuildContext ctx,{required bool tv}){
+      final first=groups.values.first.first;
+      return ListView(shrinkWrap:true,padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),children:[
+        if(!tv)Padding(padding:const EdgeInsets.only(bottom:12),child:Text(forDownload?'انتخاب کیفیت دانلود':'انتخاب نسخه و کیفیت پخش',style:Theme.of(ctx).textTheme.titleLarge)),
+        for(final group in groups.entries)...[
+          Padding(padding:const EdgeInsets.fromLTRB(4,12,4,8),child:Text(group.key,style:TextStyle(color:Theme.of(ctx).colorScheme.primary,fontWeight:FontWeight.w800))),
+          for(final s in group.value)Padding(padding:const EdgeInsets.only(bottom:6),child:Builder(builder:(context){
+            final size=mediaSizeLabel(s);
+            final remembered=last!=null&&last==mediaSelectionKey(s);
+            final tile=ListTile(
+              leading:Icon(isHlsMedia(s)?Icons.wifi_tethering:forDownload?Icons.download_outlined:Icons.play_circle_outline),
+              title:Text(mediaQualityLabel(s),style:const TextStyle(fontWeight:FontWeight.w700)),
+              subtitle:Text([if(isHlsMedia(s))'فقط پخش آنلاین',if(size.isNotEmpty&&!isHlsMedia(s))size,if(remembered)'انتخاب قبلی'].join(' • ')),
+              trailing:Icon(remembered?Icons.check_circle_outline:Icons.chevron_left),
+              onTap:tv?null:()=>Navigator.pop(ctx,s),
+            );
+            return tv?TvFocusTile(autofocus:identical(s,first),onPressed:()=>Navigator.pop(ctx,s),child:tile):Card(child:tile);
+          })),
+        ],
+      ]);
     }
-    return showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled:true,
-      showDragHandle:true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.7),child:ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                forDownload ? 'انتخاب کیفیت دانلود' : 'انتخاب کیفیت پخش',
-                style: Theme.of(ctx).textTheme.titleMedium,
-              ),
-            ),
-            for (final s in valid)
-              ListTile(
-                leading: Icon(forDownload ? Icons.download : Icons.play_arrow),
-                title: Text((s['quality_label'] ?? s['quality'] ?? 'اصلی').toString()),
-                subtitle: mediaVersionLabel(s).isEmpty?null:Text(mediaVersionLabel(s)),
-                trailing: s['size'] != null ? Text(s['size'].toString()) : null,
-                onTap: () => Navigator.of(ctx).pop(s),
-              ),
-          ],
-        )),
-      ),
-    );
+    final selected=TvDevice.active
+      ?await showDialog<Map<String,dynamic>>(context:context,builder:(ctx)=>AlertDialog(title:const Text('انتخاب نسخه و کیفیت پخش'),content:SizedBox(width:560,height:(MediaQuery.sizeOf(ctx).height*.64).clamp(160.0,440.0).toDouble(),child:content(ctx,tv:true)),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('انصراف'))]))
+      :await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.76),child:content(ctx,tv:false))));
+    if(selected!=null&&!FamilyMode.enabled.value)await prefs.setString(forDownload?'filmcase_last_download_quality':'filmcase_last_play_quality',mediaSelectionKey(selected));
+    return selected;
   }
 
   Future<void> _resumeFromHistory(MediaTitle t) async {
@@ -533,10 +519,13 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           if(_section==1)...[
             const SizedBox(height:20),
-            for(final stream in t.streams) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text((stream['quality_label']??stream['quality']??'اصلی').toString()),subtitle:Text(isHlsMedia(stream)?'پخش آنلاین HLS — بدون دانلود':[mediaVersionLabel(stream),stream['size']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' • ')),trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            for(final group in groupMediaSources(t.streams.where((s)=>_tvPlayable(s)||(!FamilyMode.enabled.value&&_downloadable(s))).toList()).entries)...[
+              Padding(padding:const EdgeInsets.only(top:12,bottom:8),child:Text(group.key,style:const TextStyle(fontWeight:FontWeight.w800,color:AppColors.primary))),
+              for(final stream in group.value) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text(mediaQualityLabel(stream)),subtitle:Text(isHlsMedia(stream)?'فقط پخش آنلاین':mediaSizeLabel(stream)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[
               IconButton(icon:const Icon(Icons.play_arrow,color:AppColors.primary),onPressed:playable.contains(stream)?()=>_startPlay(t,streams:[stream]):null),
               if(!FamilyMode.enabled.value&&!isHlsMedia(stream))IconButton(icon:const Icon(Icons.download_outlined),onPressed:downloadable.contains(stream)?()=>_startDownload(t,streams:[stream]):null),
             ])))),
+            ],
             if(season!=null)...[
               Text('فصل‌ها و قسمت‌ها',key:_episodesAnchor,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w800)),
               const SizedBox(height:12),

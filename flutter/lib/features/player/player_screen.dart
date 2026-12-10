@@ -75,7 +75,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
     return '';
   }
-  String _sourceLabel(Map<String, dynamic> s) => [s['quality_label'] ?? s['quality'] ?? 'اصلی', mediaVersionLabel(s)].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
+  String _sourceLabel(Map<String, dynamic> s) => [mediaQualityLabel(s), mediaVersionLabel(s), mediaSizeLabel(s)].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
   String get _key => 'filmcase_position_${base64Url.encode(utf8.encode(widget.mediaKey ?? widget.url ?? ''))}';
 
   @override
