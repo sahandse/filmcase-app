@@ -6,8 +6,8 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <application
         android:label="FilmCase"
-        android:banner="@drawable/filmcase_launcher"
-        android:icon="@drawable/filmcase_launcher"
+        android:banner="@drawable/filmcase_tv_banner"
+        android:icon="@drawable/filmcase_app_icon"
         android:name="${applicationName}">
         <activity
             android:name=".MainActivity"
