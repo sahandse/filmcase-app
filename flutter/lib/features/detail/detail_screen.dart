@@ -106,7 +106,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final valid = streams.where((s) {
       final url = s['url']?.toString() ?? '';
       if (url.isEmpty || s['access_mode'] == 'paid') return false;
-      if (forDownload) return s['downloadable'] != false && !isHlsStreamUrl(url);
+      if (forDownload) return s['downloadable'] != false && !isHlsMedia(s)&&!isHlsStreamUrl(url);
       return s['playable'] != false;
     }).toList();
 
@@ -123,7 +123,7 @@ class _DetailScreenState extends State<DetailScreen> {
     }
 
     if (TvDevice.active) {
-      return showDialog<Map<String, dynamic>>(context: context, builder: (ctx) => AlertDialog(backgroundColor: const Color(0xFF181818), title: const Text('انتخاب کیفیت پخش'), content: SizedBox(width: 480, height: 300, child: ListView.builder(itemCount: valid.length, itemBuilder: (_, i) { final s = valid[i]; return TvFocusTile(autofocus: i == 0, onPressed: () => Navigator.pop(ctx, s), child: ListTile(leading: const Icon(Icons.play_arrow), title: Text((s['quality_label'] ?? s['quality'] ?? 'اصلی').toString()), subtitle: Text((s['audio_tag'] ?? '').toString()))); })), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف'))]));
+      return showDialog<Map<String, dynamic>>(context: context, builder: (ctx) => AlertDialog(backgroundColor: const Color(0xFF181818), title: const Text('انتخاب کیفیت پخش'), content: SizedBox(width: 480, height: 300, child: ListView.builder(itemCount: valid.length, itemBuilder: (_, i) { final s = valid[i]; return TvFocusTile(autofocus: i == 0, onPressed: () => Navigator.pop(ctx, s), child: ListTile(leading: const Icon(Icons.play_arrow), title: Text((s['quality_label'] ?? s['quality'] ?? 'اصلی').toString()), subtitle: Text(mediaVersionLabel(s)))); })), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('انصراف'))]));
     }
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
@@ -142,7 +142,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ListTile(
                 leading: Icon(forDownload ? Icons.download : Icons.play_arrow),
                 title: Text((s['quality_label'] ?? s['quality'] ?? 'اصلی').toString()),
-                subtitle: s['audio_tag'] != null ? Text(s['audio_tag'].toString()) : null,
+                subtitle: mediaVersionLabel(s).isEmpty?null:Text(mediaVersionLabel(s)),
                 trailing: s['size'] != null ? Text(s['size'].toString()) : null,
                 onTap: () => Navigator.of(ctx).pop(s),
               ),
@@ -212,7 +212,7 @@ class _DetailScreenState extends State<DetailScreen> {
     if (FamilyMode.enabled.value || TvDevice.active) return;
     final hasAnyDownloadable = sourceStreams.any((s) {
       final url = s['url']?.toString() ?? '';
-      return url.isNotEmpty && s['access_mode'] != 'paid' && s['downloadable'] != false && !isHlsStreamUrl(url);
+      return url.isNotEmpty && s['access_mode'] != 'paid' && s['downloadable'] != false && !isHlsMedia(s)&&!isHlsStreamUrl(url);
     });
     if (!hasAnyDownloadable) {
       if (!mounted) return;
@@ -263,12 +263,7 @@ class _DetailScreenState extends State<DetailScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved ? 'به لیست تماشا اضافه شد' : 'از لیست تماشا حذف شد')));
   }
 
-  bool _hasVariant(Map<String, dynamic> stream, String variant) {
-    final tag = [stream['variant'], stream['audio_tag']].join(' ').toLowerCase();
-    return variant == 'dub'
-        ? tag.contains('dub') || tag.contains('دوبله')
-        : tag.contains('sub') || tag.contains('زیرنویس');
-  }
+  bool _hasVariant(Map<String,dynamic> stream,String variant)=>mediaHasVariant(stream,variant);
 
   List<String> _names(dynamic raw) {
     if (raw is String) return raw.split(RegExp(r'[,،]')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
@@ -461,7 +456,7 @@ class _DetailScreenState extends State<DetailScreen> {
           const SizedBox(height:24),
           Row(children:[
             Expanded(flex:6,child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:playable.isNotEmpty?()=>_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:27),label:const Text('پخش',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)))),
-            if(!FamilyMode.enabled.value)...[
+            if(!FamilyMode.enabled.value&&(season!=null?allStreams.any(_downloadable):downloadable.isNotEmpty))...[
               const SizedBox(width:10),
               Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
             ],
@@ -493,9 +488,9 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           if(_section==1)...[
             const SizedBox(height:20),
-            for(final stream in t.streams) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text((stream['quality_label']??stream['quality']??'اصلی').toString()),subtitle:Text([stream['audio_tag'],stream['size']].where((v)=>v!=null).join(' • ')),trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+            for(final stream in t.streams) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text((stream['quality_label']??stream['quality']??'اصلی').toString()),subtitle:Text(isHlsMedia(stream)?'پخش آنلاین HLS — بدون دانلود':[mediaVersionLabel(stream),stream['size']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' • ')),trailing:Row(mainAxisSize:MainAxisSize.min,children:[
               IconButton(icon:const Icon(Icons.play_arrow,color:AppColors.primary),onPressed:playable.contains(stream)?()=>_startPlay(t,streams:[stream]):null),
-              if(!FamilyMode.enabled.value)IconButton(icon:const Icon(Icons.download_outlined),onPressed:downloadable.contains(stream)?()=>_startDownload(t,streams:[stream]):null),
+              if(!FamilyMode.enabled.value&&!isHlsMedia(stream))IconButton(icon:const Icon(Icons.download_outlined),onPressed:downloadable.contains(stream)?()=>_startDownload(t,streams:[stream]):null),
             ])))),
             if(season!=null)...[
               Text('فصل‌ها و قسمت‌ها',key:_episodesAnchor,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w800)),
@@ -568,7 +563,7 @@ class _DetailScreenState extends State<DetailScreen> {
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(count.toString()+' قسمت در صف دانلود یا دانلودهای موجود قرار دارد')));
     }finally{if(mounted)setState(()=>_batchBusy=false);}
   }
-  bool _downloadable(Map<String,dynamic> s)=>_tvPlayable(s)&&s['downloadable']!=false&&!isHlsStreamUrl(s['url'].toString());
+  bool _downloadable(Map<String,dynamic> s)=>_tvPlayable(s)&&s['downloadable']!=false&&!isHlsMedia(s)&&!isHlsStreamUrl(s['url'].toString());
   Widget _heroButton(IconData icon,String hint,VoidCallback action)=>IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),tooltip:hint,onPressed:action,icon:Icon(icon));
   Widget _badge(String label,{IconData? icon,bool accent=false})=>Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:accent?const Color(0xFF382000):AppColors.surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:accent?AppColors.primary:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[if(icon!=null)...[Icon(icon,size:15,color:icon==Icons.star?const Color(0xFFF5C518):accent?AppColors.primary:AppColors.muted),const SizedBox(width:5)],Text(label,style:TextStyle(fontSize:12,color:accent?AppColors.primary:AppColors.onSurface))]));
   Widget _spec(double width,IconData icon,String title,String value)=>Container(width:(width-8)/2,padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(16)),child:Row(children:[Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF382000),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:AppColors.primary,size:19)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppColors.muted,fontSize:11)),Text(value,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12))]))]));
@@ -592,10 +587,10 @@ class _DetailScreenState extends State<DetailScreen> {
         Text(ep.displayLabel,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
         if(name!=null&&name.isNotEmpty&&name!=ep.displayLabel)Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:11)),
         const SizedBox(height:5),
-        Wrap(spacing:6,runSpacing:4,children:[if(ep.isRecentAt(DateTime.now())&&streams.any(_tvPlayable))const Text('جدید',style:TextStyle(color:AppColors.primary,fontWeight:FontWeight.bold,fontSize:11)),if(dub)const Text('دوبله',style:TextStyle(color:AppColors.primary,fontSize:11)),if(sub)const Text('زیرنویس',style:TextStyle(fontSize:11)),if(ep.runtime!=null)Text(ep.runtime.toString()+' دقیقه',style:const TextStyle(color:AppColors.muted,fontSize:11))]),
+        Wrap(spacing:6,runSpacing:4,children:[if(ep.isRecentAt(DateTime.now())&&streams.any(_tvPlayable))const Text('جدید',style:TextStyle(color:AppColors.primary,fontWeight:FontWeight.bold,fontSize:11)),if(streams.any(isHlsMedia))const Text('پخش آنلاین HLS',style:TextStyle(fontSize:11)),if(dub)const Text('دوبله',style:TextStyle(color:AppColors.primary,fontSize:11)),if(sub)const Text('زیرنویس',style:TextStyle(fontSize:11)),if(ep.runtime!=null)Text(ep.runtime.toString()+' دقیقه',style:const TextStyle(color:AppColors.muted,fontSize:11))]),
         if(watched>0)...[const SizedBox(height:6),LinearProgressIndicator(value:watched,minHeight:3),if(watched>=.95)const Text('تماشا شده',style:TextStyle(fontSize:11,color:AppColors.muted))],
       ])),
-      if(!FamilyMode.enabled.value)IconButton(tooltip:'دانلود قسمت',icon:const Icon(Icons.download_outlined),onPressed:streams.any(_downloadable)?()=>_startDownload(t,streams:streams,episodeLabel:label):null),
+      if(!FamilyMode.enabled.value&&streams.any(_downloadable))IconButton(tooltip:'دانلود قسمت',icon:const Icon(Icons.download_outlined),onPressed:streams.any(_downloadable)?()=>_startDownload(t,streams:streams,episodeLabel:label):null),
       IconButton.filled(style:IconButton.styleFrom(backgroundColor:const Color(0xFF382000),foregroundColor:AppColors.primary),tooltip:'پخش قسمت',icon:const Icon(Icons.play_arrow),onPressed:streams.any(_tvPlayable)?()=>_startPlay(t,streams:streams,episodeKey:key,episodeLabel:label):null),
     ]))));
   }

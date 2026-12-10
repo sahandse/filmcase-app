@@ -1,3 +1,18 @@
+/// HLS is an online playback format, not a language variant.
+bool isHlsMedia(Map<String,dynamic> stream){
+  final url=(stream['url']??'').toString().toLowerCase();
+  final format=[stream['format'],stream['protocol'],stream['type'],stream['variant'],stream['mime_type']].map((v)=>v?.toString().trim().toLowerCase()??'');
+  return url.contains('.m3u8')||format.any((v)=>v=='hls'||v=='m3u8'||v=='application/vnd.apple.mpegurl'||v=='application/x-mpegurl');
+}
+bool mediaHasVariant(Map<String,dynamic> stream,String variant){
+  if(isHlsMedia(stream))return false;
+  final tag=[stream['variant'],stream['audio_tag'],stream['language'],stream['version']].join(' ').toLowerCase();
+  return variant=='dub'?tag.contains('dub')||tag.contains('دوبله'):variant=='sub'&&(tag.contains('sub')||tag.contains('زیرنویس'));
+}
+String mediaVersionLabel(Map<String,dynamic> stream){
+  if(isHlsMedia(stream))return 'پخش آنلاین HLS';
+  return [if(mediaHasVariant(stream,'dub'))'دوبله فارسی',if(mediaHasVariant(stream,'sub'))'زیرنویس فارسی'].join(' • ');
+}
 /// Accept only explicit, public HTTPS artwork URLs from catalogue metadata.
 String? catalogueArtwork(dynamic raw) {
   if(raw is! String)return null;
@@ -185,8 +200,10 @@ class MediaTitle {
   final String? status;
   final List<String> countries, variants;
   bool hasVariant(String variant) {
-    final tags = [...variants, ...streams.map((s)=>[s['variant'],s['audio_tag']].join(' ')), ...seasons.expand((s)=>s.episodes).expand((e)=>e.streams).map((s)=>[s['variant'],s['audio_tag']].join(' '))];
-    return tags.any((tag) {final v=tag.toLowerCase();return variant=='dub' ? v.contains('dub')||v.contains('دوبله') : v.contains('sub')||v.contains('زیرنویس');});
+    final actual=[...streams,...seasons.expand((s)=>s.episodes).expand((e)=>e.streams)];
+    if(actual.any((s)=>mediaHasVariant(s,variant)))return true;
+    if(actual.isNotEmpty)return false;
+    return variants.any((tag)=>mediaHasVariant({'variant':tag},variant));
   }
   static List<String> parseNames(dynamic raw) {
     final values=raw is List ? raw : raw is String ? raw.split(RegExp(r'[,،]')) : const [];
@@ -301,6 +318,7 @@ class MediaTitle {
         }
       }
     }
+    for(final item in out){if(isHlsMedia(item))item['downloadable']=false;}
     return out;
   }
 }
