@@ -18,7 +18,8 @@ import '../downloads/download_repository.dart';
 import '../tv/tv_catalog.dart';
 
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, this.slug});
+  const DetailScreen({super.key, this.slug,this.resumeKey});
+  final String? resumeKey;
   final String? slug;
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -36,6 +37,7 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _batchBusy=false;
   final _episodesAnchor=GlobalKey();
   bool _saved = false;
+  bool _resumeHandled=false;
   bool _loading = true;
   String? _error;
 
@@ -78,6 +80,11 @@ class _DetailScreenState extends State<DetailScreen> {
         _title = t;
         _loading = false;
       });
+      if(!_resumeHandled&&widget.resumeKey!=null&&t!=null&&!FamilyMode.enabled.value){
+        _resumeHandled=true;
+        final loaded=t;
+        WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_resumeFromHistory(loaded);});
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -127,8 +134,10 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
+      isScrollControlled:true,
+      showDragHandle:true,
       builder: (ctx) => SafeArea(
-        child: ListView(
+        child: ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.7),child:ListView(
           shrinkWrap: true,
           children: [
             Padding(
@@ -147,9 +156,25 @@ class _DetailScreenState extends State<DetailScreen> {
                 onTap: () => Navigator.of(ctx).pop(s),
               ),
           ],
-        ),
+        )),
       ),
     );
+  }
+
+  Future<void> _resumeFromHistory(MediaTitle t) async {
+    if(!mounted||FamilyMode.enabled.value||!FamilyMode.allows(t))return;
+    final slug=t.slug??widget.slug??'';
+    final key=widget.resumeKey;
+    if(key==slug){await _startPlay(t);return;}
+    for(final season in t.seasons){
+      for(final episode in season.episodes){
+        final id='${season.id}:${season.number}:${episode.id}:${episode.number}';
+        if(key=='$slug:$id'&&episode.streams.any(_tvPlayable)){
+          await _startPlay(t,streams:episode.streams,episodeKey:id,episodeLabel:'${season.displayName} - ${episode.displayLabel}');
+          return;
+        }
+      }
+    }
   }
 
   Future<void> _playFollowing(MediaTitle t,String currentKey) async {

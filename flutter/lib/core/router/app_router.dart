@@ -60,7 +60,7 @@ final GoRouter appRouter = GoRouter(
       path: '/detail/:slug',
       name: NavRoutes.detail,
       pageBuilder: (context,state) {
-        final child=DetailScreen(slug:state.pathParameters['slug']);
+        final child=DetailScreen(slug:state.pathParameters['slug'],resumeKey:state.uri.queryParameters['resume']);
         if(TvDevice.active||MediaQuery.disableAnimationsOf(context))return NoTransitionPage(key:state.pageKey,child:child);
         return CustomTransitionPage(key:state.pageKey,child:child,transitionDuration:const Duration(milliseconds:200),reverseTransitionDuration:const Duration(milliseconds:150),transitionsBuilder:(context,animation,secondaryAnimation,child)=>CinemaTransition(animation:animation,child:child));
       },

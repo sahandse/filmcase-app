@@ -310,7 +310,7 @@ class _ContinueWatching extends StatelessWidget {
         ])),
         SizedBox(height: 186, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: entries.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (context, i) {
           final e = entries[i];
-          return InkWell(onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty) context.push('/detail/${Uri.encodeComponent(slug)}'); },
+          return InkWell(onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty&&!FamilyMode.enabled.value) context.push('/detail/${Uri.encodeComponent(slug)}?resume=${Uri.encodeQueryComponent(e['key'].toString())}'); },
             child: SizedBox(width: 208, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Stack(fit: StackFit.expand, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(16), child: CachedNetworkImage(imageUrl: e['poster']?.toString() ?? '', memCacheWidth: 420, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface))),

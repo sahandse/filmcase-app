@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+import '../history/watch_history.dart';
 import '../../core/ui/poster_badges.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
@@ -151,6 +153,31 @@ class _TvCatalogState extends State<TvCatalog> {
     }
   }
   void open(MediaTitle t) { if (t.slug != null && FamilyMode.allows(t)) context.push('/detail/' + Uri.encodeComponent(t.slug!)); }
+  Widget continueRail(){
+    if(FamilyMode.enabled.value)return const SizedBox.shrink();
+    return ValueListenableBuilder<int>(valueListenable:WatchHistory.revision,builder:(context,_,__){
+      final entries=WatchHistory.read(sl<SharedPreferences>()).where((e)=>e['completed']!=true&&e['slug'] is String&&(e['slug'] as String).isNotEmpty).take(10).toList();
+      if(entries.isEmpty)return const SizedBox.shrink();
+      return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Padding(padding:EdgeInsets.symmetric(horizontal:20,vertical:8),child:Text('ادامه تماشا',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
+        SizedBox(height:120,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),itemCount:entries.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(context,i){
+          final entry=entries[i];
+          return SizedBox(width:216,child:TvFocusTile(onPressed:(){
+            if(FamilyMode.enabled.value)return;
+            context.push(Uri(path:'/detail/'+Uri.encodeComponent(entry['slug'] as String),queryParameters:{'resume':entry['key'].toString()}).toString());
+          },child:Column(children:[
+            Expanded(child:Stack(fit:StackFit.expand,children:[
+              CachedNetworkImage(imageUrl:entry['poster']?.toString()??'',memCacheWidth:360,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF252525))),
+              const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black87]))),
+              const Center(child:Icon(Icons.play_circle_outline,size:32)),
+              Positioned(bottom:0,left:0,right:0,child:LinearProgressIndicator(value:WatchHistory.progress(entry),minHeight:4)),
+            ])),
+            Padding(padding:const EdgeInsets.all(4),child:Text(entry['title']?.toString()??'',maxLines:1,overflow:TextOverflow.ellipsis)),
+          ])));
+        })),
+      ]);
+    });
+  }
   Widget poster(MediaTitle t, {bool autofocus = false,FocusNode? focusNode}) => TvFocusTile(
     focusNode:focusNode,enlarge:true,
     autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
@@ -178,6 +205,7 @@ class _TvCatalogState extends State<TvCatalog> {
         Text([if (t.rating != null) (t.imdbRating!=null?'IMDb ':'★ ') + t.rating!.toStringAsFixed(1), if (t.year != null) t.year.toString()].join('  •  '), style: const TextStyle(color: Color(0xFFF5C518))),
         const SizedBox(height: 10),
         if(height>=180) Flexible(child:Text(t.overview ?? '', maxLines: height<240?2:3, overflow: TextOverflow.ellipsis)),
+        if(height>=250&&t.slug!=null)Padding(padding:const EdgeInsets.only(top:6),child:TvFocusTile(onPressed:()=>open(t),child:const Padding(padding:EdgeInsets.symmetric(horizontal:14,vertical:5),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.info_outline,size:18),SizedBox(width:8),Text('جزئیات و تماشا')])))),
       ])))),
     ]));
   }
@@ -277,6 +305,7 @@ class _TvCatalogState extends State<TvCatalog> {
       if (error != null) Padding(padding:const EdgeInsets.all(8),child:TvFocusTile(onPressed:()=>load(),child:const Padding(padding:EdgeInsets.all(10),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined),SizedBox(width:8),Text('دریافت اطلاعات ناموفق بود — تلاش مجدد')])))),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
         hero((box.maxHeight * .42).clamp(120.0, 480.0).toDouble()),
+        continueRail(),
         for (final section in sections.where((s)=>s.items.any(FamilyMode.allows))) ...[
           Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(section.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
           SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.where(FamilyMode.allows).length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items.where(FamilyMode.allows).elementAt(i), autofocus: section == sections.first && i == 0)))),
@@ -285,7 +314,7 @@ class _TvCatalogState extends State<TvCatalog> {
       ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search,focusNode:i==0?firstResultFocus:null))),
       if (widget.search && keyboard) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: keys()),
       if (!home && (!widget.search || !keyboard) && next != null) TextButton(focusNode: resultFocus, onPressed: more ? null : () => load(append: true), child: const Text('نمایش بیشتر')),
-      if (!loading && error==null && visible.isEmpty && (!widget.search || !keyboard)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
+      if (!loading && error==null && visible.isEmpty && (!widget.search || !keyboard) && (!home||sections.isEmpty)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
     ]);
   });
 }
