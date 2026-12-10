@@ -80,5 +80,5 @@ val generateFilmcaseBranding by tasks.registering {
         render("filmcase_splash_logo", 384, 384, 320, "drawable-xxxhdpi", false)
     }
 }
-android.sourceSets.getByName("main").res.srcDir(brandRes)
+android.sourceSets.getByName("main").res.srcDir(brandRes.get().asFile)
 tasks.named("preBuild").configure { dependsOn(generateFilmcaseBranding) }
