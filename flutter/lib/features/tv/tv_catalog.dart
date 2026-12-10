@@ -114,7 +114,7 @@ class _TvCatalogState extends State<TvCatalog> {
   bool loading = false, latin = false, keyboard = true, more = false;
   String? error, next;
   String query = '', sort = 'updated', variant = '', age = '', country = '';
-  bool numeric = false, shift = false;
+  bool numeric = false, shift = false, showFilters=false;
   double minRating = 0;
   Genre? genre;
   List<Genre> genres = [];
@@ -242,7 +242,7 @@ class _TvCatalogState extends State<TvCatalog> {
     } catch (_) {}
   }
 
-  List<MediaTitle> get visible => items.where((t) => FamilyMode.allows(t) && (minRating == 0 || (t.rating ?? 0) >= minRating) && (country.isEmpty||t.countries.contains(country)) && (age.isEmpty || (t.ageRating ?? '').trim().toUpperCase() == age)).toList();
+  List<MediaTitle> get visible => items.where((t) => FamilyMode.allows(t) && (minRating == 0 || (t.rating ?? 0) >= minRating) && (country.isEmpty||t.countries.contains(country)) && (variant.isEmpty||t.hasVariant(variant)) && (age.isEmpty || (t.ageRating ?? '').trim().toUpperCase() == age)).toList();
 
   Future<void> pickFilter(String title, Map<String,String> values, String current, ValueChanged<String> apply) async {
     final result = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
@@ -314,7 +314,8 @@ class _TvCatalogState extends State<TvCatalog> {
         Expanded(child: OutlinedButton.icon(focusNode: queryFocus, onPressed: () => setState(() => keyboard = !keyboard), icon: const Icon(Icons.search), label: Text(query.isEmpty ? 'جستجو...' : query, maxLines: 1, overflow: TextOverflow.ellipsis))),
         IconButton(tooltip: 'پاک کردن جستجو', onPressed: () { ++generation; setState(() { query = ''; items = []; next = null; loading = false; more = false; error = null; keyboard = true; }); }, icon: const Icon(Icons.clear)),
       ])),
-      if (!home && !widget.search) filterBar(),
+      if(!home&&!widget.search)Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Row(children:[Expanded(child:Text(widget.type=='series'?'آرشیو سریال‌ها':'آرشیو فیلم‌ها',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),TvFocusTile(selected:showFilters,onPressed:()=>setState(()=>showFilters=!showFilters),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.tune,size:18),const SizedBox(width:6),Text(showFilters?'بستن فیلترها':'فیلترها')])))])),
+      if (!home && !widget.search&&showFilters) filterBar(),
       if (loading) const LinearProgressIndicator(),
       if (error != null) Padding(padding:const EdgeInsets.all(8),child:TvFocusTile(onPressed:()=>load(),child:const Padding(padding:EdgeInsets.all(10),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined),SizedBox(width:8),Text('دریافت اطلاعات ناموفق بود — تلاش مجدد')])))),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [

@@ -29,7 +29,7 @@ class _SearchScreenState extends State<SearchScreen> {
   int _generation = 0;
   List<MediaTitle> _results = [];
   List<String> _recent = [];
-  String _type = '', _preset = '';
+  String _type = '', _preset = '', _audio='', _country='';
   bool _filtersExpanded = false;
   String? _genre, _error, _next;
   int _year = 0;
@@ -148,6 +148,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
   List<MediaTitle> get _visible => _results.where((t) {
     if (!FamilyMode.allows(t)) return false;
+    if(_audio.isNotEmpty&&!t.hasVariant(_audio))return false;
+    if(_country.isNotEmpty&&!t.countries.contains(_country))return false;
     if (_year > 0 && (t.year ?? 0) < _year) return false;
     if (_genre != null && !t.genres.any((g) => g.name == _genre)) return false;
     if (_preset == 'rating' && (t.rating ?? 0) < 8) return false;
@@ -168,7 +170,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _open(MediaTitle t) {
     final key = t.slug ?? t.id?.toString();
-    if (key == null || key.isEmpty) return;
+    if (key == null || key.isEmpty || !FamilyMode.allows(t)) return;
     final q = _controller.text.trim();
     if (q.length >= 2) _saveHistory([q, ..._recent.where((s) => s != q)].take(15).toList());
     context.push('/detail/${Uri.encodeComponent(key)}');
@@ -178,8 +180,10 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final visible = _visible;
     final genres = _results.where(FamilyMode.allows).expand((t) => t.genres).map((g) => g.name).where((g) => g.isNotEmpty).toSet().take(12).toList();
+    final countries=_results.where(FamilyMode.allows).expand((t)=>t.countries).toSet().toList()..sort();
+    final hasFilters=_preset.isNotEmpty||_year>0||_genre!=null||_audio.isNotEmpty||_country.isNotEmpty;
     final query = _controller.text.trim();
-    final suggestions = _recent.where((s) => query.isNotEmpty && s != query && s.toLowerCase().contains(query.toLowerCase())).take(4).toList();
+    final suggestions = (FamilyMode.enabled.value?const <String>[]:_recent).where((s) => query.isNotEmpty && s != query && s.toLowerCase().contains(query.toLowerCase())).take(4).toList();
     final width = MediaQuery.sizeOf(context).width;
     final columns = FilmcaseLayout.posterColumns(width);
     return Scaffold(
@@ -189,7 +193,7 @@ class _SearchScreenState extends State<SearchScreen> {
           controller: _controller,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'نام فیلم یا سریال...',
+            hintText: 'نام فارسی یا انگلیسی فیلم و سریال...',
             prefixIcon: const Icon(Icons.search, color: AppColors.primary),
             suffixIcon: query.isEmpty ? null : IconButton(icon: const Icon(Icons.close), tooltip: 'پاک کردن', onPressed: () {
               _controller.clear(); _changed('');
@@ -208,18 +212,21 @@ class _SearchScreenState extends State<SearchScreen> {
         if (_results.isNotEmpty && _filtersExpanded) ...[
           _chips([for (final entry in const {'':'همه نتایج','rating':'امتیاز ۸ به بالا','recent':'سه سال اخیر'}.entries)
             ChoiceChip(label: Text(entry.value), selected: _preset == entry.key, onSelected: (_) => setState(() => _preset = entry.key))]),
-          _chips([for (final year in [0,2020,2015,2010])
+          _chips([for(final entry in const {'':'همه نسخه‌ها','dub':'دوبله','sub':'زیرنویس'}.entries)ChoiceChip(label:Text(entry.value),selected:_audio==entry.key,onSelected:(_)=>setState(()=>_audio=entry.key))]),
+          if(countries.isNotEmpty)_chips([ChoiceChip(label:const Text('همه کشورها'),selected:_country.isEmpty,onSelected:(_)=>setState(()=>_country='')),for(final c in countries)ChoiceChip(label:Text(c),selected:_country==c,onSelected:(_)=>setState(()=>_country=c))]),
+          _chips([for (final year in [0,DateTime.now().year-1,2020,2010])
             ChoiceChip(label: Text(year == 0 ? 'همه سال‌ها' : '$year+'), selected: _year == year, onSelected: (_) => setState(() => _year = year))]),
           if (genres.isNotEmpty) _chips([
             ChoiceChip(label: const Text('همه ژانرها'), selected: _genre == null, onSelected: (_) => setState(() => _genre = null)),
             for (final genre in genres) ChoiceChip(label: Text(genre), selected: _genre == genre, onSelected: (_) => setState(() => _genre = genre)),
           ]),
         ],
+        if(hasFilters)Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Row(children:[const Expanded(child:Text('فیلتر روی نتایج دریافت‌شده',style:TextStyle(color:AppColors.muted,fontSize:11))),TextButton(onPressed:()=>setState((){_preset='';_year=0;_genre=null;_audio='';_country='';}),child:const Text('حذف فیلترها'))])),
         Expanded(child: _loading ? const FilmcaseLoading() : _error != null && _results.isEmpty
           ? FilmcaseRetry(onRetry:()=>_search(),title:'دریافت نتایج ناموفق بود')
           : query.isEmpty || query.length < 2
             ? ListView(padding: const EdgeInsets.all(16), children: [
-                if (_recent.isNotEmpty) ...[
+                if (!FamilyMode.enabled.value&&_recent.isNotEmpty) ...[
                   Row(children: [const Text('جستجوهای اخیر', style: TextStyle(fontWeight: FontWeight.bold)), const Spacer(),
                     TextButton(onPressed: () => _saveHistory([]), child: const Text('پاک کردن همه'))]),
                   for (final value in _recent) ListTile(

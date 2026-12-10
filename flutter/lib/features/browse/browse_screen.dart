@@ -42,7 +42,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
     await prefs.setStringList('filmcase_saved_titles',items.toList());if(mounted)setState(()=>_saved=items);
   }
   String? _next, _error, _moreError;
-  bool _loading = true, _more = false, _showSearch = false;
+  bool _loading = true, _more = false, _showSearch = false, _expandedFilters=false;
+  int _minYear=0;
   int _mode = 0, _generation = 0;
   double _minRating = 0;
 
@@ -169,6 +170,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       _sort = '';
       _country = '';
       _minRating = 0;
+      _minYear=0;
       _search.clear();
       _showSearch = false;
     });
@@ -176,7 +178,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   List<MediaTitle> get _visible {
-    final items = _items.where((t) => FamilyMode.allows(t) && (_country.isEmpty || t.countries.contains(_country)) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)).toList();
+    final items = _items.where((t) => FamilyMode.allows(t) && (_country.isEmpty || t.countries.contains(_country)) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)&&(_minYear==0||(t.year??0)>=_minYear)&&(_audio.isEmpty||t.hasVariant(_audio))).toList();
     if (_sort == 'year') items.sort((a,b) => (b.year ?? 0).compareTo(a.year ?? 0));
     if (_sort == 'title') items.sort((a,b) => a.displayTitle.compareTo(b.displayTitle));
     return items;
@@ -269,7 +271,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final columns = FilmcaseLayout.posterColumns(width,dense:_mode==1);
     final countries = _items.where(FamilyMode.allows).expand((t)=>t.countries).toSet().toList()..sort();
-    final active = _country.isNotEmpty || _genre != null || _audio.isNotEmpty || _sort.isNotEmpty || _minRating > 0 || _search.text.isNotEmpty;
+    final active = _minYear>0 || _country.isNotEmpty || _genre != null || _audio.isNotEmpty || _sort.isNotEmpty || _minRating > 0 || _search.text.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.type == 'movie' ? 'فیلم‌ها' : 'سریال‌ها'),
@@ -284,7 +286,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
               PopupMenuItem(value: 'year', child: Text('سال انتشار')),
               PopupMenuItem(value: 'title', child: Text('نام')),
             ]),
-          IconButton(tooltip: 'فیلتر', icon: const Icon(Icons.tune), onPressed: _filters),
+          IconButton(tooltip: 'فیلترهای بیشتر', icon: Icon(Icons.tune,color:_expandedFilters?AppColors.primary:null), onPressed: ()=>setState(()=>_expandedFilters=!_expandedFilters)),
           IconButton(tooltip: 'نوع نمایش', icon: Icon(_mode == 2 ? Icons.view_list : Icons.grid_view), onPressed: () => setState(() => _mode = (_mode + 1) % 3)),
         ],
       ),
@@ -304,6 +306,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
         ]),
         _chips([for (final entry in const {'':'همه نسخه‌ها', 'dub':'دوبله فارسی', 'sub':'زیرنویس فارسی'}.entries)
           ChoiceChip(label: Text(entry.value), selected: _audio == entry.key, onSelected: (_) {setState(() => _audio = entry.key); _load();})]),
+        if(_expandedFilters)...[
+        _chips([for(final year in [0,DateTime.now().year-1,2020,2010])ChoiceChip(label:Text(year==0?'همه سال‌ها':'از $year'),selected:_minYear==year,onSelected:(_)=>setState(()=>_minYear=year)),ActionChip(avatar:const Icon(Icons.star_outline,size:16),label:Text(_minRating==0?'حداقل امتیاز':'امتیاز ${_minRating.toStringAsFixed(0)}+'),onPressed:_filters)]),
         if (_genres.isNotEmpty) _chips([
           ChoiceChip(label: const Text('همه'), selected: _genre == null, onSelected: (_) {setState(() => _genre = null); _load();}),
           for (final genre in _genres) ChoiceChip(label: Text(genre.name), selected: _genre == genre, onSelected: (_) {setState(() => _genre = genre); _load();}),
@@ -312,9 +316,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
           ChoiceChip(label:const Text('همه کشورها'),selected:_country.isEmpty,onSelected:(_)=>setState(()=>_country='')),
           for(final country in countries) ChoiceChip(label:Text(country),selected:_country==country,onSelected:(_)=>setState(()=>_country=country)),
         ]),
+        ],
         if (!_loading) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
-          Text('${items.length} عنوان بارگذاری‌شده', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-          const Spacer(),
+          Expanded(child:Text('${items.length} عنوان • ${active?'فیلتر فعال':'همه عناوین'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:12))),
           if (active) TextButton(onPressed: _reset, child: const Text('حذف فیلترها')),
         ])),
         Expanded(child: _loading ? const FilmcaseLoading() : _error != null
@@ -324,13 +328,13 @@ class _BrowseScreenState extends State<BrowseScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               if (items.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: FilmcaseEmpty(icon:Icons.search_off,title:'عنوانی یافت نشد',detail:'فیلترهای دیگر را امتحان کنید.'))),
-              if (items.isNotEmpty && _mode != 2) SliverToBoxAdapter(child: _featured(items.first)),
+              if (items.isNotEmpty && _mode == 0 && !active) SliverToBoxAdapter(child: _featured(items.first)),
               if (_mode == 2)
                 SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverList(delegate: SliverChildBuilderDelegate(
                   (_, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _poster(items[i], list: true)), childCount: items.length)))
               else
                 SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .55, crossAxisSpacing: 12, mainAxisSpacing: 14),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: _mode==1?.48:.55, crossAxisSpacing: 12, mainAxisSpacing: 14),
                   delegate: SliverChildBuilderDelegate((_, i) => _poster(items[i]), childCount: items.length))),
               if (_more) const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))),
               if (_next != null && !_more) SliverToBoxAdapter(child: Center(child: TextButton(
