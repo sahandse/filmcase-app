@@ -334,7 +334,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                   (_, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _poster(items[i], list: true)), childCount: items.length)))
               else
                 SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: _mode==1?.48:.55, crossAxisSpacing: 12, mainAxisSpacing: 14),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: _mode == 1 ? 0.48 : 0.55, crossAxisSpacing: 12, mainAxisSpacing: 14),
                   delegate: SliverChildBuilderDelegate((_, i) => _poster(items[i]), childCount: items.length))),
               if (_more) const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))),
               if (_next != null && !_more) SliverToBoxAdapter(child: Center(child: TextButton(
