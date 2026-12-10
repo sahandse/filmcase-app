@@ -220,31 +220,48 @@ class _BrowseScreenState extends State<BrowseScreen> {
   );
 
   Widget _poster(MediaTitle t, {bool list = false}) {
-    final image = ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Stack(fit: StackFit.expand, children: [
-        CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover,
-          errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
-        PosterBadges(title:t,compact:list,bookmarkSpace:!list&&!FamilyMode.enabled.value&&(t.slug!=null||t.id!=null)),
-        if(!list&&!FamilyMode.enabled.value&&(t.slug!=null||t.id!=null)) Positioned(bottom:6,left:6,child:IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black87,foregroundColor:Colors.white,minimumSize:const Size(36,36),padding:EdgeInsets.zero),tooltip:'لیست تماشا',onPressed:()=>_bookmark(t),icon:Icon(_saved.contains(t.slug??t.id?.toString())?Icons.bookmark:Icons.bookmark_border,size:19))),
-
-      ]),
-    );
-    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-      Text([if (t.year != null) '${t.year}', if (t.genres.isNotEmpty) t.genres.first.name].join(' • '),
-        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-    ]);
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () => _open(t),
-      child: list
-          ? Row(children: [SizedBox(width: 78, height: 112, child: image), const SizedBox(width: 12), Expanded(child: info), const Icon(Icons.chevron_left)])
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: image), const SizedBox(height: 6), info]),
+    final canSave=!FamilyMode.enabled.value&&(t.slug!=null||t.id!=null);
+    final saved=_saved.contains(t.slug??t.id?.toString());
+    final genre=t.genres.take(2).map((g)=>g.name).join(' • ');
+    return Material(
+      color:AppColors.surface,
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:const BorderSide(color:AppColors.border)),
+      clipBehavior:Clip.antiAlias,
+      child:InkWell(
+        onTap:()=>_open(t),
+        child:list?Row(children:[
+          SizedBox(width:96,height:144,child:Stack(fit:StackFit.expand,children:[
+            CachedNetworkImage(imageUrl:t.posterUrl??'',memCacheWidth:240,maxWidthDiskCache:480,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface,child:Icon(Icons.movie_outlined))),
+            PosterBadges(title:t,compact:true),
+          ])),
+          const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+            Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15)),
+            if(genre.isNotEmpty)...[const SizedBox(height:6),Text(genre,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:12))],
+            if(t.originalTitle!=null&&t.originalTitle!=t.displayTitle)...[const SizedBox(height:4),Text(t.originalTitle!,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:11))],
+          ])),
+          if(canSave)IconButton(tooltip:saved?'حذف از لیست تماشا':'افزودن به لیست تماشا',onPressed:()=>_bookmark(t),icon:Icon(saved?Icons.bookmark:Icons.bookmark_border,color:saved?AppColors.primary:AppColors.muted)),
+          const Padding(padding:EdgeInsetsDirectional.only(end:8),child:Icon(Icons.chevron_left,color:AppColors.muted)),
+        ]):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:Stack(fit:StackFit.expand,children:[
+            CachedNetworkImage(imageUrl:t.posterUrl??'',memCacheWidth:480,maxWidthDiskCache:720,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface,child:Icon(Icons.movie_outlined,size:38,color:AppColors.muted))),
+            const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x22000000),Colors.transparent,Color(0x88000000)],stops:[0,.55,1]))),
+            PosterBadges(title:t),
+            Positioned(top:0,bottom:0,left:0,right:0,child:Center(child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0x55000000),border:Border.all(color:Colors.white24)),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:22)))),
+          ])),
+          Padding(padding:const EdgeInsetsDirectional.fromSTEB(10,8,4,8),child:Row(children:[
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+              Text(t.displayTitle,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800,height:1.5)),
+              if(genre.isNotEmpty)Text(genre,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:10,height:1.4)),
+            ])),
+            if(canSave)IconButton(tooltip:saved?'حذف از لیست تماشا':'افزودن به لیست تماشا',onPressed:()=>_bookmark(t),icon:Icon(saved?Icons.bookmark:Icons.bookmark_border,color:saved?AppColors.primary:AppColors.muted,size:19)),
+          ])),
+        ]),
+      ),
     );
   }
 
-  Widget _featured(MediaTitle t) => Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:InkWell(onTap:()=>_open(t),borderRadius:BorderRadius.circular(18),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:AspectRatio(aspectRatio:2.05,child:Stack(fit:StackFit.expand,children:[CachedNetworkImage(imageUrl: t.backdropUrl??t.posterUrl??'', memCacheWidth: 900, maxWidthDiskCache: 1080,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black87]))),Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:AppColors.primary,borderRadius:BorderRadius.circular(8)),child:const Text('پیشنهاد این دسته',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(bottom:12,left:12,right:12,child:Row(children:[Expanded(child:Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold))),const Icon(Icons.play_circle_fill,color:AppColors.primary,size:44)]))])))));
+  Widget _featured(MediaTitle t) => Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:InkWell(onTap:()=>_open(t),borderRadius:BorderRadius.circular(18),child:ClipRRect(borderRadius:BorderRadius.circular(18),child:AspectRatio(aspectRatio:2.05,child:Stack(fit:StackFit.expand,children:[CachedNetworkImage(imageUrl: t.backdropUrl??t.posterUrl??'', memCacheWidth: 900, maxWidthDiskCache: 1080,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Colors.black87]))),Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:AppColors.primary,borderRadius:BorderRadius.circular(8)),child:const Text('پیشنهاد این دسته',style:TextStyle(color:Colors.black,fontWeight:FontWeight.bold,fontSize:11)))),Positioned(bottom:12,left:12,right:12,child:Row(children:[Expanded(child:Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold))),const Icon(Icons.arrow_circle_left_outlined,color:AppColors.primary,size:38)]))])))));
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +298,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
           },
         )),
         _chips([
-          FilterChip(avatar:const Icon(Icons.workspace_premium,color:Color(0xFFF5C518),size:18),label:const Text('شاهکارهای +۸'),selected:_minRating==8,onSelected:(v)=>setState(()=>_minRating=v?8:0)),
+          FilterChip(avatar:const Icon(Icons.workspace_premium,color:Color(0xFFF5C518),size:18),label:const Text('امتیاز ۸ به بالا'),selected:_minRating==8,onSelected:(v)=>setState(()=>_minRating=v?8:0)),
           FilterChip(avatar:const Icon(Icons.local_fire_department,color:AppColors.primary,size:18),label:const Text('تازه‌ترین‌ها'),selected:_sort=='updated',onSelected:(v){setState(()=>_sort=v?'updated':'');_load();}),
           FilterChip(avatar:const Icon(Icons.mic,color:Colors.green,size:18),label:const Text('دوبله منتخب'),selected:_audio=='dub'&&_sort=='rating',onSelected:(v){setState((){_audio=v?'dub':'';_sort=v?'rating':'';});_load();}),
         ]),
@@ -313,7 +330,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                   (_, i) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _poster(items[i], list: true)), childCount: items.length)))
               else
                 SliverPadding(padding: const EdgeInsets.all(16), sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .60, crossAxisSpacing: 10, mainAxisSpacing: 14),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .55, crossAxisSpacing: 12, mainAxisSpacing: 14),
                   delegate: SliverChildBuilderDelegate((_, i) => _poster(items[i]), childCount: items.length))),
               if (_more) const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))),
               if (_next != null && !_more) SliverToBoxAdapter(child: Center(child: TextButton(
