@@ -155,12 +155,13 @@ class _TvCatalogState extends State<TvCatalog> {
     focusNode:focusNode,enlarge:true,
     autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
     child: Column(children: [
-      Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(7),child:Stack(fit:StackFit.expand,children:[
+      Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Stack(fit:StackFit.expand,children:[
         CachedNetworkImage(imageUrl:t.posterUrl??'',memCacheWidth:480,maxWidthDiskCache:720,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF252525),child:Icon(Icons.movie_outlined))),
         PosterBadges(title:t),
       ]))),
       const SizedBox(height: 6),
-      Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+      Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14,fontWeight:FontWeight.w700)),
+      if(t.year!=null||t.genres.isNotEmpty)Text([if(t.year!=null)t.year.toString(),if(t.genres.isNotEmpty)t.genres.first.name].join(' • '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:Colors.white60)),
     ]),
   );
   Widget hero(double height) {
