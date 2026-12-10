@@ -221,6 +221,22 @@ class _BrowseScreenState extends State<BrowseScreen> {
     ),
   );
 
+  Future<void> _quickMenu(MediaTitle t)async{
+    if(!FamilyMode.allows(t))return;
+    final key=t.slug??t.id?.toString();
+    if(key==null||key.isEmpty)return;
+    final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ListTile(title:Text(t.displayTitle,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800))),
+      ListTile(leading:const Icon(Icons.info_outline),title:const Text('جزئیات عنوان'),onTap:()=>Navigator.pop(ctx,'detail')),
+      ListTile(leading:const Icon(Icons.play_circle_outline),title:const Text('انتخاب لینک پخش'),onTap:()=>Navigator.pop(ctx,'play')),
+      if(!FamilyMode.enabled.value)ListTile(leading:Icon(_saved.contains(key)?Icons.bookmark:Icons.bookmark_border),title:Text(_saved.contains(key)?'حذف از لیست تماشا':'افزودن به لیست تماشا'),onTap:()=>Navigator.pop(ctx,'save')),
+    ])));
+    if(!mounted||!FamilyMode.allows(t))return;
+    if(action=='save'){await _bookmark(t);return;}
+    if(action=='detail'){await _open(t);return;}
+    if(action=='play'){await context.push(Uri(path:'/detail/'+Uri.encodeComponent(key),queryParameters:{'play':'1'}).toString());if(mounted)await _readSaved();}
+  }
+
   Widget _poster(MediaTitle t, {bool list = false}) {
     final canSave=!FamilyMode.enabled.value&&(t.slug!=null||t.id!=null);
     final saved=_saved.contains(t.slug??t.id?.toString());
@@ -231,6 +247,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       clipBehavior:Clip.antiAlias,
       child:InkWell(
         onTap:()=>_open(t),
+        onLongPress:()=>_quickMenu(t),
         child:list?Row(children:[
           SizedBox(width:96,height:144,child:Stack(fit:StackFit.expand,children:[
             CachedNetworkImage(imageUrl:t.posterUrl??'',memCacheWidth:240,maxWidthDiskCache:480,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface,child:Icon(Icons.movie_outlined))),
@@ -249,6 +266,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             CachedNetworkImage(imageUrl:t.posterUrl??'',memCacheWidth:480,maxWidthDiskCache:720,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface,child:Icon(Icons.movie_outlined,size:38,color:AppColors.muted))),
             const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x22000000),Colors.transparent,Color(0x88000000)],stops:[0,.55,1]))),
             PosterBadges(title:t),
+            Positioned(bottom:4,left:4,child:IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black87,foregroundColor:Colors.white),tooltip:'گزینه‌های عنوان',onPressed:()=>_quickMenu(t),icon:const Icon(Icons.more_horiz))),
             Positioned(top:0,bottom:0,left:0,right:0,child:Center(child:Container(width:34,height:34,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0x55000000),border:Border.all(color:Colors.white24)),child:const Icon(Icons.play_arrow_rounded,color:Colors.white,size:22)))),
           ])),
           Padding(padding:const EdgeInsetsDirectional.fromSTEB(10,8,4,8),child:Row(children:[

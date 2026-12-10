@@ -18,7 +18,8 @@ import '../downloads/download_repository.dart';
 import '../tv/tv_catalog.dart';
 
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, this.slug,this.resumeKey});
+  const DetailScreen({super.key, this.slug,this.resumeKey,this.openPlayback=false});
+  final bool openPlayback;
   final String? resumeKey;
   final String? slug;
   @override
@@ -80,7 +81,11 @@ class _DetailScreenState extends State<DetailScreen> {
         _title = t;
         _loading = false;
       });
-      if(!_resumeHandled&&widget.resumeKey!=null&&t!=null&&!FamilyMode.enabled.value){
+      if(!_resumeHandled&&widget.openPlayback&&t!=null&&FamilyMode.allows(t)){
+        _resumeHandled=true;
+        final loaded=t;
+        WidgetsBinding.instance.addPostFrameCallback((_) {if(!mounted||!FamilyMode.allows(loaded))return;if(loaded.seasons.isNotEmpty){if(TvDevice.active){_tvEpisodes(loaded);}else{_showEpisodes();}}else{_startPlay(loaded);}});
+      }else if(!_resumeHandled&&widget.resumeKey!=null&&t!=null&&!FamilyMode.enabled.value){
         _resumeHandled=true;
         final loaded=t;
         WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_resumeFromHistory(loaded);});
@@ -283,6 +288,36 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
 
+  List<MediaTitle> _relatedTitles(MediaTitle current){
+    final raw=_metadata['related']??_metadata['similar'];
+    final unique=<String,MediaTitle>{};
+    if(raw is List){
+      for(final item in raw.whereType<Map>()){
+        try{
+          final title=MediaTitle.fromJson(Map<String,dynamic>.from(item));
+          final slug=title.slug;
+          if(slug!=null&&slug.isNotEmpty&&slug!=current.slug&&FamilyMode.allows(title))unique[slug]=title;
+        }catch(_){}
+      }
+    }
+    return unique.values.take(20).toList();
+  }
+  Widget _relatedRail(List<MediaTitle> titles,{required bool tv}){
+    if(titles.isEmpty)return const SizedBox.shrink();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('عناوین مشابه',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800))),
+      SizedBox(height:tv?210:190,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:titles.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,i){
+        final title=titles[i];
+        void open(){if(FamilyMode.allows(title))context.push('/detail/'+Uri.encodeComponent(title.slug!));}
+        final card=Column(children:[
+          Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(10),child:CachedNetworkImage(imageUrl:title.posterUrl??'',width:double.infinity,memCacheWidth:240,maxWidthDiskCache:360,fit:BoxFit.cover,errorWidget:(_,__,___)=>const Center(child:Icon(Icons.movie_outlined))))),
+          Padding(padding:const EdgeInsets.all(5),child:Text(title.displayTitle,maxLines:1,overflow:TextOverflow.ellipsis)),
+        ]);
+        return SizedBox(width:tv?132:110,child:tv?TvFocusTile(onPressed:open,child:card):InkWell(onTap:open,borderRadius:BorderRadius.circular(10),child:card));
+      })),
+    ]);
+  }
+
   Widget _tvDetail(MediaTitle t) {
     final playable = t.streams.where(_tvPlayable).toList();
     final hasEpisodes = t.seasons.any((s) => s.episodes.any((e) => e.streams.any(_tvPlayable)));
@@ -342,6 +377,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 if (t.hasVariant('dub')) _tvPill('دوبله فارسی'),
                 TvFocusTile(onPressed: () => context.pop(), child: const SizedBox(width: 52, height: 50, child: Icon(Icons.arrow_back))),
               ]),
+              _relatedRail(_relatedTitles(t),tv:true),
             ]),
           ));
         }),
@@ -443,13 +479,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final countries = _names(_metadata['countries']??_metadata['country']??omdb['Country']);
     final cast = CataloguePerson.parse(_metadata['cast']??_metadata['actors']??omdb['Actors']);
     final qualities = allStreams.map((s)=>(s['quality_label']??s['quality']??'').toString()).where((s)=>s.isNotEmpty).toSet().join(' / ');
-    final relatedRaw = _metadata['related']??_metadata['similar'];
-    final related = <MediaTitle>[];
-    if(relatedRaw is List) {
-      for(final item in relatedRaw.whereType<Map>()) {
-        try { final title=MediaTitle.fromJson(Map<String,dynamic>.from(item)); if(FamilyMode.allows(title)&&title.slug!=null&&title.slug!=t.slug) related.add(title); } catch(_) {}
-      }
-    }
+    final related=_relatedTitles(t);
     final shownEpisodes = season?.episodes.where((e)=>_episodeVariant.isEmpty||e.streams.any((s)=>_hasVariant(s,_episodeVariant))).toList()??[];
     final tabs = <int,String>{0:'معرفی و عوامل',1:'پخش و دانلود',if(related.isNotEmpty)2:'عناوین مشابه'};
     return Scaffold(
@@ -541,7 +571,7 @@ class _DetailScreenState extends State<DetailScreen> {
           ],
           if(_section==2) ...[
             const SizedBox(height:16),
-            for(final item in related)ListTile(leading:CachedNetworkImage(imageUrl: item.posterUrl??'', memCacheWidth: 240, maxWidthDiskCache: 360,width:40,fit:BoxFit.cover,errorWidget:(_,__,___)=>const Icon(Icons.movie)),title:Text(item.displayTitle),onTap:()=>context.push('/detail/'+Uri.encodeComponent(item.slug!))),
+            _relatedRail(related,tv:false),
           ],
         ])),
       ]),

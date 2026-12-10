@@ -21,6 +21,7 @@ class _ImdbHubScreenState extends State<ImdbHubScreen> {
   String? _error;
   DateTime? _updated;
   List<Map<String,dynamic>> _rows = [];
+  String _calendarQuery='';
   @override
   void initState() { super.initState(); _tab=widget.initialTab.clamp(0,2).toInt(); _load(); }
 
@@ -66,6 +67,7 @@ class _ImdbHubScreenState extends State<ImdbHubScreen> {
   @override
   Widget build(BuildContext context) {
     const gold = Color(0xFFF5C518);
+    final rows=_tab==1&&_calendarQuery.trim().isNotEmpty?_rows.where((item)=>str(item['title']).toLowerCase().contains(_calendarQuery.trim().toLowerCase())).toList():_rows;
     return Scaffold(
       appBar: AppBar(title: const Text('مرکز سینمایی IMDb'), actions: [
         IconButton(tooltip: 'بروزرسانی', icon: const Icon(Icons.refresh), onPressed: () => _load(refresh: true)),
@@ -80,19 +82,23 @@ class _ImdbHubScreenState extends State<ImdbHubScreen> {
             _load();
           },
         )),
-        if (_tab == 1) const Text('تقویم اکران آمریکا'),
+        if (_tab == 1)...[
+          const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('تقویم اکران سینمایی آمریکا • تاریخ اکران، نه زمان افزودن به فیلم کیس',textAlign:TextAlign.center)),
+          Padding(padding:const EdgeInsets.all(12),child:TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'جستجو در تقویم اکران'),onChanged:(v)=>setState(()=>_calendarQuery=v))),
+          if(!_loading&&_error==null&&rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('عنوانی در تقویم یافت نشد')),
+        ],
         if (_updated != null) Padding(padding: const EdgeInsets.all(8), child: Text((_cached ? 'داده ذخیره‌شده' : 'آخرین دریافت') + ' • ' + _updated!.toLocal().toString().substring(0,16), style: const TextStyle(fontSize: 11))),
         if (_loading) const LinearProgressIndicator(),
         Expanded(child: _error != null && _rows.isEmpty
           ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_error!), TextButton(onPressed: () => _load(refresh: true), child: const Text('تلاش مجدد')), TextButton(onPressed: () => _copy(urls[_tab]), child: const Text('کپی لینک IMDb'))]))
-          : RefreshIndicator(onRefresh: () => _load(refresh: true), child: ListView.builder(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(12), itemCount: _rows.length, itemBuilder: (context, i) {
-            final item = _rows[i];
+          : RefreshIndicator(onRefresh: () => _load(refresh: true), child: ListView.builder(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(12), itemCount: rows.length, itemBuilder: (context, i) {
+            final item = rows[i];
             final name = item['title']?.toString() ?? '';
             final poster = item['image']?.toString() ?? '';
             final date = item['date']?.toString() ?? '';
             final details = [if (str(item['rating']).isNotEmpty) '★ ' + str(item['rating']), if (str(item['weekend']).isNotEmpty) 'فروش هفته: ' + str(item['weekend']), if (str(item['total']).isNotEmpty) 'فروش کل: ' + str(item['total']), if (date.isNotEmpty) date, if (str(item['source']).isNotEmpty) str(item['source'])];
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (_tab == 1 && (i == 0 || _rows[i-1]['date'] != item['date'])) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(date, style: const TextStyle(fontWeight: FontWeight.bold, color: gold))),
+              if (_tab == 1 && date.isNotEmpty && (i == 0 || rows[i-1]['date'] != item['date'])) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(date, style: const TextStyle(fontWeight: FontWeight.bold, color: gold))),
               Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(8), child: SizedBox(width: 76, height: 108, child: poster.isEmpty ? const Icon(Icons.movie_outlined) : CachedNetworkImage(imageUrl: poster, memCacheWidth: 240, maxWidthDiskCache: 360, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.movie_outlined)))),
                 const SizedBox(width: 12),

@@ -55,10 +55,13 @@ class TvShell extends StatelessWidget {
   );
 }
 
+class _TvMenuIntent extends Intent {const _TvMenuIntent();}
+
 class TvFocusTile extends StatefulWidget {
-  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false,this.enabled=true});
+  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false,this.enabled=true,this.onMenu});
   final Widget child;
   final VoidCallback onPressed;
+  final VoidCallback? onMenu;
   final ValueChanged<bool>? onFocus;
   final bool selected, autofocus,enlarge,enabled;
   final Color fill;
@@ -89,9 +92,9 @@ class _TvFocusTileState extends State<TvFocusTile> {
         if(Scrollable.maybeOf(context)!=null)Scrollable.ensureVisible(context,duration:FilmcaseLayout.motion(context,milliseconds:120),alignment:.5);
       }); else widget.onFocus?.call(false);
     },
-    shortcuts: const {SingleActivator(LogicalKeyboardKey.select): ActivateIntent(), SingleActivator(LogicalKeyboardKey.enter): ActivateIntent()},
-    actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { _activate(); return null; })},
-    child: GestureDetector(onTap: widget.enabled?_activate:null, child: AnimatedScale(scale:focused&&widget.enlarge?1.025:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
+    shortcuts: {const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),const SingleActivator(LogicalKeyboardKey.enter):const ActivateIntent(),if(widget.onMenu!=null)const SingleActivator(LogicalKeyboardKey.contextMenu):const _TvMenuIntent()},
+    actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { _activate(); return null; }),if(widget.onMenu!=null)_TvMenuIntent:CallbackAction<_TvMenuIntent>(onInvoke:(_){if(widget.enabled)widget.onMenu?.call();return null;})},
+    child: GestureDetector(onTap: widget.enabled?_activate:null,onLongPress:widget.enabled?widget.onMenu:null, child: AnimatedScale(scale:focused&&widget.enlarge?1.025:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
       duration: FilmcaseLayout.motion(context,milliseconds:120),
       decoration: BoxDecoration(color: focused || widget.selected ? const Color(0xFF22263B) : widget.fill, borderRadius: BorderRadius.circular(10), border: Border.all(color: focused ? const Color(0xFF9BA8FF) : Colors.transparent, width: 3)),
       child: widget.child,
@@ -192,9 +195,27 @@ class _TvCatalogState extends State<TvCatalog> {
       ]);
     });
   }
+  Future<void> quickMenu(MediaTitle t)async{
+    if(t.slug==null||!FamilyMode.allows(t))return;
+    final prefs=sl<SharedPreferences>();
+    final saved=(prefs.getStringList('filmcase_saved_titles')??[]).contains(t.slug);
+    final action=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:Text(t.displayTitle),content:SizedBox(width:360,child:Column(mainAxisSize:MainAxisSize.min,children:[
+      for(final entry in {'detail':'جزئیات عنوان','play':'انتخاب لینک پخش',if(!FamilyMode.enabled.value)'save':saved?'حذف از لیست تماشا':'افزودن به لیست تماشا'}.entries)
+        TvFocusTile(autofocus:entry.key=='detail',onPressed:()=>Navigator.pop(ctx,entry.key),child:Padding(padding:const EdgeInsets.all(14),child:Text(entry.value))),
+    ]))));
+    if(!mounted||!FamilyMode.allows(t))return;
+    if(action=='detail'){await open(t);return;}
+    if(action=='play'){await context.push(Uri(path:'/detail/'+Uri.encodeComponent(t.slug!),queryParameters:{'play':'1'}).toString());return;}
+    if(action=='save'&&!FamilyMode.enabled.value){
+      final values=(prefs.getStringList('filmcase_saved_titles')??[]).toSet();
+      if(!values.remove(t.slug!))values.add(t.slug!);
+      await prefs.setStringList('filmcase_saved_titles',values.toList());
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('لیست تماشا به‌روز شد')));
+    }
+  }
   Widget poster(MediaTitle t, {bool autofocus = false,FocusNode? focusNode}) => TvFocusTile(
     key:ValueKey(t.slug??t.id??t.displayTitle),focusNode:focusNode,enlarge:true,
-    autofocus: autofocus, onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
+    autofocus: autofocus, onMenu:()=>quickMenu(t),onPressed: () => open(t), onFocus: (focused) { if (focused && mounted && selected!=t && home) setState(() => selected = t); },
     child: Column(children: [
       Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Stack(fit:StackFit.expand,children:[
         CachedNetworkImage(imageUrl:t.posterUrl??'',memCacheWidth:480,maxWidthDiskCache:720,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF252525),child:Icon(Icons.movie_outlined))),
