@@ -108,6 +108,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
           const Padding(padding:EdgeInsets.only(bottom:10),child:Text('کتابخانه و حساب',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16))),
           Card(child:Column(children:[
+            _menu(Icons.calendar_month,'تقویم انتشار سریال‌ها','/calendar'),
             _menu(Icons.history,'تاریخچه و ادامه تماشا','/history'),
             const Divider(),
             _menu(Icons.bookmark_outline,'لیست تماشا','/watchlist'),

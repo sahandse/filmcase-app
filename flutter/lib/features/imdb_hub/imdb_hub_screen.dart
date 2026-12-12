@@ -74,6 +74,7 @@ class _ImdbHubScreenState extends State<ImdbHubScreen> {
         IconButton(tooltip: 'کپی لینک IMDb', icon: const Icon(Icons.link), onPressed: () => _copy(urls[_tab])),
       ]),
       body: Column(children: [
+        Padding(padding:const EdgeInsets.fromLTRB(12,8,12,0),child:OutlinedButton.icon(onPressed:()=>context.push('/calendar'),icon:const Icon(Icons.calendar_today),label:const Text('تقویم سریال‌های فیلم کیس'))),
         SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(12), child: SegmentedButton<int>(
           segments: const [ButtonSegment(value: 0, label: Text('فروش سینما'), icon: Icon(Icons.emoji_events_outlined)), ButtonSegment(value: 1, label: Text('اکران'), icon: Icon(Icons.calendar_month)), ButtonSegment(value: 2, label: Text('اخبار'), icon: Icon(Icons.newspaper))],
           selected: {_tab}, showSelectedIcon: false, onSelectionChanged: (v) {
