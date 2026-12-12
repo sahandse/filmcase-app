@@ -186,7 +186,7 @@ class _TvCatalogState extends State<TvCatalog> {
           final entry=entries[i];
           return SizedBox(width:216,child:TvFocusTile(onPressed:(){
             if(FamilyMode.enabled.value)return;
-            context.push(Uri(path:'/detail/'+Uri.encodeComponent(entry['slug'] as String),queryParameters:{'resume':entry['key'].toString()}).toString());
+            context.push(Uri(pathSegments:['','detail',entry['slug'] as String],queryParameters:{'resume':entry['key'].toString()}).toString());
           },child:Column(children:[
             Expanded(child:Stack(fit:StackFit.expand,children:[
               CachedNetworkImage(imageUrl:entry['poster']?.toString()??'',memCacheWidth:360,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF252525))),
@@ -210,7 +210,7 @@ class _TvCatalogState extends State<TvCatalog> {
     ]))));
     if(!mounted||!FamilyMode.allows(t))return;
     if(action=='detail'){await open(t);return;}
-    if(action=='play'){await context.push(Uri(path:'/detail/'+Uri.encodeComponent(t.slug!),queryParameters:{'play':'1'}).toString());return;}
+    if(action=='play'){await context.push(Uri(pathSegments:['','detail',t.slug!],queryParameters:{'play':'1'}).toString());return;}
     if(action=='save'&&!FamilyMode.enabled.value){
       final values=(prefs.getStringList('filmcase_saved_titles')??[]).toSet();
       if(!values.remove(t.slug!))values.add(t.slug!);

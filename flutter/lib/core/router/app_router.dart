@@ -15,6 +15,8 @@ import '../../features/home/home_screen.dart';
 import '../../features/history/history_screen.dart';
 import '../../features/imdb_hub/imdb_hub_screen.dart';
 import '../../features/calendar/release_calendar_screen.dart';
+import '../../features/updates/content_updates_screen.dart';
+import '../../features/library/personal_library_screen.dart';
 import '../../features/player/player_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/search/search_screen.dart';
@@ -33,7 +35,7 @@ final GoRouter appRouter = GoRouter(
     if (!FamilyMode.enabled.value) return null;
     final path = state.uri.path;
     if (path == '/player' && !FamilyMode.canPlay(state.uri.queryParameters['url'])) return '/home';
-    if (const ['/downloads', '/history', '/watchlist', '/imdb', '/calendar', '/sync', '/auth', '/device-link', '/settings', '/profile'].contains(path)) return '/family';
+    if (const ['/downloads', '/history', '/watchlist', '/imdb', '/calendar', '/updates', '/library', '/sync', '/auth', '/device-link', '/settings', '/profile'].contains(path)) return '/family';
     return null;
   },
   routes: [
@@ -54,6 +56,8 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
+    GoRoute(path: '/updates', builder: (_, __) => const ContentUpdatesScreen()),
+    GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryScreen()),
     GoRoute(path: '/calendar', builder: (_, __) => const ReleaseCalendarScreen()),
     GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, state) => ImdbHubScreen(initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
     GoRoute(path: '/sync', name: NavRoutes.sync, builder: (_, __) => const SyncScreen()),

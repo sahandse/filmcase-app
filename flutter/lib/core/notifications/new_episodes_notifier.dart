@@ -67,7 +67,7 @@ void newEpisodesCallbackDispatcher() {
       if (fresh.isEmpty) return true;
 
       await prefs.reload();
-      if (prefs.getBool('filmcase_family_mode') ?? false) return true;
+      if ((prefs.getBool('filmcase_family_mode') ?? false) || !(prefs.getBool(_prefKeyToggle) ?? true)) return true;
       await _showNotification(fresh);
     } catch (_) {
       // retry not critical

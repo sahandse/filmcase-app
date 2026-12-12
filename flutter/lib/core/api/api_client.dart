@@ -59,10 +59,7 @@ class ApiClient {
       );
       final elapsed = DateTime.now().millisecondsSinceEpoch - start;
       final body = response.data ?? '';
-      String pretty = body;
-      try {
-        pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(body));
-      } catch (_) {}
+      final pretty = body.length <= 32768 ? body : '';
       result = RawApiResponse(
         endpoint: endpointKey,
         requestUrl: response.requestOptions.uri.toString(),
@@ -114,8 +111,8 @@ class ApiClient {
     if (Uri.parse(fullUrl).path.contains('/auth/') || Uri.parse(fullUrl).path.contains('/sync')) return result;
     final current = Map<String, RawApiResponse>.from(rawResponses.value);
     current.remove(endpointKey);
-    current[endpointKey] = result;
-    while (current.length > 12) {
+    if(result.rawBody.length<=32768)current[endpointKey] = result;
+    while (current.length > 6) {
       current.remove(current.keys.first);
     }
     rawResponses.value = current;
@@ -142,10 +139,7 @@ class ApiClient {
       );
       final elapsed = DateTime.now().millisecondsSinceEpoch - start;
       final rawBody = response.data ?? '';
-      String pretty = rawBody;
-      try {
-        pretty = const JsonEncoder.withIndent('  ').convert(jsonDecode(rawBody));
-      } catch (_) {}
+      final pretty = rawBody.length <= 32768 ? rawBody : '';
       result = RawApiResponse(
         endpoint: endpointKey,
         requestUrl: response.requestOptions.uri.toString(),
@@ -197,8 +191,8 @@ class ApiClient {
     if (Uri.parse(fullUrl).path.contains('/auth/') || Uri.parse(fullUrl).path.contains('/sync')) return result;
     final current = Map<String, RawApiResponse>.from(rawResponses.value);
     current.remove(endpointKey);
-    current[endpointKey] = result;
-    while (current.length > 12) {
+    if(result.rawBody.length<=32768)current[endpointKey] = result;
+    while (current.length > 6) {
       current.remove(current.keys.first);
     }
     rawResponses.value = current;
