@@ -1,4 +1,5 @@
 import '../../core/ui/poster_badges.dart';
+import '../../core/search/catalogue_search.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -31,7 +32,9 @@ class _SearchScreenState extends State<SearchScreen> {
   List<String> _recent = [];
   String _type = '', _preset = '', _audio='', _country='';
   bool _filtersExpanded = false;
-  String? _genre, _error, _next;
+  final Set<String> _genres={};
+  String? _error, _next;
+  double _minRating=0;
   int _year = 0;
   bool _loading = false, _more = false, _searched = false;
   static const _historyKey = 'filmcase_search_history';
@@ -73,7 +76,7 @@ class _SearchScreenState extends State<SearchScreen> {
       _searched = false;
       _next = null;
       _results = [];
-      _genre = null;
+      _genres.clear();
     });
     if (value.trim().length >= 2) {
       _timer = Timer(const Duration(milliseconds: 450), () {
@@ -90,7 +93,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _search({bool append = false, bool record = false}) async {
     _timer?.cancel();
-    final q = _controller.text.trim();
+    final q = normalizeCatalogueQuery(_controller.text);
     if (q.length < 2 || (append && (_next == null || _more || _loading))) return;
     final generation = append ? _generation : ++_generation;
     final next = _next;
@@ -103,7 +106,7 @@ class _SearchScreenState extends State<SearchScreen> {
         _more = false;
         _next = null;
         _results = [];
-        _genre = null;
+        _genres.clear();
       }
     });
     try {
@@ -127,7 +130,9 @@ class _SearchScreenState extends State<SearchScreen> {
       }
       if (following == next || (append && merged.length == _results.length)) following = null;
       setState(() {
-        _results = merged.values.toList();
+        final candidates=merged.values.toList();
+        final indexed=candidates.asMap().entries.toList()..sort((a,b){final order=catalogueSearchRank(b.value,q).compareTo(catalogueSearchRank(a.value,q));return order==0?a.key.compareTo(b.key):order;});
+        _results=indexed.map((e)=>e.value).toList();
         _next = following;
         _loading = false;
         _more = false;
@@ -151,7 +156,9 @@ class _SearchScreenState extends State<SearchScreen> {
     if(_audio.isNotEmpty&&!t.hasVariant(_audio))return false;
     if(_country.isNotEmpty&&!t.countries.contains(_country))return false;
     if (_year > 0 && (t.year ?? 0) < _year) return false;
-    if (_genre != null && !t.genres.any((g) => g.name == _genre)) return false;
+    if(!matchesCatalogueGenres(t,_genres))return false;
+    if(_minRating>0&&(t.rating??0)<_minRating)return false;
+    if(isImdbQuery(_controller.text)&&t.imdbId!=null&&normalizeCatalogueQuery(t.imdbId!)!=normalizeCatalogueQuery(_controller.text))return false;
     if (_preset == 'rating' && (t.rating ?? 0) < 8) return false;
     if (_preset == 'recent' && (t.year ?? 0) < DateTime.now().year - 3) return false;
     return true;
@@ -181,9 +188,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final visible = _visible;
     final genres = _results.where(FamilyMode.allows).expand((t) => t.genres).map((g) => g.name).where((g) => g.isNotEmpty).toSet().take(12).toList();
     final countries=_results.where(FamilyMode.allows).expand((t)=>t.countries).toSet().toList()..sort();
-    final hasFilters=_preset.isNotEmpty||_year>0||_genre!=null||_audio.isNotEmpty||_country.isNotEmpty;
+    final hasFilters=_preset.isNotEmpty||_year>0||_genres.isNotEmpty||_minRating>0||_audio.isNotEmpty||_country.isNotEmpty;
     final query = _controller.text.trim();
-    final suggestions = (FamilyMode.enabled.value?const <String>[]:_recent).where((s) => query.isNotEmpty && s != query && s.toLowerCase().contains(query.toLowerCase())).take(4).toList();
+    final suggestions = (FamilyMode.enabled.value?const <String>[]:_recent).where((s) => query.isNotEmpty && s != query && normalizeCatalogueQuery(s).contains(normalizeCatalogueQuery(query))).take(4).toList();
     final width = MediaQuery.sizeOf(context).width;
     final columns = FilmcaseLayout.posterColumns(width);
     return Scaffold(
@@ -193,7 +200,7 @@ class _SearchScreenState extends State<SearchScreen> {
           controller: _controller,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'نام فارسی یا انگلیسی فیلم و سریال...',
+            hintText: 'نام فارسی، انگلیسی یا IMDb ID',
             prefixIcon: const Icon(Icons.search, color: AppColors.primary),
             suffixIcon: query.isEmpty ? null : IconButton(icon: const Icon(Icons.close), tooltip: 'پاک کردن', onPressed: () {
               _controller.clear(); _changed('');
@@ -216,12 +223,13 @@ class _SearchScreenState extends State<SearchScreen> {
           if(countries.isNotEmpty)_chips([ChoiceChip(label:const Text('همه کشورها'),selected:_country.isEmpty,onSelected:(_)=>setState(()=>_country='')),for(final c in countries)ChoiceChip(label:Text(c),selected:_country==c,onSelected:(_)=>setState(()=>_country=c))]),
           _chips([for (final year in [0,DateTime.now().year-1,2020,2010])
             ChoiceChip(label: Text(year == 0 ? 'همه سال‌ها' : '$year+'), selected: _year == year, onSelected: (_) => setState(() => _year = year))]),
+          _chips([for(final score in [0.0,5.0,6.0,7.0,8.0,9.0])ChoiceChip(label:Text(score==0?'همه امتیازها':'امتیاز '+score.toStringAsFixed(0)+'+'),selected:_minRating==score,onSelected:(_)=>setState(()=>_minRating=score))]),
           if (genres.isNotEmpty) _chips([
-            ChoiceChip(label: const Text('همه ژانرها'), selected: _genre == null, onSelected: (_) => setState(() => _genre = null)),
-            for (final genre in genres) ChoiceChip(label: Text(genre), selected: _genre == genre, onSelected: (_) => setState(() => _genre = genre)),
+            ChoiceChip(label: const Text('همه ژانرها'), selected: _genres.isEmpty, onSelected: (_) => setState(()=>_genres.clear())),
+            for (final genre in genres) FilterChip(label: Text(genre), selected: _genres.contains(genre), onSelected: (v) => setState((){if(v){_genres.add(genre);}else{_genres.remove(genre);}})),
           ]),
         ],
-        if(hasFilters)Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Row(children:[const Expanded(child:Text('فیلتر روی نتایج دریافت‌شده',style:TextStyle(color:AppColors.muted,fontSize:11))),TextButton(onPressed:()=>setState((){_preset='';_year=0;_genre=null;_audio='';_country='';}),child:const Text('حذف فیلترها'))])),
+        if(hasFilters)Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Row(children:[const Expanded(child:Text('فیلتر روی نتایج دریافت‌شده',style:TextStyle(color:AppColors.muted,fontSize:11))),TextButton(onPressed:()=>setState((){_preset='';_year=0;_genres.clear();_minRating=0;_audio='';_country='';}),child:const Text('حذف فیلترها'))])),
         Expanded(child: _loading ? const FilmcaseLoading() : _error != null && _results.isEmpty
           ? FilmcaseRetry(onRetry:()=>_search(),title:'دریافت نتایج ناموفق بود')
           : query.isEmpty || query.length < 2
