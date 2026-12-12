@@ -28,9 +28,12 @@ class _HomeScreenState extends State<HomeScreen> {
   HomeFeed? _feed;
   String? _error;
   bool _loading = true;
-  String _variant = '';
+  String _variant = '', _genre='';
+  int _year=0;
   bool _matches(MediaTitle t) {
     if (!FamilyMode.allows(t)) return false;
+    if(_genre.isNotEmpty&&!t.genres.any((g)=>g.name==_genre))return false;
+    if(_year>0&&t.year!=_year)return false;
     if (_variant.isEmpty) return true;
     return t.hasVariant(_variant);
   }
@@ -102,8 +105,12 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
     final feed = _feed;
+    final available=[...(feed?.banners??const <MediaTitle>[]),...((feed?.sections??const <HomeSection>[]).expand((s)=>s.items))].where(FamilyMode.allows).toList();
+    final genres=available.expand((t)=>t.genres).map((g)=>g.name).where((g)=>g.isNotEmpty).toSet().toList()..sort();
+    final years=available.map((t)=>t.year).whereType<int>().toSet().toList()..sort((a,b)=>b.compareTo(a));
+    final updated=recentlyUpdatedTitles(available.where(_matches));
     final banners = (feed?.banners ?? const <MediaTitle>[]).where(_matches).toList();
-    final sections = (feed?.sections ?? const <HomeSection>[]).map((s) => HomeSection(title: s.title, type: s.type, items: s.items.where(_matches).toList())).where((s) => s.items.isNotEmpty).toList();
+    final sections = (feed?.sections ?? const <HomeSection>[]).map((s) => HomeSection(title: s.title, type: s.type, items: catalogueUpdatedFirst(s.items.where(_matches)))).where((s) => s.items.isNotEmpty).toList();
     final ranked = <String, MediaTitle>{};
     for (final item in [...banners, ...sections.expand((s) => s.items)]) {
       if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
@@ -139,6 +146,19 @@ class _HomeScreenState extends State<HomeScreen> {
               for(final entry in const {'':'همه آثار','dub':'دوبله فارسی','sub':'زیرنویس فارسی'}.entries)
                 Padding(padding:const EdgeInsetsDirectional.only(end:8),child:ChoiceChip(label:Text(entry.value),selected:_variant==entry.key,onSelected:(_)=>setState(()=>_variant=entry.key))),
             ]))),
+            if(genres.isNotEmpty)SliverToBoxAdapter(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text('ژانرها',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800))),
+              SizedBox(height:52,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
+                for(final g in ['',...genres])Padding(padding:const EdgeInsetsDirectional.only(end:8),child:ChoiceChip(label:Text(g.isEmpty?'همه ژانرها':g),selected:_genre==g,onSelected:(_)=>setState(()=>_genre=g))),
+              ])),
+            ])),
+            if(years.isNotEmpty)SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:6),child:Row(children:[
+              const Icon(Icons.calendar_today_outlined,size:18,color:AppColors.primary),const SizedBox(width:8),
+              const Text('سال انتشار'),const Spacer(),
+              DropdownButton<int>(value:years.contains(_year)?_year:0,items:[const DropdownMenuItem(value:0,child:Text('همه سال‌ها')),for(final y in years)DropdownMenuItem(value:y,child:Text(y.toString()))],onChanged:(v)=>setState(()=>_year=v??0)),
+              if(_genre.isNotEmpty||_year>0||_variant.isNotEmpty)IconButton(tooltip:'پاک کردن فیلترها',onPressed:()=>setState((){_genre='';_year=0;_variant='';}),icon:const Icon(Icons.clear)),
+            ]))),
+            if(updated.isNotEmpty)SliverToBoxAdapter(child:_Section(title:'آخرین بروزرسانی‌ها',items:updated)),
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: _CinemaHub()),
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
             if (top.length >= 3)

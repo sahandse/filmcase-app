@@ -118,6 +118,8 @@ class _TvCatalogState extends State<TvCatalog> {
   String? error, next;
   String query = '', sort = 'updated', variant = '', age = '', country = '';
   bool numeric = false, shift = false, showFilters=false;
+  int releaseYear=0;
+  String homeGenre='';
   double minRating = 0;
   Genre? genre;
   List<Genre> genres = [];
@@ -226,8 +228,9 @@ class _TvCatalogState extends State<TvCatalog> {
       if(t.year!=null||t.genres.isNotEmpty)Text([if(t.year!=null)t.year.toString(),if(t.genres.isNotEmpty)t.genres.first.name].join(' • '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:Colors.white60)),
     ]),
   );
+  bool homeMatches(MediaTitle t)=>FamilyMode.allows(t)&&(homeGenre.isEmpty||t.genres.any((g)=>g.name==homeGenre))&&(releaseYear==0||t.year==releaseYear);
   Widget hero(double height) {
-    final t = selected!=null&&FamilyMode.allows(selected!)?selected:null;
+    final t = selected!=null&&homeMatches(selected!)?selected:null;
     if (t == null) return SizedBox(height: height);
     return SizedBox(height: height, child: Stack(fit: StackFit.expand, children: [
       CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', memCacheWidth: 1440, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox()),
@@ -330,6 +333,11 @@ class _TvCatalogState extends State<TvCatalog> {
     final columns = box.maxWidth < 680 ? 4 : box.maxWidth < 1050 ? 5 : box.maxWidth < 1550 ? 6 : 8;
     final cardWidth = ((box.maxWidth - 32 - (columns - 1) * 12) / columns).clamp(60.0, 260.0).toDouble();
     final cardHeight = cardWidth * 1.5 + 58;
+    final homeItems=items.where(FamilyMode.allows).toList();
+    final homeGenres={'':'همه ژانرها',for(final t in homeItems)for(final g in t.genres)if(g.name.isNotEmpty)g.name:g.name};
+    final years=homeItems.map((t)=>t.year).whereType<int>().toSet().toList()..sort((a,b)=>b.compareTo(a));
+    final updated=recentlyUpdatedTitles(homeItems.where(homeMatches));
+    final homeSections=[if(updated.isNotEmpty)HomeSection(title:'آخرین بروزرسانی‌ها',items:updated),...sections.map((s)=>HomeSection(title:s.title,items:catalogueUpdatedFirst(s.items.where(homeMatches)))).where((s)=>s.items.isNotEmpty)];
     return Column(children: [
       if (widget.search) Padding(padding: const EdgeInsets.all(14), child: Row(children: [
         Expanded(child: OutlinedButton.icon(focusNode: queryFocus, onPressed: () => setState(() => keyboard = !keyboard), icon: const Icon(Icons.search), label: Text(query.isEmpty ? 'جستجو...' : query, maxLines: 1, overflow: TextOverflow.ellipsis))),
@@ -341,11 +349,17 @@ class _TvCatalogState extends State<TvCatalog> {
       if (error != null) Padding(padding:const EdgeInsets.all(8),child:TvFocusTile(onPressed:()=>load(),child:const Padding(padding:EdgeInsets.all(10),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined),SizedBox(width:8),Text('دریافت اطلاعات ناموفق بود — تلاش مجدد')])))),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
         hero((box.maxHeight * .42).clamp(120.0, 480.0).toDouble()),
+        if(homeItems.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:6),child:Row(children:[
+          TvFocusTile(onPressed:()=>pickFilter('ژانر',homeGenres,homeGenre,(v)=>setState(()=>homeGenre=v)),child:Padding(padding:const EdgeInsets.all(8),child:Text(homeGenre.isEmpty?'همه ژانرها':homeGenre))),
+          const SizedBox(width:8),
+          TvFocusTile(onPressed:()=>pickFilter('سال انتشار',{'0':'همه سال‌ها',for(final y in years)y.toString():y.toString()},releaseYear.toString(),(v)=>setState(()=>releaseYear=int.tryParse(v)??0)),child:Padding(padding:const EdgeInsets.all(8),child:Text(releaseYear==0?'همه سال‌ها':releaseYear.toString()))),
+          if(homeGenre.isNotEmpty||releaseYear>0)TvFocusTile(onPressed:()=>setState((){homeGenre='';releaseYear=0;}),child:const Padding(padding:EdgeInsets.all(8),child:Text('حذف فیلترها'))),
+        ])),
         continueRail(),
-        for (final section in sections.where((s)=>s.items.any(FamilyMode.allows))) ...[
+        for (final section in homeSections) ...[
           Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(section.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-          SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.where(FamilyMode.allows).length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items.where(FamilyMode.allows).elementAt(i), autofocus: section == sections.first && i == 0)))),
-          if (section == sections.first) const FilmcaseHomeAd(tv: true),
+          SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.where(FamilyMode.allows).length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items.where(FamilyMode.allows).elementAt(i), autofocus: section == homeSections.first && i == 0)))),
+          if (section == homeSections.first) const FilmcaseHomeAd(tv: true),
         ],
       ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search,focusNode:i==0?firstResultFocus:null))),
       if (widget.search && keyboard) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: keys()),

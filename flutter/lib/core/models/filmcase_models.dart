@@ -194,6 +194,7 @@ class MediaTitle {
     this.imdbRating,
     this.imdbId,
     this.year,
+    this.updatedAt,
     this.genres = const [],
     this.overview,
     this.runtime,
@@ -216,6 +217,7 @@ class MediaTitle {
   final double? rating, imdbRating;
   final String? imdbId;
   final int? year;
+  final DateTime? updatedAt;
   final List<Genre> genres;
   final String? overview;
   final int? runtime;
@@ -278,6 +280,7 @@ class MediaTitle {
       rating: imdb ?? _validRating(json['score']) ?? _validRating(json['rating']) ?? _validRating(json['vote_average']),
       year: _parseYear(json['year']?.toString()) ?? _parseYear(omdb['Year']?.toString()) ??
           _parseYear(json['release_date']?.toString()) ?? _parseYear(json['first_air_date']?.toString()),
+      updatedAt: latestCatalogueUpdate([json['updated_at'],json['updatedAt'],json['last_updated_at'],json['content_updated_at'],json['last_episode_at']]),
       genres: genres,
       overview: json['synopsis']?.toString() ??
           json['overview']?.toString() ??
@@ -343,6 +346,39 @@ class MediaTitle {
     for(final item in out){if(isHlsMedia(item))item['downloadable']=false;}
     return out;
   }
+}
+
+DateTime? latestCatalogueUpdate(Iterable<dynamic> values){
+  DateTime? latest;
+  for(final value in values){
+    if(value is! String)continue;
+    final date=DateTime.tryParse(value.trim());
+    if(date==null||date.year<1900||date.year>2200)continue;
+    if(latest==null||date.isAfter(latest))latest=date;
+  }
+  return latest;
+}
+
+/// Newest actual updates first; preserve backend order for ties and missing dates.
+List<MediaTitle> catalogueUpdatedFirst(Iterable<MediaTitle> source){
+  final indexed=source.toList().asMap().entries.toList();
+  indexed.sort((a,b){
+    final x=a.value.updatedAt,y=b.value.updatedAt;
+    if(x!=null&&y==null)return -1;
+    if(x==null&&y!=null)return 1;
+    final order=x!=null&&y!=null?y.compareTo(x):0;
+    return order==0?a.key.compareTo(b.key):order;
+  });
+  return indexed.map((e)=>e.value).toList();
+}
+List<MediaTitle> recentlyUpdatedTitles(Iterable<MediaTitle> source,{int limit=20}){
+  final unique=<String,MediaTitle>{};
+  for(final title in catalogueUpdatedFirst(source)){
+    final key=title.slug??title.id?.toString();
+    if(key==null||key.isEmpty||title.updatedAt==null)continue;
+    unique.putIfAbsent(key,()=>title);
+  }
+  return unique.values.take(limit).toList();
 }
 
 class HomeSection {

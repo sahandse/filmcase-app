@@ -31,7 +31,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   List<MediaTitle> _items = [];
   List<Genre> _genres = [];
   Genre? _genre;
-  String _audio = '', _sort = '', _country = '';
+  String _audio = '', _sort = 'updated', _country = '';
   Set<String> _saved = {};
   Future<void> _readSaved() async {final prefs=sl<SharedPreferences>();if(mounted)setState(()=>_saved=(prefs.getStringList('filmcase_saved_titles')??[]).toSet());}
   Future<void> _bookmark(MediaTitle title) async {
@@ -179,6 +179,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   List<MediaTitle> get _visible {
     final items = _items.where((t) => FamilyMode.allows(t) && (_country.isEmpty || t.countries.contains(_country)) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)&&(_minYear==0||(t.year??0)>=_minYear)&&(_audio.isEmpty||t.hasVariant(_audio))).toList();
+    if(_sort=='updated')return catalogueUpdatedFirst(items);
     if (_sort == 'year') items.sort((a,b) => (b.year ?? 0).compareTo(a.year ?? 0));
     if (_sort == 'title') items.sort((a,b) => a.displayTitle.compareTo(b.displayTitle));
     return items;
