@@ -119,7 +119,8 @@ class _TvCatalogState extends State<TvCatalog> {
   String query = '', sort = 'updated', variant = '', age = '', country = '';
   bool numeric = false, shift = false, showFilters=false;
   int releaseYear=0;
-  String homeGenre='';
+  List<MediaTitle> featured=[];
+  int featuredIndex=0;
   double minRating = 0;
   Genre? genre;
   List<Genre> genres = [];
@@ -145,9 +146,11 @@ class _TvCatalogState extends State<TvCatalog> {
       if (!mounted || gen != generation) return;
       if (home) {
         final feed = HomeFeed.fromJson(decoded);
-        final groups = [if (feed.banners.isNotEmpty) HomeSection(title: 'پیشنهادی', items: feed.banners), ...feed.sections];
+        featured=feed.banners.where(FamilyMode.allows).where((t)=>t.slug!=null&&t.posterUrl?.isNotEmpty==true).toList();
+        featuredIndex=0;
+        final groups = feed.sections;
         sections = groups.map((s) => HomeSection(title: s.title, items: s.items.where(FamilyMode.allows).toList())).where((s) => s.items.isNotEmpty).toList();
-        items = sections.expand((s) => s.items).toList();
+        items = [...featured,...sections.expand((s) => s.items)];
       } else {
         final page = PaginatedTitles.fromJson(decoded);
         final unique = <String,MediaTitle>{if (append) for (final t in items) (t.slug ?? t.displayTitle): t, for (final t in page.items.where(FamilyMode.allows)) (t.slug ?? t.displayTitle): t};
@@ -228,12 +231,13 @@ class _TvCatalogState extends State<TvCatalog> {
       if(t.year!=null||t.genres.isNotEmpty)Text([if(t.year!=null)t.year.toString(),if(t.genres.isNotEmpty)t.genres.first.name].join(' • '),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:Colors.white60)),
     ]),
   );
-  bool homeMatches(MediaTitle t)=>FamilyMode.allows(t)&&(homeGenre.isEmpty||t.genres.any((g)=>g.name==homeGenre))&&(releaseYear==0||t.year==releaseYear);
+  bool homeMatches(MediaTitle t)=>FamilyMode.allows(t)&&(releaseYear==0||t.year==releaseYear);
   Widget hero(double height) {
-    final t = selected!=null&&homeMatches(selected!)?selected:null;
-    if (t == null) return SizedBox(height: height);
+    final safe=featured.where(FamilyMode.allows).toList();
+    final t=safe.isEmpty?null:safe[featuredIndex%safe.length];
+    if (t == null) return const SizedBox.shrink();
     return SizedBox(height: height, child: Stack(fit: StackFit.expand, children: [
-      CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', memCacheWidth: 1440, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox()),
+      CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 900, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox()),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xFF181818), Color(0xDD181818), Color(0x33181818)]))),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xFF181818)]))),
       Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .53, child: Padding(padding: EdgeInsets.all(height<210?10:22), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -245,6 +249,7 @@ class _TvCatalogState extends State<TvCatalog> {
         if(height>=180) Flexible(child:Text(t.overview ?? '', maxLines: height<240?2:3, overflow: TextOverflow.ellipsis)),
         if(height>=250&&t.slug!=null)Padding(padding:const EdgeInsets.only(top:6),child:TvFocusTile(onPressed:()=>open(t),child:const Padding(padding:EdgeInsets.symmetric(horizontal:14,vertical:5),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.info_outline,size:18),SizedBox(width:8),Text('جزئیات و تماشا')])))),
       ])))),
+      if(safe.length>1)Positioned(left:12,bottom:8,child:Row(children:[TvFocusTile(onPressed:()=>setState(()=>featuredIndex=(featuredIndex-1+safe.length)%safe.length),child:const Padding(padding:EdgeInsets.all(8),child:Icon(Icons.chevron_right))),Text('${featuredIndex%safe.length+1} / ${safe.length}'),TvFocusTile(onPressed:()=>setState(()=>featuredIndex=(featuredIndex+1)%safe.length),child:const Padding(padding:EdgeInsets.all(8),child:Icon(Icons.chevron_left)))])),
     ]));
   }
   Future<void> loadGenres() async {
@@ -334,10 +339,10 @@ class _TvCatalogState extends State<TvCatalog> {
     final cardWidth = ((box.maxWidth - 32 - (columns - 1) * 12) / columns).clamp(60.0, 260.0).toDouble();
     final cardHeight = cardWidth * 1.5 + 58;
     final homeItems=items.where(FamilyMode.allows).toList();
-    final homeGenres={'':'همه ژانرها',for(final t in homeItems)for(final g in t.genres)if(g.name.isNotEmpty)g.name:g.name};
+    final genreSections=homeGenreSections(homeItems.where(homeMatches));
     final years=homeItems.map((t)=>t.year).whereType<int>().toSet().toList()..sort((a,b)=>b.compareTo(a));
     final updated=recentlyUpdatedTitles(homeItems.where(homeMatches));
-    final homeSections=[if(updated.isNotEmpty)HomeSection(title:'آخرین بروزرسانی‌ها',items:updated),...sections.map((s)=>HomeSection(title:s.title,items:catalogueUpdatedFirst(s.items.where(homeMatches)))).where((s)=>s.items.isNotEmpty)];
+    final homeSections=[if(updated.isNotEmpty)HomeSection(title:'آخرین بروزرسانی‌ها',items:updated),...sections.map((s)=>HomeSection(title:s.title,items:catalogueUpdatedFirst(s.items.where(homeMatches)))).where((s)=>s.items.isNotEmpty),...genreSections.where((g)=>!sections.any((s)=>s.title.trim()==g.title))];
     return Column(children: [
       if (widget.search) Padding(padding: const EdgeInsets.all(14), child: Row(children: [
         Expanded(child: OutlinedButton.icon(focusNode: queryFocus, onPressed: () => setState(() => keyboard = !keyboard), icon: const Icon(Icons.search), label: Text(query.isEmpty ? 'جستجو...' : query, maxLines: 1, overflow: TextOverflow.ellipsis))),
@@ -350,10 +355,9 @@ class _TvCatalogState extends State<TvCatalog> {
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
         hero((box.maxHeight * .42).clamp(120.0, 480.0).toDouble()),
         if(homeItems.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:6),child:Row(children:[
-          TvFocusTile(onPressed:()=>pickFilter('ژانر',homeGenres,homeGenre,(v)=>setState(()=>homeGenre=v)),child:Padding(padding:const EdgeInsets.all(8),child:Text(homeGenre.isEmpty?'همه ژانرها':homeGenre))),
           const SizedBox(width:8),
           TvFocusTile(onPressed:()=>pickFilter('سال انتشار',{'0':'همه سال‌ها',for(final y in years)y.toString():y.toString()},releaseYear.toString(),(v)=>setState(()=>releaseYear=int.tryParse(v)??0)),child:Padding(padding:const EdgeInsets.all(8),child:Text(releaseYear==0?'همه سال‌ها':releaseYear.toString()))),
-          if(homeGenre.isNotEmpty||releaseYear>0)TvFocusTile(onPressed:()=>setState((){homeGenre='';releaseYear=0;}),child:const Padding(padding:EdgeInsets.all(8),child:Text('حذف فیلترها'))),
+          if(releaseYear>0)TvFocusTile(onPressed:()=>setState((){releaseYear=0;}),child:const Padding(padding:EdgeInsets.all(8),child:Text('حذف فیلترها'))),
         ])),
         continueRail(),
         for (final section in homeSections) ...[

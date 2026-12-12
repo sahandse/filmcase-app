@@ -403,6 +403,19 @@ class HomeSection {
   }
 }
 
+List<HomeSection> homeGenreSections(Iterable<MediaTitle> source){
+  final groups=<String,Map<String,MediaTitle>>{};
+  for(final title in catalogueUpdatedFirst(source)){
+    final key=title.slug??title.id?.toString();
+    if(key==null||key.isEmpty)continue;
+    for(final genre in title.genres){
+      final name=genre.name.trim();
+      if(name.isEmpty)continue;
+      groups.putIfAbsent(name,()=>{}).putIfAbsent(key,()=>title);
+    }
+  }
+  return groups.entries.map((e)=>HomeSection(title:e.key,type:'genre',items:e.value.values.take(20).toList())).toList();
+}
 class HomeFeed {
   HomeFeed({this.banners = const [], this.sections = const [], this.raw});
   final List<MediaTitle> banners;
@@ -410,8 +423,10 @@ class HomeFeed {
   final Map<String, dynamic>? raw;
 
   static const Map<String, String> _knownSectionTitles = {
-    'movies': 'فیلم‌ها',
-    'series': 'سریال‌ها',
+    'movies': 'جدیدترین فیلم‌ها',
+    'series': 'جدیدترین سریال‌ها',
+    'latest_movies':'جدیدترین فیلم‌ها',
+    'latest_series':'جدیدترین سریال‌ها',
     'dubbed': 'دوبله فارسی',
     'subtitled': 'زیرنویس فارسی',
     'top_rated': 'برترین‌ها',
@@ -445,7 +460,7 @@ class HomeFeed {
     // If API returns top-level lists keyed by category (e.g. movies, series, dubbed, subtitled, top_rated)
     if (sections.isEmpty) {
       for (final entry in map.entries) {
-        if (entry.key == 'genres' || entry.key == 'latest_episodes') continue;
+        if (const ['genres','latest_episodes','banners','slider','featured','spotlight'].contains(entry.key)) continue;
         if (entry.value is List) {
           final items = <MediaTitle>[];
           for (final it in entry.value as List) {
