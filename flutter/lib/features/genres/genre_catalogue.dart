@@ -23,7 +23,12 @@ class GenreCatalogue {
   Future<PaginatedTitles> page(Genre genre,{String type='',String? next}) async {
     final res=next==null?await api.getRaw(ApiConstants.endpointTitles,queryParams:{'genre':key(genre),'sort':'updated',if(type.isNotEmpty)'type':type}):await api.getRaw(next);
     if(!res.isSuccessful)throw StateError('titles');
-    return PaginatedTitles.fromJson(jsonDecode(res.rawBody));
+    final page=PaginatedTitles.fromJson(jsonDecode(res.rawBody));
+    if(page.nextPageUrl==null&&page.page!=null&&page.lastPage!=null&&page.page!<page.lastPage!){
+      final url=Uri.parse(ApiConstants.baseApiUrl+'/titles').replace(queryParameters:{'genre':key(genre),'sort':'updated',if(type.isNotEmpty)'type':type,'page':(page.page!+1).toString()});
+      return PaginatedTitles(items:page.items,nextPageUrl:url.toString(),page:page.page,total:page.total,lastPage:page.lastPage);
+    }
+    return page;
   }
   static String? nextUrl(String? raw){
     if(raw==null||raw.isEmpty)return null;

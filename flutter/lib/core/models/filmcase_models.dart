@@ -1,3 +1,5 @@
+int? catalogueInt(dynamic value)=>int.tryParse(value?.toString()??'')??(value is num&&value.isFinite&&value==value.roundToDouble()?value.toInt():null);
+
 String mediaQualityLabel(Map<String,dynamic> s){
   final raw=(s['quality_label']??s['quality']??'').toString().trim();
   return raw.isEmpty||raw.toUpperCase()=='N/A'?'اصلی':raw;
@@ -91,7 +93,7 @@ class Genre {
   final String? slug;
 
   factory Genre.fromJson(Map<String, dynamic> json) => Genre(
-        id: (json['id'] as num?)?.toInt() ?? 0,
+        id: catalogueInt(json['id']) ?? 0,
         name: (json['name'] ?? json['title'] ?? '').toString(),
         slug: json['slug']?.toString(),
       );
@@ -127,8 +129,8 @@ class MediaEpisode {
   }
 
   factory MediaEpisode.fromJson(Map<String, dynamic> json) => MediaEpisode(
-        id: (json['id'] as num?)?.toInt() ?? 0,
-        number: (json['number'] as num?)?.toInt(),
+        id: catalogueInt(json['id']) ?? 0,
+        number: catalogueInt(json['number']),
         label: json['label']?.toString(),
         name: json['name']?.toString(),
         stillUrl: json['still_url']?.toString(),
@@ -170,10 +172,10 @@ class MediaSeason {
       }
     }
     return MediaSeason(
-      id: (json['id'] as num?)?.toInt() ?? 0,
-      number: (json['number'] as num?)?.toInt(),
+      id: catalogueInt(json['id']) ?? 0,
+      number: catalogueInt(json['number']),
       name: json['name']?.toString(),
-      year: (json['year'] as num?)?.toInt(),
+      year: catalogueInt(json['year']),
       episodes: episodes,
     );
   }
@@ -195,6 +197,9 @@ class MediaTitle {
     this.imdbId,
     this.year,
     this.updatedAt,
+    this.releaseLabel,
+    this.languages=const [],
+    this.totalSeasons,
     this.genres = const [],
     this.overview,
     this.runtime,
@@ -218,6 +223,9 @@ class MediaTitle {
   final String? imdbId;
   final int? year;
   final DateTime? updatedAt;
+  final String? releaseLabel;
+  final List<String> languages;
+  final int? totalSeasons;
   final List<Genre> genres;
   final String? overview;
   final int? runtime;
@@ -241,15 +249,19 @@ class MediaTitle {
   factory MediaTitle.fromJson(Map<String, dynamic> json) {
     final omdb = json['omdb'] is Map ? json['omdb'] as Map : const {};
     final imdb = _validRating(json['imdb_rating']) ?? _validRating(json['imdbRating']) ?? _validRating(omdb['imdbRating']);
-    final genresRaw = json['genres'];
+    final genresRaw = json['genres']??json['genre']??omdb['Genre'];
     final genres = <Genre>[];
     if (genresRaw is List) {
       for (final g in genresRaw) {
         if (g is Map) {
-          genres.add(Genre.fromJson(Map<String, dynamic>.from(g)));
-        }
+          final genre=Genre.fromJson(Map<String, dynamic>.from(g));
+          if(genre.name.trim().isNotEmpty)genres.add(genre);
+        }else if(g is String&&_cleanText(g)!=null){genres.add(Genre(id:0,name:g.trim()));}
       }
+    }else if(genresRaw is String){
+      genres.addAll(parseNames(genresRaw).map((name)=>Genre(id:0,name:name)));
     }
+    if(genres.isEmpty)genres.addAll(parseNames(omdb['Genre']).map((name)=>Genre(id:0,name:name)));
     final seasonsRaw = json['seasons'];
     final seasons = <MediaSeason>[];
     if (seasonsRaw is List) {
@@ -260,17 +272,15 @@ class MediaTitle {
       }
     }
     return MediaTitle(
-      id: (json['id'] as num?)?.toInt(),
+      id: catalogueInt(json['id']),
       slug: json['slug']?.toString() ?? json['id']?.toString(),
-      title: json['title']?.toString() ?? json['name']?.toString(),
+      title: _cleanText(json['title'])??_cleanText(json['name'])??_cleanText(omdb['Title']),
       originalTitle: json['original_name']?.toString() ??
           json['original_title']?.toString() ??
-          json['originalTitle']?.toString(),
+          json['originalTitle']?.toString()??_cleanText(omdb['Title']),
       ageRating: (json['rated'] ?? json['age_rating'] ?? json['certification'] ?? (json['omdb'] is Map ? json['omdb']['Rated'] : null))?.toString(),
-      type: json['type']?.toString() ?? json['media_type']?.toString(),
-      posterUrl: json['poster_url']?.toString() ??
-          json['poster']?.toString() ??
-          json['image']?.toString(),
+      type: _cleanText(json['type'])??_cleanText(json['media_type'])??_cleanText(omdb['Type']),
+      posterUrl: _cleanText(json['poster_url'])??_cleanText(json['poster'])??_cleanText(json['image'])??catalogueArtwork(omdb['Poster']),
       backdropUrl: json['backdrop_url']?.toString() ??
           json['backdrop']?.toString() ??
           json['cover']?.toString(),
@@ -282,9 +292,10 @@ class MediaTitle {
           _parseYear(json['release_date']?.toString()) ?? _parseYear(json['first_air_date']?.toString()),
       updatedAt: latestCatalogueUpdate([json['updated_at'],json['updatedAt'],json['last_updated_at'],json['content_updated_at'],json['last_episode_at']]),
       genres: genres,
-      overview: json['synopsis']?.toString() ??
-          json['overview']?.toString() ??
-          json['description']?.toString(),
+      releaseLabel:_cleanText(json['release_date'])??_cleanText(json['first_air_date'])??_cleanText(omdb['Released']),
+      languages:parseNames(json['languages']??json['language']??omdb['Language']),
+      totalSeasons:catalogueInt(json['total_seasons']??omdb['totalSeasons']),
+      overview: _cleanText(json['synopsis'])??_cleanText(json['overview'])??_cleanText(json['description'])??_cleanText(omdb['Plot']),
       runtime: _minutes(json['runtime']) ?? _minutes(omdb['Runtime']),
       status: json['status']?.toString(),
       countries: parseNames(json['countries']??json['country']??(json['omdb'] is Map?json['omdb']['Country']:null)),
@@ -501,27 +512,30 @@ class AppConfig {
 }
 
 class PaginatedTitles {
-  PaginatedTitles({this.items = const [], this.nextPageUrl, this.page});
+  PaginatedTitles({this.items = const [], this.nextPageUrl, this.page,this.total,this.lastPage});
   final List<MediaTitle> items;
   final String? nextPageUrl;
-  final int? page;
+  final int? page,total,lastPage;
 
   factory PaginatedTitles.fromJson(dynamic json) {
-    final map = json is Map<String, dynamic> ? json : (json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{});
-    final itemsRaw = map['data'] ?? map['items'] ?? map['titles'] ?? map['results'];
-    final items = <MediaTitle>[];
-    if (itemsRaw is List) {
-      for (final it in itemsRaw) {
-        if (it is Map) items.add(MediaTitle.fromJson(Map<String, dynamic>.from(it)));
+    final root=json is Map?Map<String,dynamic>.from(json):<String,dynamic>{};
+    final map=root['data'] is Map?Map<String,dynamic>.from(root['data'] as Map):root;
+    final itemsRaw=json is List?json:map['data']??map['items']??map['titles']??map['results'];
+    final items=<MediaTitle>[];
+    if(itemsRaw is List){
+      for(final it in itemsRaw.whereType<Map>()){
+        try{items.add(MediaTitle.fromJson(Map<String,dynamic>.from(it)));}catch(_){}
       }
     }
-    final meta = map['meta'] is Map ? Map<String, dynamic>.from(map['meta'] as Map) : null;
+    final meta=map['meta'] is Map?map['meta'] as Map:root['meta'] is Map?root['meta'] as Map:const {};
+    final links=map['links'] is Map?map['links'] as Map:root['links'] is Map?root['links'] as Map:const {};
+    final rawNext=map['next_page_url']??map['nextPageUrl']??map['next']??links['next']??root['next_page_url'];
     return PaginatedTitles(
-      items: items,
-      nextPageUrl: map['next_page_url']?.toString() ?? map['nextPageUrl']?.toString() ?? map['next']?.toString(),
-      page: (meta?['current_page'] as num?)?.toInt() ??
-          (map['page'] as num?)?.toInt() ??
-          (map['current_page'] as num?)?.toInt(),
+      items:items,
+      nextPageUrl:rawNext is String&&rawNext.trim().isNotEmpty?rawNext:null,
+      page:catalogueInt(meta['current_page']??map['current_page']??map['page']),
+      total:catalogueInt(meta['total']??map['total']),
+      lastPage:catalogueInt(meta['last_page']??map['last_page']),
     );
   }
 }

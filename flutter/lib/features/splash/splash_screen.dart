@@ -7,6 +7,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/models/filmcase_models.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -39,12 +40,13 @@ class _SplashScreenState extends State<SplashScreen> {
       final decoded = jsonDecode(response.rawBody as String);
       if (decoded is! Map) throw const FormatException('Invalid config');
       final config = decoded['data'] is Map ? decoded['data'] as Map : decoded;
-      if (config['force_update'] == true || config['forceUpdate'] == true) {
-        setState(() { _updateRequired = true; _error = 'به‌روزرسانی برنامه لازم است'; });
+      final parsed=AppConfig.fromJson(Map<String,dynamic>.from(config));
+      if (parsed.forceUpdate) {
+        setState(() { _updateRequired = true; _error = parsed.message?.trim().isNotEmpty==true?parsed.message:'به‌روزرسانی برنامه لازم است'; });
         return;
       }
-      if (config['maintenance'] == true) {
-        setState(() { _updateRequired = true; _error = 'سامانه در حال به‌روزرسانی است'; });
+      if (parsed.maintenance) {
+        setState(() { _updateRequired = true; _error = parsed.message?.trim().isNotEmpty==true?parsed.message:'سامانه در حال به‌روزرسانی است'; });
         return;
       }
       context.go('/home');
