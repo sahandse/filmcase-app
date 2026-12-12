@@ -16,6 +16,9 @@ class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
  bool _closed=false,_ready=false;
  Completer<void>? _opened;
  Future<void> initialize()async{
+  if(hls){
+   try{await _initializeNative();return;}catch(_){await _releaseNative();if(_closed)rethrow;}
+  }
   try{
    mk.MediaKit.ensureInitialized();
    final player=mk.Player();
@@ -43,18 +46,29 @@ class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
    await Future.wait<void>([player.open(mk.Media(uri.toString()),play:true),opened.future]).timeout(const Duration(seconds:22));
    if(_closed)throw StateError('closed');
    await player.pause();
+   if(_closed)throw StateError('closed');
    _ready=true;update(null);
    return;
   }catch(_){
    await _releaseMediaKit();
    if(_closed)rethrow;
   }
+  if(hls)throw StateError('HLS initialization failed on both engines');
+  await _initializeNative();
+ }
+ Future<void> _initializeNative()async{
+  if(_closed)throw StateError('closed');
   final native=uri.scheme=='file'?VideoPlayerController.file(File.fromUri(uri)):VideoPlayerController.networkUrl(uri,formatHint:hls?VideoFormat.hls:null);
   _native=native;
   await native.initialize().timeout(const Duration(seconds:25));
   if(_closed)throw StateError('closed');
   native.addListener(_nativeChanged);
   _nativeChanged();
+ }
+ Future<void> _releaseNative()async{
+  final native=_native;_native=null;
+  native?.removeListener(_nativeChanged);
+  await native?.dispose();
  }
  void _nativeChanged(){if(!_closed&&_native!=null)value=_native!.value;}
  Future<void> _releaseMediaKit()async{

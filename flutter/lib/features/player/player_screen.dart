@@ -116,7 +116,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         controller = FilmcasePlaybackEngine((uri.scheme == 'file' ? File.fromUri(uri) : File(url)).uri);
       } else if (uri.scheme == 'http' || uri.scheme == 'https') {
         final source=widget.sources.where((s)=>s['url']?.toString()==url);
-        controller = FilmcasePlaybackEngine(uri, hls:source.any(isHlsMedia));
+        controller = FilmcasePlaybackEngine(uri, hls:isHlsMedia({'url':url})||source.any(isHlsMedia));
       } else {
         throw const FormatException('unsupported URL');
       }
@@ -145,6 +145,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _save = Timer.periodic(const Duration(seconds: 10), (_) => _persist());
       _armHide();
     } catch (_) {
+      final hls=isHlsMedia({'url':_activeUrl})||widget.sources.any((s)=>s['url']?.toString()==_activeUrl&&isHlsMedia(s));
       if (_vp == controller) {
         controller?.removeListener(_onVideo);
         _vp = null;
@@ -152,7 +153,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await controller?.dispose();
       if (mounted && generation == _generation) setState(() {
         _loading = false;
-        _error = 'پخش ویدیو ناموفق بود. اتصال یا فایل را بررسی کنید.';
+        _error = hls?'پخش HLS ناموفق بود. هر دو موتور پخش بررسی شدند؛ دسترسی به فهرست پخش و قطعه‌های ویدیو را بررسی کنید.':'پخش ویدیو ناموفق بود. اتصال یا فایل را بررسی کنید.';
       });
     }
   }

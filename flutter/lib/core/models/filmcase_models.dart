@@ -24,9 +24,9 @@ Map<String,List<Map<String,dynamic>>> groupMediaSources(List<Map<String,dynamic>
 }
 /// HLS is an online playback format, not a language variant.
 bool isHlsMedia(Map<String,dynamic> stream){
-  final url=(stream['url']??'').toString().toLowerCase();
-  final format=[stream['format'],stream['protocol'],stream['type'],stream['variant'],stream['mime_type']].map((v)=>v?.toString().trim().toLowerCase()??'');
-  return url.contains('.m3u8')||format.any((v)=>v=='hls'||v=='m3u8'||v=='application/vnd.apple.mpegurl'||v=='application/x-mpegurl');
+  final url=(stream['url']??stream['stream_url']??stream['hls_url']??'').toString().toLowerCase();
+  final format=[stream['format'],stream['protocol'],stream['type'],stream['variant'],stream['mime_type'],stream['content_type'],stream['mime'],stream['extension']].map((v)=>v?.toString().trim().toLowerCase()??'');
+  return url.contains('.m3u8')||format.any((v)=>v=='hls'||v=='m3u8'||v=='application/vnd.apple.mpegurl'||v=='application/x-mpegurl'||v=='audio/mpegurl'||v=='audio/x-mpegurl'||v=='mpegurl'||v=='application/mpegurl');
 }
 bool mediaHasVariant(Map<String,dynamic> stream,String variant){
   if(isHlsMedia(stream))return false;
