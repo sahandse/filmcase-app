@@ -21,16 +21,38 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.filmcase"
+        applicationId = "com.filmcase.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    val releaseStore = System.getenv("FILMCASE_KEYSTORE")
+    val releaseAlias = System.getenv("FILMCASE_KEY_ALIAS")
+    val releaseStorePassword = System.getenv("FILMCASE_STORE_PASSWORD")
+    val releaseKeyPassword = System.getenv("FILMCASE_KEY_PASSWORD")
+    val releaseReady = listOf(releaseStore, releaseAlias, releaseStorePassword, releaseKeyPassword).all { !it.isNullOrBlank() }
+    signingConfigs {
+        if (releaseReady) {
+            create("production") {
+                storeFile = file(requireNotNull(releaseStore))
+                storePassword = releaseStorePassword
+                keyAlias = releaseAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            if (releaseReady) signingConfig = signingConfigs.getByName("production")
+        }
+    }
+    if (!releaseReady) {
+        tasks.configureEach {
+            if (name == "assembleRelease" || name == "bundleRelease" || name == "packageRelease") {
+                doFirst { error("Release signing credentials are required. See docs/release-signing.md") }
+            }
         }
     }
 }

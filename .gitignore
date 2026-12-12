@@ -19,3 +19,11 @@ debug.keystore
 
 # Downloaded build artifacts
 /apk/
+
+# Private signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+**/key.properties
+**/signing.properties

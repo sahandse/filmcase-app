@@ -89,21 +89,12 @@ jobs:
           if-no-files-found: ignore
 
       - name: Prepare beta APK
-        run: cp build/app/outputs/flutter-apk/app-debug.apk build/filmcase-1.1.0-beta.4.apk
+        run: cp build/app/outputs/flutter-apk/app-debug.apk build/filmcase-1.2.0-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: filmcase-android-beta-apk
-          path: flutter/build/filmcase-1.1.0-beta.4.apk
+          name: filmcase-android-debug-apk
+          path: flutter/build/filmcase-1.2.0-debug.apk
           if-no-files-found: error
 
-      - name: Prepare Android TV APK
-        run: cp build/app/outputs/flutter-apk/app-debug.apk build/filmcase-tv-1.1.0-beta.4.apk
-
-      - name: Upload Android TV APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: filmcase-android-tv-beta-apk
-          path: flutter/build/filmcase-tv-1.1.0-beta.4.apk
-          if-no-files-found: error
