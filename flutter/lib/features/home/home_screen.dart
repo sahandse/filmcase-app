@@ -3,6 +3,8 @@ import '../../core/ui/poster_badges.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:convert';
 import 'dart:async';
+import '../genres/genre_catalogue.dart';
+import '../genres/genre_archive_screen.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +29,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final ApiClient _api = sl<ApiClient>();
   HomeFeed? _feed;
+  List<Genre> _siteGenres=[];
+  bool _genreError=false;
+  int _genreGeneration=0;
+  Future<void> _loadSiteGenres()async{
+    final gen=++_genreGeneration;
+    try{final genres=await GenreCatalogue(_api).genres();if(mounted&&gen==_genreGeneration)setState((){_siteGenres=genres;_genreError=false;});}catch(_){if(mounted&&gen==_genreGeneration)setState(()=>_genreError=true);}
+  }
   String? _error;
   bool _loading = true;
   String _variant = '';
@@ -49,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _loading = true;
       _error = null;
     });
+    _loadSiteGenres();
     try {
       final resp = await _api.getRaw(ApiConstants.endpointHome);
       if (!mounted) return;
@@ -106,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final feed = _feed;
     final available=[...(feed?.banners??const <MediaTitle>[]),...((feed?.sections??const <HomeSection>[]).expand((s)=>s.items))].where(FamilyMode.allows).toList();
-    final genreSections=homeGenreSections(available.where(_matches));
+    final genreSections=_siteGenres;
     final years=available.map((t)=>t.year).whereType<int>().toSet().toList()..sort((a,b)=>b.compareTo(a));
     final updated=recentlyUpdatedTitles(available.where(_matches));
     final banners = (feed?.banners ?? const <MediaTitle>[]).where(FamilyMode.allows).where((t)=>t.slug!=null&&t.posterUrl?.isNotEmpty==true).toList();
@@ -158,9 +168,9 @@ class _HomeScreenState extends State<HomeScreen> {
               SliverToBoxAdapter(child: _Section(title: section.title, items: section.items)),
               if (section == sections.first) const SliverToBoxAdapter(child: FilmcaseHomeAd()),
             ],
-            for(final section in genreSections)
-              if(!sections.any((s)=>s.title.trim()==section.title))
-                SliverToBoxAdapter(child:_Section(title:section.title,items:section.items)),
+            for(final genre in genreSections)
+              SliverToBoxAdapter(child:_SiteGenreRail(key:ValueKey(GenreCatalogue.key(genre)+':'+_genreGeneration.toString()),genre:genre,year:_year,variant:_variant)),
+            if(_genreError)SliverToBoxAdapter(child:TextButton.icon(onPressed:_loadSiteGenres,icon:const Icon(Icons.refresh),label:const Text('دریافت دوباره ژانرهای سایت'))),
             if (top.length >= 3)
               SliverToBoxAdapter(child: _Section(title: 'برترین عناوین این صفحه', items: top.take(10).toList(), ranked: true)),
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: _CinemaHub()),
@@ -175,6 +185,41 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _SiteGenreRail extends StatefulWidget{
+ const _SiteGenreRail({super.key,required this.genre,required this.year,required this.variant});
+ final Genre genre;
+ final int year;
+ final String variant;
+ @override
+ State<_SiteGenreRail> createState()=>_SiteGenreRailState();
+}
+class _SiteGenreRailState extends State<_SiteGenreRail>{
+ List<MediaTitle> items=[];
+ bool loading=true,failed=false;
+ @override
+ void initState(){super.initState();load();}
+ Future<void> load()async{
+  try{
+   final page=await GenreCatalogue(sl<ApiClient>()).page(widget.genre);
+   final unique=<String,MediaTitle>{};
+   for(final t in page.items){final id=t.slug??t.id?.toString();if(id!=null&&GenreCatalogue.matches(t,widget.genre))unique[id]=t;}
+   if(mounted)setState((){items=catalogueUpdatedFirst(unique.values);loading=false;failed=false;});
+  }catch(_){if(mounted)setState((){loading=false;failed=true;});}
+ }
+ @override
+ Widget build(BuildContext context){
+  final visible=items.where((t)=>FamilyMode.allows(t)&&(widget.year==0||t.year==widget.year)&&(widget.variant.isEmpty||t.hasVariant(widget.variant))).toList();
+  void open()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>GenreArchiveScreen(genre:widget.genre,year:widget.year,variant:widget.variant)));
+  return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+   Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:Row(children:[Expanded(child:Text(widget.genre.name,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w800))),TextButton(onPressed:open,child:const Text('مشاهده همه'))])),
+   if(loading)const LinearProgressIndicator()
+   else if(failed)TextButton(onPressed:load,child:const Text('تلاش مجدد'))
+   else if(visible.isNotEmpty)_Section(title:'',items:visible)
+   else const Padding(padding:EdgeInsets.all(12),child:Text('برای مشاهده آرشیو ژانر، مشاهده همه را بزنید')),
+  ]);
+ }
 }
 
 class _BannerRow extends StatefulWidget {
@@ -260,7 +305,7 @@ class _Section extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
+        if(title.isNotEmpty)Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
           child: Text(
             title,
