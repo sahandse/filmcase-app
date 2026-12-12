@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/di/service_locator.dart';
@@ -11,6 +12,7 @@ import 'core/theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try { MediaKit.ensureInitialized(); } catch (_) { /* Native fallback remains available. */ }
   await setupLocator();
   await TvDevice.init();
   final imageCache = PaintingBinding.instance.imageCache;

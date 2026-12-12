@@ -1,0 +1,2 @@
+# Playback engine
+Media Kit/libmpv primary, Flutter video_player fallback on initialization failure. Existing controls, parental gates, source entitlements and resume logic remain. No change to server URLs, TLS policy or download permissions. Native binaries add APK size; review third-party licenses and ABI support before store release. Device testing with authorized MP4, MKV and HLS links is required.

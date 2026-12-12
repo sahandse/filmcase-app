@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+import 'playback_engine.dart';
 import '../history/watch_history.dart';
 import '../tv/tv_catalog.dart';
 import '../../core/family/family_mode.dart';
@@ -27,7 +28,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
-  VideoPlayerController? _vp;
+  FilmcasePlaybackEngine? _vp;
   final _remoteFocus = FocusNode(debugLabel: 'TV player');
   final _playFocus = FocusNode(debugLabel: 'TV play');
   bool _dialogOpen = false;
@@ -105,22 +106,23 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     setState(() { _vp = null; _error = null; _loading = true; _scrub=null; });
     await old?.dispose();
     if(!mounted||generation!=_generation)return;
-    VideoPlayerController? controller;
+    FilmcasePlaybackEngine? controller;
     try {
       final url = _activeUrl.trim();
       if (url.isEmpty) throw const FormatException('empty URL');
       if (!FamilyMode.canPlay(url)) throw const FormatException('restricted');
       final uri = Uri.parse(url);
       if (url.startsWith('/') || uri.scheme == 'file') {
-        controller = VideoPlayerController.file(uri.scheme == 'file' ? File.fromUri(uri) : File(url));
+        controller = FilmcasePlaybackEngine((uri.scheme == 'file' ? File.fromUri(uri) : File(url)).uri);
       } else if (uri.scheme == 'http' || uri.scheme == 'https') {
-        controller = VideoPlayerController.networkUrl(uri);
+        final source=widget.sources.where((s)=>s['url']?.toString()==url);
+        controller = FilmcasePlaybackEngine(uri, hls:source.any(isHlsMedia));
       } else {
         throw const FormatException('unsupported URL');
       }
       final prefs = await SharedPreferences.getInstance();
       if(!mounted||generation!=_generation||!FamilyMode.canPlay(url)){await controller.dispose();return;}
-      await controller.initialize().timeout(const Duration(seconds:35));
+      await controller.initialize();
       final position = resumeAt?.inMilliseconds ?? prefs.getInt(_key) ?? 0;
       final duration = controller.value.duration.inMilliseconds;
       if (position > 0 && position < duration - 10000) {
@@ -379,7 +381,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  Widget _tvPlayer(VideoPlayerController c) => Scaffold(
+  Widget _tvPlayer(FilmcasePlaybackEngine c) => Scaffold(
     backgroundColor: Colors.black,
     body: Focus(
       focusNode: _remoteFocus, autofocus: true, onKeyEvent: _remoteKey,
@@ -391,7 +393,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           final caption = _captionAt(value.position);
           final sources = widget.sources.where((s) => (s['url']?.toString() ?? '').isNotEmpty && FamilyMode.canPlay(s['url'].toString()) && s['access_mode'] != 'paid').toList();
           return Stack(fit: StackFit.expand, children: [
-            Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: VideoPlayer(c)))))),
+            Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: c.video()))))),
             if (value.isBuffering) const Center(child: CircularProgressIndicator()),
             if (caption.isNotEmpty) Positioned(left: 30, right: 30, bottom: _controls ? 150 : 35, child: Center(child: Container(
               color: _captionBackground ? Colors.black87 : Colors.transparent,
@@ -442,6 +444,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             Text(_error ?? 'ویدیو در دسترس نیست', textAlign: TextAlign.center),
             const SizedBox(height: 12),
             ElevatedButton(onPressed: _retryPlayback, child: const Text('تلاش مجدد')),
+            for(final source in widget.sources.where((s)=>s['url']?.toString()!=_activeUrl&&s['access_mode']!='paid'&&s['playable']!=false&&s['url']?.toString().isNotEmpty==true&&FamilyMode.canPlay(s['url'].toString())).take(6))
+              TextButton(onPressed:()=>_switchSource(source['url'].toString()),child:Text(_sourceLabel(source))),
           ]))));
     }
     if (TvDevice.active) return _tvPlayer(c);
@@ -458,7 +462,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           final quality = current.isEmpty ? '' : (current.first['quality_label'] ?? current.first['quality'] ?? '').toString();
           return Stack(fit: StackFit.expand, children: [
             Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(
-              fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: VideoPlayer(c)),
+              fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: c.video()),
             )))),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
