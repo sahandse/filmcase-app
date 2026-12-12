@@ -74,7 +74,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/player',
       name: NavRoutes.player,
-      builder: (_, state) => PlayerScreen(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title'], slug: state.uri.queryParameters['slug'], mediaKey: state.uri.queryParameters['mediaKey'], poster: state.uri.queryParameters['poster'], sources: state.extra is List<Map<String, dynamic>> ? state.extra as List<Map<String, dynamic>> : state.extra is Map && (state.extra as Map)['sources'] is List<Map<String,dynamic>> ? (state.extra as Map)['sources'] as List<Map<String,dynamic>> : const [], nextAvailable: state.extra is Map && (state.extra as Map)['next_available']==true),
+      builder: (_, state) => PlayerScreen(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title'], slug: state.uri.queryParameters['slug'], mediaKey: state.uri.queryParameters['mediaKey'], poster: state.uri.queryParameters['poster'], sources: state.extra is List<Map<String, dynamic>> ? state.extra as List<Map<String, dynamic>> : state.extra is Map && (state.extra as Map)['sources'] is List<Map<String,dynamic>> ? (state.extra as Map)['sources'] as List<Map<String,dynamic>> : const [], nextAvailable: state.extra is Map && (state.extra as Map)['next_available']==true, baseTitle: state.extra is Map ? (state.extra as Map)['base_title'] as String? : null, episodeLabel: state.extra is Map ? (state.extra as Map)['episode_label'] as String? : null),
     ),
   ],
 );

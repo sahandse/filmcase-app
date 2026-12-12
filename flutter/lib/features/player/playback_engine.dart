@@ -18,6 +18,19 @@ bool isPlaybackAccessDenied(Object? error) {
      caseSensitive: false).hasMatch(error.toString());
 }
 
+class PlayerTrackChoice {
+ const PlayerTrackChoice(this.id, this.label, {this.selected = false});
+ final String id;
+ final String label;
+ final bool selected;
+}
+
+String _trackLabel(String? name, String? language, String fallback) {
+ if (name?.trim().isNotEmpty == true) return name!.trim();
+ if (language?.trim().isNotEmpty == true && language != 'und') return language!.trim();
+ return fallback;
+}
+
 class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
  FilmcasePlaybackEngine(this.uri,{this.hls=false}):super(const VideoPlayerValue(duration:Duration.zero));
  final Uri uri;
@@ -104,6 +117,92 @@ class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
   if(opened!=null&&!opened.isCompleted)opened.complete();
   await player?.dispose();
  }
+ String? _fixedQualityId;
+ Future<List<PlayerTrackChoice>> audioTracks() async {
+  final native = _native;
+  if (native != null && native.isAudioTrackSupportAvailable()) {
+   final tracks = await native.getAudioTracks();
+   return [
+    for (final (i, track) in tracks.indexed)
+     PlayerTrackChoice(track.id, _trackLabel(track.label, track.language, 'صدای ${i+1}'),
+       selected: track.isSelected),
+   ];
+  }
+  final player = _player;
+  if (player == null) return const [];
+  final tracks = player.state.tracks.audio.where((t) => t.id != 'auto' && t.id != 'no');
+  return [
+   for (final (i, track) in tracks.indexed)
+    PlayerTrackChoice(track.id, _trackLabel(track.title, track.language, 'صدای ${i+1}'),
+      selected: player.state.track.audio.id == track.id),
+  ];
+ }
+
+ Future<void> selectAudio(String id) async {
+  final native = _native;
+  if (native != null && native.isAudioTrackSupportAvailable()) {
+   await native.selectAudioTrack(id);
+   return;
+  }
+  final player = _player;
+  if (player == null) return;
+  for (final track in player.state.tracks.audio) {
+   if (track.id == id) { await player.setAudioTrack(track); return; }
+  }
+ }
+
+ List<PlayerTrackChoice> subtitleTracks() {
+  final player = _player;
+  if (player == null) return const [];
+  return [
+   for (final (i, track) in player.state.tracks.subtitle
+       .where((t) => t.id != 'auto' && t.id != 'no').indexed)
+    PlayerTrackChoice(track.id, _trackLabel(track.title, track.language, 'زیرنویس ${i+1}'),
+      selected: player.state.track.subtitle.id == track.id),
+  ];
+ }
+
+ Future<void> selectSubtitle(String? id) async {
+  final player = _player;
+  if (player == null) return;
+  if (id == null) { await player.setSubtitleTrack(mk.SubtitleTrack.no()); return; }
+  for (final track in player.state.tracks.subtitle) {
+   if (track.id == id) { await player.setSubtitleTrack(track); return; }
+  }
+ }
+
+ Future<List<PlayerTrackChoice>> videoTracks() async {
+  final native = _native;
+  if (!hls || native == null || !native.isVideoTrackSupportAvailable()) return const [];
+  final tracks = await native.getVideoTracks();
+  if (tracks.length < 2) return const [];
+  return [
+   const PlayerTrackChoice('', 'خودکار (تطبیقی)'),
+   for (final (i, track) in tracks.indexed)
+    PlayerTrackChoice(track.id, track.height == null
+      ? _trackLabel(track.label, null, 'کیفیت ${i+1}') : '${track.height}p',
+      selected: _fixedQualityId == track.id),
+  ];
+ }
+
+ String get selectedVideoTrack => _fixedQualityId ?? '';
+ Future<void> selectVideoQuality(String id) async {
+  final native = _native;
+  if (native == null || !native.isVideoTrackSupportAvailable()) return;
+  if (id.isEmpty) {
+   await native.selectVideoTrack(null);
+   _fixedQualityId = null;
+   return;
+  }
+  for (final track in await native.getVideoTracks()) {
+   if (track.id == id) {
+    await native.selectVideoTrack(track);
+    _fixedQualityId = id;
+    return;
+   }
+  }
+ }
+
  Widget video(){
   final native=_native;
   if(native!=null)return VideoPlayer(native);

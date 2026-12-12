@@ -152,6 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 background: _BannerRow(items: banners),
               ),
             ),
+            if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
             SliverToBoxAdapter(child: SizedBox(height:58,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:16),children:[
               for(final entry in const {'':'همه آثار','dub':'دوبله فارسی','sub':'زیرنویس فارسی'}.entries)
                 Padding(padding:const EdgeInsetsDirectional.only(end:8),child:ChoiceChip(label:Text(entry.value),selected:_variant==entry.key,onSelected:(_)=>setState(()=>_variant=entry.key))),
@@ -163,7 +164,6 @@ class _HomeScreenState extends State<HomeScreen> {
               if(_year>0||_variant.isNotEmpty)IconButton(tooltip:'پاک کردن فیلترها',onPressed:()=>setState((){_year=0;_variant='';}),icon:const Icon(Icons.clear)),
             ]))),
             if(updated.isNotEmpty)SliverToBoxAdapter(child:_Section(title:'آخرین بروزرسانی‌ها',items:updated)),
-            if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
             for (final section in sections) ...[
               SliverToBoxAdapter(child: _Section(title: section.title, items: section.items)),
               if (section == sections.first) const SliverToBoxAdapter(child: FilmcaseHomeAd()),
@@ -392,7 +392,8 @@ class _ContinueWatching extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
     valueListenable: WatchHistory.revision,
     builder: (context, _, __) {
-      final entries = WatchHistory.read(sl<SharedPreferences>()).where((e) => e['completed'] != true).take(10).toList();
+      final prefs = sl<SharedPreferences>();
+      final entries = WatchHistory.continueWatching(prefs);
       if (entries.isEmpty) return const SizedBox.shrink();
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
@@ -401,17 +402,18 @@ class _ContinueWatching extends StatelessWidget {
         ])),
         SizedBox(height: 186, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: entries.length, separatorBuilder: (_, __) => const SizedBox(width: 10), itemBuilder: (context, i) {
           final e = entries[i];
-          return InkWell(onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty&&!FamilyMode.enabled.value) context.push('/detail/${Uri.encodeComponent(slug)}?resume=${Uri.encodeQueryComponent(e['key'].toString())}'); },
+          final metadata = WatchHistory.continueMetadata(e);
+          return InkWell(key:ValueKey(e['key']),onTap: () { final slug = e['slug']?.toString() ?? ''; if (slug.isNotEmpty&&!FamilyMode.enabled.value) context.push('/detail/${Uri.encodeComponent(slug)}?resume=${Uri.encodeQueryComponent(e['key'].toString())}'); },
             child: SizedBox(width: 208, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(child: Stack(fit: StackFit.expand, children: [
                 ClipRRect(borderRadius: BorderRadius.circular(16), child: CachedNetworkImage(imageUrl: e['poster']?.toString() ?? '', memCacheWidth: 420, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface))),
                 const Center(child: Icon(Icons.play_circle_fill, color: AppColors.primary, size: 48)),
-                Positioned(top:4,left:4,child:IconButton(tooltip:'حذف از ادامه تماشا',onPressed:()=>WatchHistory.remove(sl<SharedPreferences>(),e['key'].toString()),icon:const Icon(Icons.cancel,color:Colors.white))),
+                Positioned(top:4,left:4,child:IconButton(tooltip:'حذف از ادامه تماشا',onPressed:(){if(!FamilyMode.enabled.value)WatchHistory.dismissFromContinue(prefs,e['key'].toString());},icon:const Icon(Icons.cancel,color:Colors.white))),
               ])),
               LinearProgressIndicator(value: WatchHistory.progress(e)),
               const SizedBox(height: 6),
               Text(e['title']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text((( ((e['duration'] as num?) ?? 0) - ((e['position'] as num?) ?? 0) ) / 60000).ceil().clamp(0,9999).toString() + ' دقیقه مانده', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+              if(metadata.isNotEmpty)Text(metadata,maxLines:1,overflow:TextOverflow.ellipsis,style: const TextStyle(fontSize:11,color:AppColors.muted)),
             ])));
         })),
       ]);

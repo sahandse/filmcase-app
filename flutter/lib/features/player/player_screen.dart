@@ -1,3 +1,4 @@
+import 'source_selection.dart';
 import '../../core/models/filmcase_models.dart';
 import 'dart:async';
 import 'dart:io';
@@ -15,13 +16,14 @@ import '../tv/tv_catalog.dart';
 import '../../core/family/family_mode.dart';
 
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster,this.nextAvailable=false});
+  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster,this.nextAvailable=false,this.baseTitle,this.episodeLabel});
   final String? url;
   final String? title;
   final String? mediaKey;
   final String? slug;
   final String? poster;
   final bool nextAvailable;
+  final String? baseTitle, episodeLabel;
   final List<Map<String, dynamic>> sources;
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
@@ -42,6 +44,119 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   int _sleepMinutes = 0;
   late String _activeUrl = widget.url ?? '';
   bool _captionsEnabled = false;
+  List<PlayerTrackChoice> _audio = const [], _subtitles = const [], _quality = const [];
+  bool _lateTracksChecked = false;
+  List<Map<String,dynamic>> get _sources => widget.sources.where((source) {
+    final url = catalogueStreamUrl(source);
+    return url != null && canUsePlaybackSource(source) && FamilyMode.canPlay(url);
+  }).toList();
+  bool get _hasAudioOptions => _audio.length > 1 || _audioSources.length > 1;
+  bool get _hasSubtitleOptions => _subtitleUrl.isNotEmpty || _subtitles.isNotEmpty;
+  Map<String,Map<String,dynamic>> get _audioSources {
+    final byVersion=<String,Map<String,dynamic>>{};
+    for (final source in _sources) {
+      final label=playbackAudioVersion(source);
+      if(label!=null && (!byVersion.containsKey(label) || source['url']==_activeUrl)) {
+        byVersion[label]=source;
+      }
+    }
+    return byVersion;
+  }
+
+  Future<void> _refreshTracks(FilmcasePlaybackEngine c) async {
+    final audio = await c.audioTracks().catchError((Object _) => const <PlayerTrackChoice>[]);
+    final quality = await c.videoTracks().catchError((Object _) => const <PlayerTrackChoice>[]);
+    if (!mounted || !identical(c, _vp)) return;
+    setState(() {
+      _audio=audio;
+      _quality=quality;
+      _subtitles=c.subtitleTracks();
+    });
+  }
+
+  Future<void> _openTrackMenu(String kind, {required bool tv}) async {
+    final c = _vp;
+    if (c == null) return;
+    await _refreshTracks(c);
+    if (!mounted || !identical(c, _vp)) return;
+    final options = <String, ({String label, FutureOr<void> Function() apply})>{};
+    var selected = '';
+    if (kind == 'کیفیت') {
+      for (final choice in _quality) {
+        final key='track:${choice.id}';
+        options[key]=(label:choice.label,apply:()=>c.selectVideoQuality(choice.id));
+        if(choice.id==c.selectedVideoTrack) selected=key;
+      }
+      for (final source in _sources) {
+        final url = catalogueStreamUrl(source)!;
+        if (_quality.isNotEmpty && url == _activeUrl) continue;
+        final key='source:$url';
+        options[key]=(label:_sourceLabel(source),apply:()=>_switchSource(url));
+        if(url==_activeUrl) selected=key;
+      }
+    } else if (kind == 'صدا') {
+      if (_audio.length > 1) {
+        for (final choice in _audio) {
+          final key='track:${choice.id}';
+          options[key]=(label:choice.label,apply:()=>c.selectAudio(choice.id));
+          if(choice.selected) selected=key;
+        }
+      }
+      if (_audioSources.length > 1) {
+        for (final entry in _audioSources.entries) {
+          final url=catalogueStreamUrl(entry.value)!;
+          final key='source:$url';
+          options[key]=(label:entry.key,apply:()=>_switchSource(url));
+          if(url==_activeUrl && selected.isEmpty) selected=key;
+        }
+      }
+    } else {
+      options['off']=(label:'خاموش',apply:() async {
+        await c.selectSubtitle(null);
+        if (!mounted || !identical(c,_vp)) return;
+        setState(()=>_captionsEnabled=false);
+        await _prefs?.setBool('filmcase_captions_enabled',false);
+      });
+      selected='off';
+      if (_subtitleUrl.isNotEmpty) {
+        options['external']=(label:'زیرنویس همراه لینک',apply:() async {
+          await c.selectSubtitle(null);
+          if (!mounted || !identical(c,_vp)) return;
+          setState(()=>_captionsEnabled=true);
+          await _prefs?.setBool('filmcase_captions_enabled',true);
+        });
+        if (_captionsEnabled) selected='external';
+      }
+      for (final choice in _subtitles) {
+        final key='track:${choice.id}';
+        options[key]=(label:choice.label,apply:() async {
+          await c.selectSubtitle(choice.id);
+          if (!mounted || !identical(c,_vp)) return;
+          setState(()=>_captionsEnabled=false);
+          await _prefs?.setBool('filmcase_captions_enabled',false);
+        });
+        if(choice.selected && !_captionsEnabled) selected=key;
+      }
+    }
+    if (options.isEmpty) return;
+    final values=options.keys.toList();
+    String label(String key)=>options[key]!.label;
+    Future<void> apply(String key) async {
+      if (!identical(c,_vp)) return;
+      try {
+        await options[key]!.apply();
+        await _refreshTracks(c);
+      } catch (_) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content:Text('انتخاب این گزینه ممکن نشد.')));
+      }
+    }
+    if(tv) {
+      await _tvOptions(kind,values,label,selected,apply);
+    } else {
+      await _mobileOptions(kind,values,label,selected,apply);
+    }
+  }
   double _captionSize = 18;
   Color _captionColor = Colors.white;
   bool _captionBackground = true;
@@ -100,6 +215,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final generation = ++_generation;
     ++_captionGeneration;
     _captions=[];
+    _audio=const []; _subtitles=const []; _quality=const []; _lateTracksChecked=false;
     _save?.cancel(); _hide?.cancel();
     final old = _vp;
     old?.removeListener(_onVideo);
@@ -138,7 +254,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _vp = controller;
       controller.addListener(_onVideo);
       setState(() => _loading = false);
+      if (_captionsEnabled && _subtitleUrl.isNotEmpty) await controller.selectSubtitle(null);
       if (autoPlay) await controller.play();
+      unawaited(_refreshTracks(controller));
       _loadCaptions();
       if (!mounted || generation != _generation) return;
       _save?.cancel();
@@ -227,7 +345,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   void _onVideo() {
     if (!mounted||_disposed) return;
     final value=_vp?.value;
-    if(value!=null&&value.isInitialized&&!value.hasError)_lastPlaybackPosition=value.position;
+    if(value!=null&&value.isInitialized&&!value.hasError) {
+      _lastPlaybackPosition=value.position;
+      if (!_lateTracksChecked && value.position >= const Duration(seconds: 1) && _vp != null) {
+        _lateTracksChecked=true;
+        unawaited(_refreshTracks(_vp!));
+      }
+    }
     if (_vp?.value.hasError == true && _error==null) {
       setState(() => _error = isPlaybackAccessDenied(value?.errorDescription)
           ? 'سرویس ویدیو دسترسی به ادامهٔ پخش را رد کرد. پیوند دیگری را امتحان کنید.'
@@ -247,7 +371,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final prefs = _prefs;
     final safeUri=Uri.tryParse(_activeUrl);
     if (!FamilyMode.enabled.value && prefs != null && widget.slug != null && widget.mediaKey != null && pos >= 10000) {
-      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': safeUri!=null && safeUri.scheme=='https' && safeUri.host.isNotEmpty && !safeUri.hasQuery && !safeUri.hasFragment && safeUri.userInfo.isEmpty ? _activeUrl : null}));
+      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.baseTitle ?? widget.title, if(widget.episodeLabel!=null) 'episode_label':widget.episodeLabel, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': safeUri!=null && safeUri.scheme=='https' && safeUri.host.isNotEmpty && !safeUri.hasQuery && !safeUri.hasFragment && safeUri.userInfo.isEmpty ? _activeUrl : null}));
     }
   }
 
@@ -369,6 +493,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Future<void> _tvOptions<T>(String title, List<T> values, String Function(T) label, T current, FutureOr<void> Function(T) apply) async {
     _hide?.cancel();
     _dialogOpen = true;
+    final previous = FocusManager.instance.primaryFocus;
     try {
       final result = await showDialog<T>(context: context, builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF181818),
@@ -385,7 +510,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (mounted && result != null) await apply(result);
     } finally {
       _dialogOpen = false;
-      if (mounted) _show();
+      if (mounted) {
+        _show();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if(mounted && previous?.context!=null && previous!.canRequestFocus)previous.requestFocus();
+        });
+      }
     }
   }
 
@@ -399,7 +529,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           final duration = value.duration.inMilliseconds;
           final position = value.position.inMilliseconds.clamp(0, duration).toDouble();
           final caption = _captionAt(value.position);
-          final sources = widget.sources.where((s) => (s['url']?.toString() ?? '').isNotEmpty && FamilyMode.canPlay(s['url'].toString()) && s['access_mode'] != 'paid').toList();
+          final sources = _sources;
           return Stack(fit: StackFit.expand, children: [
             Center(child: ClipRect(child: SizedBox.expand(child: FittedBox(fit: _fit, child: SizedBox(width: value.size.width, height: value.size.height, child: c.video()))))),
             if (value.isBuffering) const Center(child: CircularProgressIndicator()),
@@ -421,14 +551,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   Expanded(child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1, activeColor: const Color(0xFF818CF8), onChanged: duration <= 0 ? null : (v) { c.seekTo(Duration(milliseconds: v.toInt())); _armHide(); })),
                   Text(_time(value.duration)),
                 ])),
-                Row(children: [
+                Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children: [
                   IconButton(iconSize: 32, tooltip: '۱۰ ثانیه عقب', onPressed: () => _seek(-10), icon: const Icon(Icons.replay_10)),
                   IconButton(focusNode: _playFocus, autofocus: true, iconSize: 48, tooltip: 'پخش / توقف', onPressed: _toggle, icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill)),
                   IconButton(iconSize: 32, tooltip: '۱۰ ثانیه جلو', onPressed: () => _seek(10), icon: const Icon(Icons.forward_10)),
-                  const Spacer(),
                   if(widget.nextAvailable)TextButton.icon(icon:const Icon(Icons.skip_next),label:const Text('قسمت بعدی'),onPressed:_nextEpisode),
-                  if (sources.length > 1) TextButton.icon(icon: const Icon(Icons.high_quality), label: const Text('کیفیت'), onPressed: () => _tvOptions<String>('کیفیت و نسخه صوتی', sources.map((s) => s['url'].toString()).toSet().toList(), (url) => _sourceLabel(sources.firstWhere((s) => s['url'].toString() == url)), _activeUrl, _switchSource)),
-                  if (_subtitleUrl.isNotEmpty) TextButton.icon(icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), label: const Text('زیرنویس'), onPressed: () { setState(() => _captionsEnabled = !_captionsEnabled); _prefs?.setBool('filmcase_captions_enabled',_captionsEnabled); _show(); }),
+                  if (sources.length > 1 || _quality.isNotEmpty) TextButton.icon(icon: const Icon(Icons.high_quality), label: const Text('کیفیت'), onPressed: () => _openTrackMenu('کیفیت',tv:true)),
+                  if (_hasAudioOptions) TextButton.icon(icon: const Icon(Icons.audiotrack), label: const Text('صدا'), onPressed: () => _openTrackMenu('صدا',tv:true)),
+                  if (_hasSubtitleOptions) TextButton.icon(icon: const Icon(Icons.closed_caption), label: const Text('زیرنویس'), onPressed: () => _openTrackMenu('زیرنویس',tv:true)),
                   if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'تنظیمات زیرنویس', icon: const Icon(Icons.subtitles), onPressed: () async { _dialogOpen = true; try { await _captionSettings(); } finally { _dialogOpen = false; if (mounted) _show(); } }),
                   TextButton(onPressed: () => _tvOptions<double>('سرعت پخش', [.5,.75,1,1.25,1.5,2], (s) => s.toString() + 'x', _speed, (s) async { await c.setPlaybackSpeed(s); if (mounted) setState(() => _speed = s); }), child: Text(_speed.toString() + 'x')),
                   IconButton(tooltip: 'نسبت تصویر', icon: const Icon(Icons.aspect_ratio), onPressed: () { setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain); _show(); }),
@@ -465,7 +595,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           final duration = value.duration.inMilliseconds;
           final position = (_scrub ?? value.position.inMilliseconds.toDouble()).clamp(0.0, duration.toDouble()).toDouble();
           final caption = _captionAt(value.position);
-          final sources = widget.sources.where((s) => (s['url']?.toString() ?? '').isNotEmpty && FamilyMode.canPlay(s['url'].toString()) && s['access_mode'] != 'paid' && s['playable'] != false).toList();
+          final sources = _sources;
           final current = sources.where((s) => s['url']?.toString() == _activeUrl);
           final quality = current.isEmpty ? '' : (current.first['quality_label'] ?? current.first['quality'] ?? '').toString();
           return Stack(fit: StackFit.expand, children: [
@@ -517,8 +647,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 Row(children:[
                   Expanded(child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
                     if(widget.nextAvailable)_tool(Icons.skip_next,'قسمت بعدی',_nextEpisode),
-                    if(sources.length>1)_tool(Icons.high_quality,quality.isEmpty?'کیفیت':quality,()=>_mobileOptions<String>('کیفیت و نسخه صوتی',sources.map((s)=>s['url'].toString()).toSet().toList(),(url)=>_sourceLabel(sources.firstWhere((s)=>s['url'].toString()==url)),_activeUrl,_switchSource)),
-                    if(_subtitleUrl.isNotEmpty)_tool(_captionsEnabled?Icons.closed_caption:Icons.closed_caption_off,'زیرنویس',(){setState(()=>_captionsEnabled=!_captionsEnabled);_prefs?.setBool('filmcase_captions_enabled',_captionsEnabled);_show();},active:_captionsEnabled),
+                    if(sources.length>1||_quality.isNotEmpty)_tool(Icons.high_quality,quality.isEmpty?'کیفیت':quality,()=>_openTrackMenu('کیفیت',tv:false)),
+                    if(_hasAudioOptions)_tool(Icons.audiotrack,'صدا',()=>_openTrackMenu('صدا',tv:false)),
+                    if(_hasSubtitleOptions)_tool(Icons.closed_caption,'زیرنویس',()=>_openTrackMenu('زیرنویس',tv:false),active:_captionsEnabled),
                     if(_subtitleUrl.isNotEmpty)_tool(Icons.subtitles_outlined,'تنظیم زیرنویس',()async{_dialogOpen=true;try{await _captionSettings();}finally{_dialogOpen=false;if(mounted)_show();}}),
                     _tool(Icons.speed,_speed.toString()+'x',()=>_mobileOptions<double>('سرعت پخش',[.5,.75,1,1.25,1.5,1.75,2],(v)=>v.toString()+'x',_speed,(v)async{await c.setPlaybackSpeed(v);if(mounted)setState(()=>_speed=v);})),
                     _tool(Icons.aspect_ratio,'اندازه تصویر',()=>_mobileOptions<BoxFit>('اندازه تصویر',[BoxFit.contain,BoxFit.cover,BoxFit.fill],(v)=>v==BoxFit.contain?'اندازه اصلی':v==BoxFit.cover?'پر کردن صفحه':'کشیده',_fit,(v)=>setState(()=>_fit=v))),

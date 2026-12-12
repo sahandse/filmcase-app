@@ -1,3 +1,4 @@
+import '../player/source_selection.dart';
 import '../../core/ui/filmcase_ui.dart';
 import '../history/watch_history.dart';
 import 'dart:convert';
@@ -35,7 +36,7 @@ class _DetailScreenState extends State<DetailScreen> {
   int _seasonIndex = 0;
   int _section = 0;
   String _episodeVariant = '';
-  bool _batchBusy=false;
+  bool _batchBusy=false, _openingPlayer=false;
   final _episodesAnchor=GlobalKey();
   bool _saved = false;
   bool _resumeHandled=false;
@@ -84,7 +85,7 @@ class _DetailScreenState extends State<DetailScreen> {
       if(!_resumeHandled&&widget.openPlayback&&t!=null&&FamilyMode.allows(t)){
         _resumeHandled=true;
         final loaded=t;
-        WidgetsBinding.instance.addPostFrameCallback((_) {if(!mounted||!FamilyMode.allows(loaded))return;if(loaded.seasons.isNotEmpty){if(TvDevice.active){_tvEpisodes(loaded);}else{_showEpisodes();}}else{_startPlay(loaded);}});
+        WidgetsBinding.instance.addPostFrameCallback((_) {if(!mounted||!FamilyMode.allows(loaded))return;if(loaded.seasons.isNotEmpty){_playSeriesDefault(loaded);}else{_startPlay(loaded);}});
       }else if(!_resumeHandled&&widget.resumeKey!=null&&t!=null&&!FamilyMode.enabled.value){
         _resumeHandled=true;
         final loaded=t;
@@ -168,6 +169,32 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
+  Future<void> _playSeriesDefault(MediaTitle t) async {
+    if (!mounted || !FamilyMode.allows(t)) return;
+    final slug = t.slug ?? widget.slug ?? '';
+    final episodes = [
+      for (final season in t.seasons)
+        for (final episode in season.episodes)
+          if (episode.streams.any(_tvPlayable))
+            (season:season, episode:episode, key:'${season.id}:${season.number}:${episode.id}:${episode.number}'),
+    ];
+    if (episodes.isEmpty) { await _startPlay(t); return; }
+    var selected = episodes.first;
+    if (!FamilyMode.enabled.value) {
+      final recent = WatchHistory.continueWatching(sl<SharedPreferences>())
+          .where((entry)=>entry['slug']==slug);
+      for (final entry in recent) {
+        final found = episodes.where((item)=>'$slug:${item.key}'==entry['key']);
+        if (found.isNotEmpty) {
+          selected=found.first;
+          break;
+        }
+      }
+    }
+    await _startPlay(t,streams:selected.episode.streams,episodeKey:selected.key,
+      episodeLabel:'${selected.season.displayName} - ${selected.episode.displayLabel}');
+  }
+
   Future<void> _playFollowing(MediaTitle t,String currentKey) async {
     if(!mounted||!FamilyMode.allows(t))return;
     final ordered=<({MediaSeason season,MediaEpisode episode,String key})>[];
@@ -193,28 +220,31 @@ class _DetailScreenState extends State<DetailScreen> {
     return i>=0&&i+1<ordered.length&&ordered[i+1].episode.streams.any(_tvPlayable);
   }
 
-  Future<void> _startPlay(MediaTitle t, {List<Map<String, dynamic>>? streams, String? episodeKey, String? episodeLabel}) async {
-    if (!FamilyMode.allows(t)) return;
+  Future<void> _startPlay(MediaTitle t, {List<Map<String, dynamic>>? streams, String? episodeKey, String? episodeLabel, Map<String,dynamic>? explicitSource}) async {
+    if (_openingPlayer || !FamilyMode.allows(t)) return;
     final sourceStreams = streams ?? t.streams;
-    final hasAnyPlayable = sourceStreams.any(
-      (s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid',
-    );
-    if (!hasAnyPlayable) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('لینک پخشی موجود نیست')),
-      );
+    final alternatives = sourceStreams.where(canUsePlaybackSource).toList();
+    final selected = preferredPlaybackSource(alternatives, explicit: explicitSource,
+      preferredFixedQuality: sl<SharedPreferences>().getString('filmcase_default_quality'));
+    if (selected == null) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لینک پخشی موجود نیست')));
       return;
     }
-    final stream = await _pickStream(sourceStreams, forDownload: false);
-    if (stream == null || !mounted || !FamilyMode.allows(t)) return;
-    final url = stream['url'].toString();
-    final alternatives = sourceStreams.where((s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid').toList();
-    for (final item in alternatives) { FamilyMode.approve(item['url'].toString(), t); }
+    final url = catalogueStreamUrl(selected)!;
+    for (final item in alternatives) { FamilyMode.approve(catalogueStreamUrl(item)!, t); }
     final slug = t.slug ?? widget.slug ?? '';
     final key = episodeKey == null ? slug : '$slug:$episodeKey';
     final nextAvailable=_hasFollowing(t,episodeKey);
-    final result=await context.push<String>(Uri(path: '/player', queryParameters: {'url': url, 'title': episodeLabel == null ? t.displayTitle : '${t.displayTitle} - $episodeLabel', 'slug': slug, 'mediaKey': key, if (t.posterUrl != null) 'poster': t.posterUrl!}).toString(), extra: {'sources':alternatives,'next_available':nextAvailable});
+    final previousFocus=TvDevice.active?FocusManager.instance.primaryFocus:null;
+    String? result;
+    _openingPlayer=true;
+    try {
+      result=await context.push<String>(Uri(path: '/player', queryParameters: {'url': url, 'title': episodeLabel == null ? t.displayTitle : '${t.displayTitle} - $episodeLabel', 'slug': slug, 'mediaKey': key, if (t.posterUrl != null) 'poster': t.posterUrl!}).toString(), extra: {'sources':alternatives,'next_available':nextAvailable,'base_title':t.displayTitle,'episode_label':episodeLabel});
+    } finally { _openingPlayer=false; }
+    if(mounted&&previousFocus!=null) WidgetsBinding.instance.addPostFrameCallback((_) {
+      if(mounted&&previousFocus.context!=null&&previousFocus.canRequestFocus)previousFocus.requestFocus();
+    });
     if(mounted&&result=='next_episode'&&nextAvailable&&episodeKey!=null){await _playFollowing(t,episodeKey);}
     else if(mounted)setState((){});
   }
@@ -392,9 +422,10 @@ class _DetailScreenState extends State<DetailScreen> {
               for(final fact in _releaseFacts(t))Padding(padding:const EdgeInsets.only(top:6),child:Text(fact,style:const TextStyle(color:Colors.white70))),
               const SizedBox(height: 18),
               Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: const Color(0xFF4855A3), borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))]))),
+                if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _playSeriesDefault(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: const Color(0xFF4855A3), borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))]))),
+                if (hasEpisodes) TvFocusTile(onPressed:()=>_tvEpisodes(t),child:const Padding(padding:EdgeInsets.all(12),child:Text('فصل‌ها و قسمت‌ها'))),
                 if (playable.isEmpty && !hasEpisodes) const Text('لینک پخش در دسترس نیست'),
-                if(!FamilyMode.enabled.value) TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: SizedBox(width: 52, height: 50, child: Icon(_saved ? Icons.bookmark : Icons.bookmark_border))),
+                if(!FamilyMode.enabled.value) TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: Padding(padding:const EdgeInsets.all(12),child:Text(_saved?'حذف از لیست تماشا':'افزودن به لیست تماشا'))),
                 if (t.runtime != null) _tvPill(t.runtime.toString() + ' دقیقه'),
                 if (playable.any((s) => _hasVariant(s, 'sub')) || t.seasons.any((s) => s.episodes.any((e) => e.streams.any((v) => _hasVariant(v, 'sub'))))) _tvPill('CC • زیرنویس'),
                 if (t.hasVariant('dub')) _tvPill('دوبله فارسی'),
@@ -408,7 +439,7 @@ class _DetailScreenState extends State<DetailScreen> {
     ));
   }
 
-  bool _tvPlayable(Map<String, dynamic> s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid';
+  bool _tvPlayable(Map<String, dynamic> s) => canUsePlaybackSource(s);
 
   Widget _tvPill(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: const Color(0xDD303030), borderRadius: BorderRadius.circular(20)), child: Text(value));
 
@@ -441,11 +472,23 @@ class _DetailScreenState extends State<DetailScreen> {
       if(recentSeason!=null)break;
     }
     selected=recentSeason??0;
-    final result = await showDialog<List<int>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
+    var episodeOpening=false;
+    Future<void> playEpisode(int seasonIndex,int episodeIndex) async {
+      if(episodeOpening||!mounted||!FamilyMode.allows(t))return;
+      final season=t.seasons[seasonIndex];
+      final ep=season.episodes[episodeIndex];
+      if(!ep.streams.any(_tvPlayable))return;
+      episodeOpening=true;
+      try{
+        await _startPlay(t,streams:ep.streams,episodeKey:'${season.id}:${season.number}:${ep.id}:${ep.number}',
+          episodeLabel:'${season.displayName} - ${ep.displayLabel}');
+      }finally{episodeOpening=false;}
+    }
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
       backgroundColor: const Color(0xFF181818),
       title: Text(t.displayTitle,maxLines:1,overflow:TextOverflow.ellipsis),
       content: SizedBox(width: 700, height: (MediaQuery.sizeOf(ctx).height*.64).clamp(160.0,440.0).toDouble(), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if(recentSeason!=null&&recentEpisode!=null&&!FamilyMode.enabled.value)Padding(padding:const EdgeInsets.only(bottom:8),child:TvFocusTile(autofocus:true,onPressed:()=>Navigator.pop(ctx,[recentSeason!,recentEpisode!]),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.play_circle_fill,color:Color(0xFFA8B5FF)),const SizedBox(width:10),Expanded(child:Text('ادامه تماشا • '+t.seasons[recentSeason!].displayName+' • '+t.seasons[recentSeason!].episodes[recentEpisode!].displayLabel,maxLines:1,overflow:TextOverflow.ellipsis))])))),
+        if(recentSeason!=null&&recentEpisode!=null&&!FamilyMode.enabled.value)Padding(padding:const EdgeInsets.only(bottom:8),child:TvFocusTile(autofocus:true,onPressed:()=>playEpisode(recentSeason!,recentEpisode!),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.play_circle_fill,color:Color(0xFFA8B5FF)),const SizedBox(width:10),Expanded(child:Text('ادامه تماشا • '+t.seasons[recentSeason!].displayName+' • '+t.seasons[recentSeason!].episodes[recentEpisode!].displayLabel,maxLines:1,overflow:TextOverflow.ellipsis))])))),
         SizedBox(height: 46, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: t.seasons.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => TvFocusTile(autofocus: recentSeason==null&&i == selected, selected: selected == i, onPressed: () => update(() => selected = i), child: Padding(padding: const EdgeInsets.all(9), child: Text(t.seasons[i].displayName))))),
         const SizedBox(height: 14),
         Expanded(child: ListView.builder(key:ValueKey(selected),itemCount: t.seasons[selected].episodes.length, itemBuilder: (_, i) {
@@ -455,7 +498,7 @@ class _DetailScreenState extends State<DetailScreen> {
           final key='${t.slug??widget.slug??''}:${s.id}:${s.number}:${e.id}:${e.number}';
           final matches=history.where((item)=>item['key']==key);
           final progress=matches.isEmpty?0.0:WatchHistory.progress(matches.first);
-          return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(enabled:available,onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
+          return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(enabled:available,onPressed: () { if (available) playEpisode(selected,i); }, child: ListTile(
             leading: e.stillUrl == null ? const Icon(Icons.tv) : CachedNetworkImage(imageUrl: e.stillUrl!, memCacheWidth: 240, maxWidthDiskCache: 360, width: 84, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv)),
             title: Text(e.displayLabel),
             subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
@@ -469,10 +512,7 @@ class _DetailScreenState extends State<DetailScreen> {
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('بستن'))],
     )));
-    if (!mounted || result == null || !FamilyMode.allows(t)) return;
-    final season = t.seasons[result[0]];
-    final ep = season.episodes[result[1]];
-    await _startPlay(t, streams: ep.streams.where(_tvPlayable).toList(), episodeKey: '${season.id}:${season.number}:${ep.id}:${ep.number}', episodeLabel: '${season.displayName} - ${ep.displayLabel}');
+
   }
 
   @override
@@ -540,12 +580,13 @@ class _DetailScreenState extends State<DetailScreen> {
           if(t.genres.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:6,children:[for(final g in t.genres)_badge(g.name)])],
           const SizedBox(height:24),
           Row(children:[
-            Expanded(flex:6,child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:playable.isNotEmpty?()=>_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:27),label:const Text('پخش',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)))),
+            Expanded(flex:6,child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:allStreams.any(_tvPlayable)?()=>season!=null?_playSeriesDefault(t):_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:27),label:const Text('پخش',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)))),
             if(!FamilyMode.enabled.value&&(season!=null?allStreams.any(_downloadable):downloadable.isNotEmpty))...[
               const SizedBox(width:10),
               Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
             ],
           ]),
+          if(season!=null)TextButton.icon(onPressed:_showEpisodes,icon:const Icon(Icons.list),label:const Text('فصل‌ها و قسمت‌ها')),
           if(!FamilyMode.enabled.value)...[
             const SizedBox(height:12),
             SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>_shareTitle(t),icon:const Icon(Icons.share,color:AppColors.primary),label:const Text('اشتراک‌گذاری عنوان'))),
@@ -577,7 +618,7 @@ class _DetailScreenState extends State<DetailScreen> {
             for(final group in groupMediaSources(t.streams.where((s)=>_tvPlayable(s)||(!FamilyMode.enabled.value&&_downloadable(s))).toList()).entries)...[
               Padding(padding:const EdgeInsets.only(top:12,bottom:8),child:Text(group.key,style:const TextStyle(fontWeight:FontWeight.w800,color:AppColors.primary))),
               for(final stream in group.value) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text(mediaQualityLabel(stream)),subtitle:Text(isHlsMedia(stream)?'فقط پخش آنلاین':mediaSizeLabel(stream)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-              IconButton(icon:const Icon(Icons.play_arrow,color:AppColors.primary),onPressed:playable.contains(stream)?()=>_startPlay(t,streams:[stream]):null),
+              IconButton(icon:const Icon(Icons.play_arrow,color:AppColors.primary),onPressed:playable.contains(stream)?()=>_startPlay(t,explicitSource:stream):null),
               if(!FamilyMode.enabled.value&&!isHlsMedia(stream))IconButton(icon:const Icon(Icons.download_outlined),onPressed:downloadable.contains(stream)?()=>_startDownload(t,streams:[stream]):null),
             ])))),
             ],

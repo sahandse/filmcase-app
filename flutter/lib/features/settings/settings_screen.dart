@@ -20,7 +20,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _loading = true;
   bool _wifiOnly = false;
   String _quality = 'ask';
-  static const qualities = {'ask': 'انتخاب هنگام پخش', '480': '480p', '720': '720p', '1080': '1080p', '2160': '4K'};
+  static const qualities = {'ask': 'خودکار', '480': '480p', '720': '720p', '1080': '1080p', '2160': '4K'};
 
   @override
   void initState() {
@@ -61,7 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body:_loading?const FilmcaseLoading():ListView(padding:const EdgeInsets.all(16),children:[
         _heading(tv?'پخش':'پخش و دانلود'),
         Card(child:Column(children:[
-          ListTile(leading:Icon(Icons.high_quality_outlined,color:accent),title:const Text('کیفیت پیش‌فرض پخش'),subtitle:Text(qualities[_quality]??qualities['ask']!),trailing:const Icon(Icons.chevron_left),onTap:()async{
+          ListTile(leading:Icon(Icons.high_quality_outlined,color:accent),title:const Text('کیفیت پیش‌فرض فایل مستقیم'),subtitle:Text(qualities[_quality]??qualities['ask']!),trailing:const Icon(Icons.chevron_left),onTap:()async{
             final value=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('کیفیت پخش'),scrollable:true,content:Column(mainAxisSize:MainAxisSize.min,children:[for(final option in qualities.entries)ListTile(title:Text(option.value),trailing:option.key==_quality?Icon(Icons.check_circle,color:accent):null,onTap:()=>Navigator.pop(ctx,option.key))])));
             if(value==null||!mounted)return;
             final prefs=await SharedPreferences.getInstance();

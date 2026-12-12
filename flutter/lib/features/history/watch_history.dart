@@ -28,6 +28,37 @@ class WatchHistory {
     } catch (_) { return []; }
   }
 
+  static List<Map<String, dynamic>> continueWatching(SharedPreferences prefs) =>
+      read(prefs).where((entry) => entry['completed'] != true &&
+          entry['continue_hidden'] != true &&
+          entry['slug'] is String && (entry['slug'] as String).isNotEmpty &&
+          entry['key'] is String && (entry['key'] as String).isNotEmpty).take(10).toList();
+
+  static int? remainingMinutes(Map<String,dynamic> item) {
+    final duration = item['duration'];
+    final position = item['position'];
+    if (duration is! num || position is! num || !duration.isFinite ||
+        !position.isFinite || position < 0 || duration <= position) return null;
+    return ((duration-position)/60000).ceil();
+  }
+
+  static String continueMetadata(Map<String,dynamic> item) {
+    final episode = item['episode_label']?.toString().trim() ?? '';
+    final remaining = remainingMinutes(item);
+    return [if (episode.isNotEmpty) episode,
+      if (remaining != null) '$remaining دقیقه مانده'].join(' • ');
+  }
+
+  /// Dismiss the shelf item without erasing watch progress or viewing history.
+  static Future<void> dismissFromContinue(SharedPreferences prefs, String keyValue) async {
+    final entries = read(prefs);
+    final index = entries.indexWhere((e) => e['key'] == keyValue);
+    if (index < 0) return;
+    entries[index]['continue_hidden'] = true;
+    await prefs.setString(key, jsonEncode(entries));
+    revision.value++;
+  }
+
   static Future<void> record(SharedPreferences prefs, Map<String, dynamic> item) async {
     final entries = read(prefs)..removeWhere((e) => e['key'] == item['key']);
     entries.insert(0, item);
@@ -47,8 +78,9 @@ class WatchHistory {
   }
 
   static double progress(Map<String, dynamic> item) {
-    final duration = (item['duration'] as num?) ?? 0;
-    final position = (item['position'] as num?) ?? 0;
-    return duration > 0 ? (position / duration).clamp(0.0, 1.0).toDouble() : 0;
+    final duration = item['duration'];
+    final position = item['position'];
+    return duration is num && position is num && duration.isFinite &&
+        position.isFinite && duration > 0 ? (position/duration).clamp(0.0,1.0).toDouble() : 0;
   }
 }
