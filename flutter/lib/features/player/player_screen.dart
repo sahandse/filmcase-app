@@ -61,6 +61,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   double? _scrub;
   bool _disposed=false;
   bool _nextRequested=false;
+  Duration? _lastPlaybackPosition;
+  bool _recovering=false;
+  Future<void> _retryPlayback() async {
+    if(_recovering||_loading||!FamilyMode.canPlay(_activeUrl))return;
+    _recovering=true;
+    final position=_vp?.value.position??_lastPlaybackPosition;
+    try{await _init(resumeAt:position);}finally{_recovering=false;}
+  }
   Future<void> _nextEpisode() async {
     if(_nextRequested||!widget.nextAvailable||!mounted||!FamilyMode.canPlay(_activeUrl))return;
     _nextRequested=true;
@@ -89,6 +97,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Future<void> _init({Duration? resumeAt, bool autoPlay = true}) async {
     if(!mounted||_disposed)return;
     final generation = ++_generation;
+    ++_captionGeneration;
+    _captions=[];
     _save?.cancel(); _hide?.cancel();
     final old = _vp;
     old?.removeListener(_onVideo);
@@ -109,6 +119,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         throw const FormatException('unsupported URL');
       }
       final prefs = await SharedPreferences.getInstance();
+      if(!mounted||generation!=_generation||!FamilyMode.canPlay(url)){await controller.dispose();return;}
       await controller.initialize().timeout(const Duration(seconds:35));
       final position = resumeAt?.inMilliseconds ?? prefs.getInt(_key) ?? 0;
       final duration = controller.value.duration.inMilliseconds;
@@ -116,7 +127,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         await controller.seekTo(Duration(milliseconds: position));
       }
       await controller.setPlaybackSpeed(_speed);
-      if (!mounted || generation != _generation) { await controller.dispose(); return; }
+      if (!mounted || generation != _generation || !FamilyMode.canPlay(url)) { await controller.dispose(); return; }
       _prefs = prefs;
       _captionSize = (prefs.getDouble('filmcase_caption_size') ?? 18).clamp(12.0, 32.0).toDouble();
       _captionColor = Color(prefs.getInt('filmcase_caption_color') ?? 0xFFFFFFFF);
@@ -207,6 +218,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   void _onVideo() {
     if (!mounted||_disposed) return;
+    final value=_vp?.value;
+    if(value!=null&&value.isInitialized&&!value.hasError)_lastPlaybackPosition=value.position;
     if (_vp?.value.hasError == true && _error==null) {
       setState(() => _error = 'پخش متوقف شد. دوباره تلاش کنید.');
     }
@@ -428,7 +441,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_error ?? 'ویدیو در دسترس نیست', textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            ElevatedButton(onPressed: _init, child: const Text('تلاش مجدد')),
+            ElevatedButton(onPressed: _retryPlayback, child: const Text('تلاش مجدد')),
           ]))));
     }
     if (TvDevice.active) return _tvPlayer(c);

@@ -318,6 +318,28 @@ class _DetailScreenState extends State<DetailScreen> {
     ]);
   }
 
+  String? _seriesStatus(MediaTitle t){
+    if(t.type!='series'&&t.seasons.isEmpty)return null;
+    final status=(t.status??'').trim().toLowerCase();
+    return const {'returning series':'در حال پخش','ongoing':'در حال پخش','airing':'در حال پخش','ended':'پایان یافته','completed':'پایان یافته','canceled':'لغو شده','cancelled':'لغو شده','in production':'در حال تولید'}[status];
+  }
+  DateTime? _nextRelease(MediaTitle t){
+    final now=DateTime.now();
+    final dates=<DateTime>[
+      if(latestCatalogueUpdate([_metadata['next_episode_air_date'],_metadata['next_air_date']]) case final DateTime date)date,
+      for(final season in t.seasons)for(final episode in season.episodes)if(episode.publishedAt case final DateTime date)date,
+    ].where((date)=>date.isAfter(now)).toList()..sort();
+    return dates.isEmpty?null:dates.first;
+  }
+  String _dateLabel(DateTime value){
+    final date=value.toLocal();
+    return date.year.toString()+'/'+date.month.toString().padLeft(2,'0')+'/'+date.day.toString().padLeft(2,'0');
+  }
+  List<String> _releaseFacts(MediaTitle t){
+    final status=_seriesStatus(t);
+    final next=_nextRelease(t);
+    return [if(status!=null)status,if(next!=null)'تاریخ اعلام‌شده قسمت بعد: '+_dateLabel(next),if(t.updatedAt!=null)'آخرین بروزرسانی: '+_dateLabel(t.updatedAt!)];
+  }
   Widget _tvDetail(MediaTitle t) {
     final playable = t.streams.where(_tvPlayable).toList();
     final hasEpisodes = t.seasons.any((s) => s.episodes.any((e) => e.streams.any(_tvPlayable)));
@@ -367,6 +389,7 @@ class _DetailScreenState extends State<DetailScreen> {
               ],
               if (countries.isNotEmpty) _tvInfo(Icons.flag_outlined, 'کشور', countries.take(3).toList()),
               if (update.isNotEmpty) _tvInfo(Icons.update, 'بروزرسانی', [update]),
+              for(final fact in _releaseFacts(t))Padding(padding:const EdgeInsets.only(top:6),child:Text(fact,style:const TextStyle(color:Colors.white70))),
               const SizedBox(height: 18),
               Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: const Color(0xFF4855A3), borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))]))),
@@ -513,6 +536,7 @@ class _DetailScreenState extends State<DetailScreen> {
             if(t.rating!=null)_badge((t.imdbRating!=null?'IMDb ':'')+t.rating!.toStringAsFixed(1),icon:Icons.star),
             if(t.ageRating?.isNotEmpty==true)_badge(t.ageRating!),
           ]),
+          if(_releaseFacts(t).isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Wrap(spacing:8,runSpacing:6,children:[for(final fact in _releaseFacts(t))_badge(fact,icon:Icons.event_note)])),
           if(t.genres.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:6,children:[for(final g in t.genres)_badge(g.name)])],
           const SizedBox(height:24),
           Row(children:[
