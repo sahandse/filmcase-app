@@ -2,7 +2,6 @@ import '../../core/ui/poster_badges.dart';
 import '../../core/search/catalogue_search.dart';
 import '../../core/ui/filmcase_ui.dart';
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -11,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/family/family_mode.dart';
-import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
@@ -33,7 +31,8 @@ class _SearchScreenState extends State<SearchScreen> {
   String _type = '', _preset = '', _audio='', _country='';
   bool _filtersExpanded = false;
   final Set<String> _genres={};
-  String? _error, _next;
+  String? _error;
+  List<CatalogueSearchCursor> _next = const [];
   double _minRating=0;
   int _year = 0;
   bool _loading = false, _more = false, _searched = false;
@@ -44,7 +43,7 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     _restoreHistory();
     final initial = widget.initialQuery?.trim() ?? '';
-    if (initial.length >= 2) { _controller.text = initial; WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _search(record: true); }); }
+    if (normalizeCatalogueQuery(initial).length >= 2) { _controller.text = initial; WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _search(record: true); }); }
   }
 
   Future<void> _restoreHistory() async {
@@ -74,11 +73,11 @@ class _SearchScreenState extends State<SearchScreen> {
       _loading = false;
       _more = false;
       _searched = false;
-      _next = null;
+      _next = const [];
       _results = [];
       _genres.clear();
     });
-    if (value.trim().length >= 2) {
+    if (normalizeCatalogueQuery(value).length >= 2) {
       _timer = Timer(const Duration(milliseconds: 450), () {
         if (mounted) _search();
       });
@@ -93,10 +92,12 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _search({bool append = false, bool record = false}) async {
     _timer?.cancel();
-    final q = normalizeCatalogueQuery(_controller.text);
-    if (q.length < 2 || (append && (_next == null || _more || _loading))) return;
+    final typed = _controller.text.trim();
+    final q = normalizeCatalogueQuery(typed);
+    if (q.length < 2 || (append && (_next.isEmpty || _more || _loading))) return;
     final generation = append ? _generation : ++_generation;
     final next = _next;
+    final type = _type;
     setState(() {
       _error = null;
       if (append) {
@@ -104,42 +105,29 @@ class _SearchScreenState extends State<SearchScreen> {
       } else {
         _loading = true;
         _more = false;
-        _next = null;
+        _next = const [];
         _results = [];
         _genres.clear();
       }
     });
     try {
-      final response = append
-          ? await _api.getRaw(next!)
-          : await _api.getRaw(ApiConstants.endpointTitles, queryParams: {
-              'search': q, 'q': q, if (_type.isNotEmpty) 'type': _type,
-            });
+      final result = await loadCatalogueSearch(
+        _api, typed, cursors: append ? next : null,
+        filters: {if (type.isNotEmpty) 'type': type},
+      );
       if (!mounted || generation != _generation) return;
-      if (!response.isSuccessful) throw Exception('خطای جستجو');
-      final feed = PaginatedTitles.fromJson(jsonDecode(response.rawBody));
-      final merged = <String, MediaTitle>{
-        if (append) for (final t in _results) (t.slug ?? t.id?.toString() ?? t.displayTitle): t,
-        for (final t in feed.items) (t.slug ?? t.id?.toString() ?? t.displayTitle): t,
-      };
-      String? following;
-      final raw = feed.nextPageUrl;
-      if (raw != null && raw.isNotEmpty) {
-        final uri = Uri.parse(ApiConstants.baseApiUrl + '/titles').resolve(raw);
-        if (uri.origin == Uri.parse(ApiConstants.baseApiUrl).origin) following = uri.toString();
-      }
-      if (following == next || (append && merged.length == _results.length)) following = null;
+      final merged = mergeCatalogueSearch(
+        append ? _results : const <MediaTitle>[], result.items, q,
+      );
       setState(() {
-        final candidates=merged.values.toList();
-        final indexed=candidates.asMap().entries.toList()..sort((a,b){final order=catalogueSearchRank(b.value,q).compareTo(catalogueSearchRank(a.value,q));return order==0?a.key.compareTo(b.key):order;});
-        _results=indexed.map((e)=>e.value).toList();
-        _next = following;
+        _results = merged;
+        _next = result.next;
         _loading = false;
         _more = false;
         _searched = true;
       });
       if (record) {
-        await _saveHistory([q, ..._recent.where((s) => s != q)].take(15).toList());
+        await _saveHistory([typed, ..._recent.where((s) => normalizeCatalogueQuery(s) != q)].take(15).toList());
       }
     } catch (_) {
       if (!mounted || generation != _generation) return;
@@ -153,12 +141,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
   List<MediaTitle> get _visible => _results.where((t) {
     if (!FamilyMode.allows(t)) return false;
-    if(_audio.isNotEmpty&&!t.hasVariant(_audio))return false;
+    if (!matchesCatalogueRelease(t, variant: _audio, year: _year)) return false;
     if(_country.isNotEmpty&&!t.countries.contains(_country))return false;
-    if (_year > 0 && (t.year ?? 0) < _year) return false;
     if(!matchesCatalogueGenres(t,_genres))return false;
     if(_minRating>0&&(t.rating??0)<_minRating)return false;
-    if(isImdbQuery(_controller.text)&&t.imdbId!=null&&normalizeCatalogueQuery(t.imdbId!)!=normalizeCatalogueQuery(_controller.text))return false;
     if (_preset == 'rating' && (t.rating ?? 0) < 8) return false;
     if (_preset == 'recent' && (t.year ?? 0) < DateTime.now().year - 3) return false;
     return true;
@@ -186,6 +172,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
+    final years = catalogueResultYears(_results.where(FamilyMode.allows));
     final genres = _results.where(FamilyMode.allows).expand((t) => t.genres).map((g) => g.name).where((g) => g.isNotEmpty).toSet().take(12).toList();
     final countries=_results.where(FamilyMode.allows).expand((t)=>t.countries).toSet().toList()..sort();
     final hasFilters=_preset.isNotEmpty||_year>0||_genres.isNotEmpty||_minRating>0||_audio.isNotEmpty||_country.isNotEmpty;
@@ -216,13 +203,25 @@ class _SearchScreenState extends State<SearchScreen> {
         if (suggestions.isNotEmpty && !_searched) _chips([
           for (final s in suggestions) ActionChip(avatar: const Icon(Icons.history, size: 15), label: Text(s), onPressed: () => _choose(s)),
         ]),
+        if (_searched) _chips([
+          for (final entry in const {'':'همه نسخه‌ها','dub':'دوبله','sub':'زیرنویس'}.entries)
+            ChoiceChip(label: Text(entry.value), selected: _audio == entry.key,
+              onSelected: (_) => setState(() => _audio = entry.key)),
+          PopupMenuButton<int>(
+            tooltip: 'سال انتشار',
+            onSelected: (year) => setState(() => _year = year),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 0, child: Text('همه سال‌ها')),
+              for (final year in years) PopupMenuItem(value: year, child: Text('$year')),
+            ],
+            child: Chip(avatar: const Icon(Icons.expand_more, size: 16),
+              label: Text(_year == 0 ? 'سال انتشار' : '$_year')),
+          ),
+        ]),
         if (_results.isNotEmpty && _filtersExpanded) ...[
           _chips([for (final entry in const {'':'همه نتایج','rating':'امتیاز ۸ به بالا','recent':'سه سال اخیر'}.entries)
             ChoiceChip(label: Text(entry.value), selected: _preset == entry.key, onSelected: (_) => setState(() => _preset = entry.key))]),
-          _chips([for(final entry in const {'':'همه نسخه‌ها','dub':'دوبله','sub':'زیرنویس'}.entries)ChoiceChip(label:Text(entry.value),selected:_audio==entry.key,onSelected:(_)=>setState(()=>_audio=entry.key))]),
           if(countries.isNotEmpty)_chips([ChoiceChip(label:const Text('همه کشورها'),selected:_country.isEmpty,onSelected:(_)=>setState(()=>_country='')),for(final c in countries)ChoiceChip(label:Text(c),selected:_country==c,onSelected:(_)=>setState(()=>_country=c))]),
-          _chips([for (final year in [0,DateTime.now().year-1,2020,2010])
-            ChoiceChip(label: Text(year == 0 ? 'همه سال‌ها' : '$year+'), selected: _year == year, onSelected: (_) => setState(() => _year = year))]),
           _chips([for(final score in [0.0,5.0,6.0,7.0,8.0,9.0])ChoiceChip(label:Text(score==0?'همه امتیازها':'امتیاز '+score.toStringAsFixed(0)+'+'),selected:_minRating==score,onSelected:(_)=>setState(()=>_minRating=score))]),
           if (genres.isNotEmpty) _chips([
             ChoiceChip(label: const Text('همه ژانرها'), selected: _genres.isEmpty, onSelected: (_) => setState(()=>_genres.clear())),
@@ -232,7 +231,7 @@ class _SearchScreenState extends State<SearchScreen> {
         if(hasFilters)Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Row(children:[const Expanded(child:Text('فیلتر روی نتایج دریافت‌شده',style:TextStyle(color:AppColors.muted,fontSize:11))),TextButton(onPressed:()=>setState((){_preset='';_year=0;_genres.clear();_minRating=0;_audio='';_country='';}),child:const Text('حذف فیلترها'))])),
         Expanded(child: _loading ? const FilmcaseLoading() : _error != null && _results.isEmpty
           ? FilmcaseRetry(onRetry:()=>_search(),title:'دریافت نتایج ناموفق بود')
-          : query.isEmpty || query.length < 2
+          : normalizeCatalogueQuery(query).length < 2
             ? ListView(padding: const EdgeInsets.all(16), children: [
                 if (!FamilyMode.enabled.value&&_recent.isNotEmpty) ...[
                   Row(children: [const Text('جستجوهای اخیر', style: TextStyle(fontWeight: FontWeight.bold)), const Spacer(),
@@ -246,7 +245,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ])
             : CustomScrollView(slivers: [
                 if (_searched) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: Text('${visible.length} نتیجه بارگذاری‌شده', style: const TextStyle(color: AppColors.muted)))),
-                if (_searched && visible.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: FilmcaseEmpty(icon:Icons.search_off,title:'نتیجه‌ای یافت نشد',detail:'نام یا فیلتر دیگری را امتحان کنید.'))),
+                if (_searched && visible.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: FilmcaseEmpty(icon:Icons.search_off,title:'نتیجه‌ای یافت نشد',detail:'نام یا فیلتر دیگری را امتحان کنید؛ اگر صفحه‌ای باقی مانده، نتایج بیشتر را بزنید.'))),
                 SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .60, crossAxisSpacing: 10, mainAxisSpacing: 14),
                   delegate: SliverChildBuilderDelegate((_, i) {
@@ -265,7 +264,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   }, childCount: visible.length),
                 )),
                 if (_more) const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))),
-                if (_next != null && !_more) SliverToBoxAdapter(child: Center(child: TextButton(onPressed: () => _search(append: true), child: Text(_error == null ? 'نتایج بیشتر' : 'تلاش مجدد')))),
+                if (_next.isNotEmpty && !_more) SliverToBoxAdapter(child: Center(child: TextButton(onPressed: () => _search(append: true), child: Text(_error == null ? 'نتایج بیشتر' : 'تلاش مجدد')))),
                 const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ])),
       ]),
