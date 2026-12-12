@@ -52,7 +52,7 @@ jobs:
       - name: Upload signed mobile release
         uses: actions/upload-artifact@v4
         with:
-          name: filmcase-android-1.2.0-release
+          name: filmcase-android-3.0.0-release
           path: |
             flutter/build/app/outputs/flutter-apk/app-release.apk
             flutter/build/app/outputs/bundle/release/app-release.aab
