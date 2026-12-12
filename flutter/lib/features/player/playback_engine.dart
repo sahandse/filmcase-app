@@ -5,6 +5,19 @@ import 'package:video_player/video_player.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart' as mv;
 
+/// Keep provider details (including signed URLs) out of user-visible errors.
+class FilmcasePlaybackRefused implements Exception {
+ const FilmcasePlaybackRefused();
+}
+
+bool isPlaybackAccessDenied(Object? error) {
+ if (error is FilmcasePlaybackRefused) return true;
+ if (error == null) return false;
+ // Media3 returns "Response code: 403"; libavformat reports "HTTP error 403".
+ return RegExp(r'\b(?:response (?:code|status)|status(?: code)?|http(?: error|/[0-9.]+)?)[: =]+(?:401|403)\b',
+     caseSensitive: false).hasMatch(error.toString());
+}
+
 class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
  FilmcasePlaybackEngine(this.uri,{this.hls=false}):super(const VideoPlayerValue(duration:Duration.zero));
  final Uri uri;
@@ -17,7 +30,11 @@ class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
  Completer<void>? _opened;
  Future<void> initialize()async{
   if(hls){
-   try{await _initializeNative();return;}catch(_){await _releaseNative();if(_closed)rethrow;}
+   try{await _initializeNative();return;}catch(error){
+    await _releaseNative();
+    if(_closed)rethrow;
+    if(isPlaybackAccessDenied(error))throw const FilmcasePlaybackRefused();
+   }
   }
   try{
    mk.MediaKit.ensureInitialized();
@@ -37,10 +54,14 @@ class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
    for(final stream in <Stream<dynamic>>[player.stream.position,player.stream.duration,player.stream.playing,player.stream.buffering,player.stream.completed,player.stream.width,player.stream.height]){
     _subscriptions.add(stream.listen(update));
    }
-   _subscriptions.add(player.stream.error.listen((_) {
+   _subscriptions.add(player.stream.error.listen((error) {
     if(_closed||_player!=player)return;
-    if(!opened.isCompleted){opened.completeError(StateError('media open failed'));}
-    else if(_ready){value=value.copyWith(errorDescription:'media playback failed');}
+    final denied=isPlaybackAccessDenied(error);
+    if(!opened.isCompleted){
+     opened.completeError(denied?const FilmcasePlaybackRefused():StateError('media open failed'));
+    }else if(_ready){
+     value=value.copyWith(errorDescription:denied?'HTTP error 403':'media playback failed');
+    }
    }));
    // Opening while playing allows streams which do not publish duration until decoding.
    await Future.wait<void>([player.open(mk.Media(uri.toString()),play:true),opened.future]).timeout(const Duration(seconds:22));
@@ -49,9 +70,10 @@ class FilmcasePlaybackEngine extends ValueNotifier<VideoPlayerValue>{
    if(_closed)throw StateError('closed');
    _ready=true;update(null);
    return;
-  }catch(_){
+  }catch(error){
    await _releaseMediaKit();
    if(_closed)rethrow;
+   if(isPlaybackAccessDenied(error))throw const FilmcasePlaybackRefused();
   }
   if(hls)throw StateError('HLS initialization failed on both engines');
   await _initializeNative();

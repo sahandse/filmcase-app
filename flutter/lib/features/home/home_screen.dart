@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverAppBar(
               pinned: true,
               backgroundColor: AppColors.background,
-              expandedHeight: banners.isEmpty ? 56 : (MediaQuery.sizeOf(context).height * .52).clamp(300.0, 460.0).toDouble(),
+              expandedHeight: banners.isEmpty ? 56 : (MediaQuery.sizeOf(context).height * .72).clamp(280.0, 680.0).toDouble(),
               title: Row(children: [
                 Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30),
                 const SizedBox(width: 8),
@@ -250,37 +250,59 @@ class _BannerRowState extends State<_BannerRow> {
           itemBuilder: (context, i) {
             final t = items[i];
             final image = t.posterUrl;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                CachedNetworkImage(imageUrl: image ?? '', memCacheWidth: 900, maxWidthDiskCache: 1080, fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface)),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-                  begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [Color(0xAA121316), Colors.transparent, Color(0xDD121316), AppColors.background],
-                  stops: [0, .35, .78, 1],
-                ))),
-                Positioned(bottom: 42, left: 24, right: 24, child: Column(
-                  children: [
-                    Text(t.displayTitle, textAlign: TextAlign.center, maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white)),
-                    const SizedBox(height: 8),
-                    Text([if(t.year != null) '${t.year}', if(t.rating != null) '★ ${t.rating}', ...t.genres.take(3).map((g) => g.name)].join(' • '),
-                      textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
-                    const SizedBox(height: 16),
-                    SizedBox(width: double.infinity, child: ElevatedButton.icon(
-                      onPressed: t.slug == null || t.slug!.isEmpty || !FamilyMode.allows(t) ? null : () => context.push('/detail/${Uri.encodeComponent(t.slug!)}'),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('مشاهده و پخش'),
-                    )),
-                  ],
-                )),
-              ],
-            );
+            return LayoutBuilder(builder: (context, box) {
+              final wide = box.maxWidth > box.maxHeight * 1.65;
+              final canOpen = t.slug?.isNotEmpty == true && FamilyMode.allows(t);
+              final open = canOpen
+                  ? () => context.push('/detail/${Uri.encodeComponent(t.slug!)}')
+                  : null;
+              Widget poster(BoxFit fit) => image == null
+                  ? const ColoredBox(color: AppColors.surface)
+                  : CachedNetworkImage(
+                      imageUrl: image,
+                      memCacheWidth: 900,
+                      maxWidthDiskCache: 1080,
+                      fit: fit,
+                      errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+                    );
+              final details = Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(t.displayTitle, textAlign: TextAlign.center, maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white)),
+                Text([if (t.year != null) '${t.year}', if (t.rating != null) '★ ${t.rating}',
+                  ...t.genres.take(3).map((g) => g.name)].join(' • '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70)),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(onPressed: open, icon: const Icon(Icons.play_arrow),
+                    label: const Text('مشاهده و پخش')),
+              ]);
+              return Stack(fit: StackFit.expand, children: [
+                poster(BoxFit.cover),
+                const ColoredBox(color: Color(0xD9121316)),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 63, 16, widget.items.length > 1 ? 32 : 14),
+                  child: wide
+                      ? Row(children: [
+                          Expanded(child: Center(child: poster(BoxFit.contain))),
+                          const SizedBox(width: 12),
+                          Expanded(child: details),
+                        ])
+                      : Column(children: [
+                          Expanded(child: Center(child: poster(BoxFit.contain))),
+                          const SizedBox(height: 6),
+                          details,
+                        ]),
+                ),
+                const Positioned(top: 0, left: 0, right: 0, height: 58,
+                  child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                    colors: [AppColors.background, Colors.transparent])))),
+              ]);
+            });
           },
         ),
-        Positioned(bottom: 14, left: 0, right: 0, child: Row(
+        if(items.length > 1) Positioned(bottom: 14, left: 0, right: 0, child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: List.generate(items.length, (i) => AnimatedContainer(
             duration: FilmcaseLayout.motion(context,milliseconds:200),

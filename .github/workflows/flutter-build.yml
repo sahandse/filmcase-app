@@ -2,7 +2,7 @@ name: Flutter build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'dot/filmcase-slider-hls']
     paths:
       - 'flutter/**'
       - 'README.md'

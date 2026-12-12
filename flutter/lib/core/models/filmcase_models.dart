@@ -22,11 +22,34 @@ Map<String,List<Map<String,dynamic>>> groupMediaSources(List<Map<String,dynamic>
   }
   return groups;
 }
+/// Keep the API's exact signed URL while unifying its supported URL fields.
+String? catalogueStreamUrl(Map<String, dynamic> stream) {
+  for (final key in const ['url', 'stream_url', 'hls_url']) {
+    final raw = stream[key];
+    if (raw is! String || raw.trim().isEmpty) continue;
+    final value = raw.trim();
+    final uri = Uri.tryParse(value);
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty && uri.userInfo.isEmpty) return value;
+  }
+  return null;
+}
+
 /// HLS is an online playback format, not a language variant.
-bool isHlsMedia(Map<String,dynamic> stream){
-  final url=(stream['url']??stream['stream_url']??stream['hls_url']??'').toString().toLowerCase();
-  final format=[stream['format'],stream['protocol'],stream['type'],stream['variant'],stream['mime_type'],stream['content_type'],stream['mime'],stream['extension']].map((v)=>v?.toString().trim().toLowerCase()??'');
-  return url.contains('.m3u8')||format.any((v)=>v=='hls'||v=='m3u8'||v=='application/vnd.apple.mpegurl'||v=='application/x-mpegurl'||v=='audio/mpegurl'||v=='audio/x-mpegurl'||v=='mpegurl'||v=='application/mpegurl');
+bool isHlsMedia(Map<String, dynamic> stream) {
+  final url = catalogueStreamUrl(stream);
+  final uri = Uri.tryParse(url ?? '');
+  final path = uri?.path.toLowerCase() ?? '';
+  if (path.endsWith('.m3u8')) return true;
+  if (catalogueStreamUrl({'url': stream['hls_url']}) != null &&
+      url == stream['hls_url'].toString().trim()) return true;
+  const hls = {'hls', 'm3u8', 'mpegurl', 'application/vnd.apple.mpegurl',
+    'application/x-mpegurl', 'application/mpegurl', 'audio/mpegurl', 'audio/x-mpegurl'};
+  return const ['format', 'protocol', 'type', 'variant', 'mime_type', 'content_type',
+    'mime', 'extension', 'quality', 'quality_label'].any((key) {
+    final value = stream[key]?.toString().split(';').first.trim().toLowerCase();
+    return value != null && hls.contains(value.replaceFirst(RegExp(r'^\.'), ''));
+  });
 }
 bool mediaHasVariant(Map<String,dynamic> stream,String variant){
   if(isHlsMedia(stream))return false;
@@ -354,7 +377,19 @@ class MediaTitle {
         }
       }
     }
-    for(final item in out){if(isHlsMedia(item))item['downloadable']=false;}
+    for (final item in out) {
+      final url = catalogueStreamUrl(item);
+      if (url != null) {
+        final hls = isHlsMedia(item);
+        item['url'] = url;
+        if (hls) {
+          item['format'] = 'hls';
+          item['downloadable'] = false;
+        }
+      } else {
+        item.remove('url');
+      }
+    }
     return out;
   }
 }
@@ -449,15 +484,19 @@ class HomeFeed {
         : (json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{});
     final map = root['data'] is Map ? Map<String, dynamic>.from(root['data'] as Map) : root;
 
-    final bannersRaw = map['banners'] ?? map['slider'] ?? map['featured'];
     final banners = <MediaTitle>[];
-    if (bannersRaw is List) {
-      for (final b in bannersRaw) {
-        if (b is Map) banners.add(MediaTitle.fromJson(Map<String, dynamic>.from(b)));
+    for (final key in const ['banners', 'slider', 'featured', 'spotlight']) {
+      final raw = map[key];
+      final items = raw is List ? raw : raw is Map ? [raw] : const [];
+      final seen = <String>{};
+      for (final item in items) {
+        if (item is! Map) continue;
+        final title = MediaTitle.fromJson(Map<String, dynamic>.from(item));
+        final slug = title.slug;
+        if (slug != null && slug.isNotEmpty &&
+            seen.add(slug)) banners.add(title);
       }
-    }
-    if (banners.isEmpty && map['spotlight'] is Map) {
-      banners.add(MediaTitle.fromJson(Map<String, dynamic>.from(map['spotlight'] as Map)));
+      if (banners.isNotEmpty) break;
     }
 
     final sectionsRaw = map['sections'] ?? map['rows'];

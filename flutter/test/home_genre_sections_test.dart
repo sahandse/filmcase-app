@@ -14,4 +14,18 @@ void main(){
   expect(feed.banners.length,1);
   expect(feed.sections,isEmpty);
  });
+ test('empty aliases do not hide selected featured titles or the live spotlight', () {
+  final feed=HomeFeed.fromJson({'data':{
+   'banners':[], 'slider': [],
+   'featured': [{'slug':'a','title':'A','poster_url':'https://example.com/a.jpg'}],
+   'spotlight': {'slug':'b','title':'B','poster_url':'https://example.com/b.jpg'},
+  }});
+  expect(feed.banners.map((t)=>t.slug), ['a']);
+  expect(feed.banners.single.posterUrl, 'https://example.com/a.jpg');
+  final liveShape=HomeFeed.fromJson({'data':{
+   'spotlight': {'slug':'b','title':'B','poster_url':'https://example.com/b.jpg',
+     'backdrop_url':'https://example.com/backdrop.jpg'},
+  }});
+  expect(liveShape.banners.single.posterUrl, 'https://example.com/b.jpg');
+ });
 }

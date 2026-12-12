@@ -144,7 +144,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _save?.cancel();
       _save = Timer.periodic(const Duration(seconds: 10), (_) => _persist());
       _armHide();
-    } catch (_) {
+    } catch (error) {
+      final denied=isPlaybackAccessDenied(error);
       final hls=isHlsMedia({'url':_activeUrl})||widget.sources.any((s)=>s['url']?.toString()==_activeUrl&&isHlsMedia(s));
       if (_vp == controller) {
         controller?.removeListener(_onVideo);
@@ -153,7 +154,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await controller?.dispose();
       if (mounted && generation == _generation) setState(() {
         _loading = false;
-        _error = hls?'پخش HLS ناموفق بود. هر دو موتور پخش بررسی شدند؛ دسترسی به فهرست پخش و قطعه‌های ویدیو را بررسی کنید.':'پخش ویدیو ناموفق بود. اتصال یا فایل را بررسی کنید.';
+        _error = denied
+            ? 'سرویس ویدیو دسترسی به این لینک را رد کرد. به جزئیات برگردید و لینک دیگری انتخاب کنید.'
+            : hls
+                ? 'فهرست یا قطعه‌های پخش آنلاین HLS در دسترس نبود. پیوند دیگری را امتحان کنید.'
+                : 'پخش ویدیو ناموفق بود. اتصال یا فایل را بررسی کنید.';
       });
     }
   }
@@ -224,7 +229,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final value=_vp?.value;
     if(value!=null&&value.isInitialized&&!value.hasError)_lastPlaybackPosition=value.position;
     if (_vp?.value.hasError == true && _error==null) {
-      setState(() => _error = 'پخش متوقف شد. دوباره تلاش کنید.');
+      setState(() => _error = isPlaybackAccessDenied(value?.errorDescription)
+          ? 'سرویس ویدیو دسترسی به ادامهٔ پخش را رد کرد. پیوند دیگری را امتحان کنید.'
+          : 'پخش متوقف شد. دوباره تلاش کنید.');
     }
     if(widget.nextAvailable&&_vp?.value.isCompleted==true&&!_controls){setState(()=>_controls=true);}
   }
