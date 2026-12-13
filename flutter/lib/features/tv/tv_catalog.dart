@@ -13,6 +13,7 @@ import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/family/family_mode.dart';
+import '../../core/theme/app_theme.dart';
 
 class TvDevice {
   static bool active = false;

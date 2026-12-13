@@ -14,6 +14,7 @@ import '../history/watch_history.dart';
 import '../sync/progress_api.dart';
 import '../tv/tv_catalog.dart';
 import '../../core/family/family_mode.dart';
+import '../../core/theme/app_theme.dart';
 
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster,this.nextAvailable=false});

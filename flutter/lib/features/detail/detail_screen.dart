@@ -1,5 +1,6 @@
 import '../../core/ui/filmcase_ui.dart';
 import '../history/watch_history.dart';
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -276,10 +277,9 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     await prefs.setStringList('filmcase_saved_titles', items);
     // Signed-in users also get the change on their other devices.
-    try {
-      final api = WatchlistApi();
-      await (saved ? api.add(key) : api.remove(key));
-    } catch (_) {}
+    // Do not wait: a slow network must not delay the button.
+    final api = WatchlistApi();
+    unawaited((saved ? api.add(key) : api.remove(key)).catchError((_) {}));
     if (!mounted) return;
     setState(() => _saved = saved);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved ? 'به لیست تماشا اضافه شد' : 'از لیست تماشا حذف شد')));

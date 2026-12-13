@@ -31,19 +31,23 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final signedIn = await sl<AuthRepository>().isLoggedIn();
-    var keys = prefs.getStringList('filmcase_saved_titles') ?? [];
-    // Signed-in users see the same list on every device.
-    final merged = await WatchlistApi().merge(keys);
-    if (merged != null && merged.toSet().length != keys.toSet().length) {
-      keys = merged;
-      await prefs.setStringList('filmcase_saved_titles', keys);
-    }
+    final local = prefs.getStringList('filmcase_saved_titles') ?? [];
+    // Show the device list at once, then bring the account list in.
     if (!mounted) return;
     setState(() {
       _signedIn = signedIn;
-      _keys = keys;
-      _cache.removeWhere((key, _) => !keys.contains(key));
+      _keys = local;
+      _cache.removeWhere((key, _) => !local.contains(key));
       _loading = false;
+    });
+    if (!signedIn) return;
+    final merged = await WatchlistApi().merge(local);
+    if (merged == null || merged.toSet().length == local.toSet().length) return;
+    await prefs.setStringList('filmcase_saved_titles', merged);
+    if (!mounted) return;
+    setState(() {
+      _keys = merged;
+      _cache.removeWhere((key, _) => !merged.contains(key));
     });
   }
   Future<MediaTitle?> _title(String key) async {
