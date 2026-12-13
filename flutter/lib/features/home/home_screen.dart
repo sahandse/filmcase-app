@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverAppBar(
               pinned: true,
               backgroundColor: AppColors.background,
-              expandedHeight: banners.isEmpty ? 56 : (MediaQuery.sizeOf(context).height * .52).clamp(300.0, 460.0).toDouble(),
+              expandedHeight: banners.isEmpty ? 56 : (MediaQuery.sizeOf(context).height * .62).clamp(360.0, 560.0).toDouble(),
               title: Row(children: [
                 Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30),
                 const SizedBox(width: 8),
@@ -162,8 +162,8 @@ class _HomeScreenState extends State<HomeScreen> {
               DropdownButton<int>(value:years.contains(_year)?_year:0,items:[const DropdownMenuItem(value:0,child:Text('همه سال‌ها')),for(final y in years)DropdownMenuItem(value:y,child:Text(y.toString()))],onChanged:(v)=>setState(()=>_year=v??0)),
               if(_year>0||_variant.isNotEmpty)IconButton(tooltip:'پاک کردن فیلترها',onPressed:()=>setState((){_year=0;_variant='';}),icon:const Icon(Icons.clear)),
             ]))),
-            if(updated.isNotEmpty)SliverToBoxAdapter(child:_Section(title:'آخرین بروزرسانی‌ها',items:updated)),
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: const _ContinueWatching()),
+            if(updated.isNotEmpty)SliverToBoxAdapter(child:_Section(title:'آخرین بروزرسانی‌ها',items:updated)),
             for (final section in sections) ...[
               SliverToBoxAdapter(child: _Section(title: section.title, items: section.items)),
               if (section == sections.first) const SliverToBoxAdapter(child: FilmcaseHomeAd()),
@@ -249,31 +249,49 @@ class _BannerRowState extends State<_BannerRow> {
           onPageChanged: (i) => setState(() => _index = i),
           itemBuilder: (context, i) {
             final t = items[i];
-            final image = t.posterUrl;
+            // The wide backdrop fills the whole banner, like the web slider.
+            final image = (t.backdropUrl?.isNotEmpty == true ? t.backdropUrl : t.posterUrl);
+            final canOpen = t.slug != null && t.slug!.isNotEmpty && FamilyMode.allows(t);
             return Stack(
               fit: StackFit.expand,
               children: [
-                CachedNetworkImage(imageUrl: image ?? '', memCacheWidth: 900, maxWidthDiskCache: 1080, fit: BoxFit.cover,
+                CachedNetworkImage(imageUrl: image ?? '', memCacheWidth: 1200, maxWidthDiskCache: 1600, fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
                   errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface)),
                 const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
                   begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                  colors: [Color(0xAA121316), Colors.transparent, Color(0xDD121316), AppColors.background],
-                  stops: [0, .35, .78, 1],
+                  colors: [Color(0x99121316), Colors.transparent, Color(0xE6121316), AppColors.background],
+                  stops: [0, .3, .78, 1],
                 ))),
-                Positioned(bottom: 42, left: 24, right: 24, child: Column(
+                Positioned(left: 20, right: 20, bottom: 46, child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.displayTitle, textAlign: TextAlign.center, maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.white)),
+                    Row(children: [
+                      const DecoratedBox(decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.all(Radius.circular(999))), child: Padding(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: Text('پیشنهاد فیلم‌کیس', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black)))),
+                      const SizedBox(width: 8),
+                      if(t.rating != null) Text('★ ${t.rating}', style: const TextStyle(color: Color(0xFFFFC24B), fontWeight: FontWeight.bold)),
+                    ]),
+                    const SizedBox(height: 10),
+                    Text(t.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 32, height: 1.15, fontWeight: FontWeight.w900, color: Colors.white)),
                     const SizedBox(height: 8),
-                    Text([if(t.year != null) '${t.year}', if(t.rating != null) '★ ${t.rating}', ...t.genres.take(3).map((g) => g.name)].join(' • '),
-                      textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70)),
+                    Text([if(t.year != null) '${t.year}', if(t.type == 'series') 'سریال' else 'فیلم', ...t.genres.take(3).map((g) => g.name)].join(' • '),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
                     const SizedBox(height: 16),
-                    SizedBox(width: double.infinity, child: ElevatedButton.icon(
-                      onPressed: t.slug == null || t.slug!.isEmpty || !FamilyMode.allows(t) ? null : () => context.push('/detail/${Uri.encodeComponent(t.slug!)}'),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('مشاهده و پخش'),
-                    )),
+                    Row(children: [
+                      Expanded(child: ElevatedButton.icon(
+                        onPressed: canOpen ? () => context.push('/detail/${Uri.encodeComponent(t.slug!)}') : null,
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('تماشا'),
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(child: OutlinedButton.icon(
+                        onPressed: canOpen ? () => context.push('/detail/${Uri.encodeComponent(t.slug!)}') : null,
+                        icon: const Icon(Icons.info_outline),
+                        label: const Text('جزئیات'),
+                      )),
+                    ]),
                   ],
                 )),
               ],

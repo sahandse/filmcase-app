@@ -124,6 +124,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ])),
               ]),
               if(!_loggedIn)...[const SizedBox(height:18),ElevatedButton.icon(onPressed:() async {await context.push('/auth');if(mounted)await _load();},icon:const Icon(Icons.login),label:const Text('ورود / ثبت‌نام'))],
+              if(_loggedIn)...[
+                const SizedBox(height:14),
+                Row(children:[
+                  Expanded(child:OutlinedButton.icon(onPressed:_pickBirthdate,icon:const Icon(Icons.cake_outlined,size:18),label:Text(_birthdate==null?'تاریخ تولد':'تاریخ تولد ثبت شد',style:const TextStyle(fontSize:12)))),
+                  const SizedBox(width:8),
+                  Expanded(child:OutlinedButton.icon(onPressed:()async{await context.push('/sync');if(mounted)await _load();},icon:const Icon(Icons.cloud_sync_outlined,size:18),label:const Text('همگام‌سازی',style:TextStyle(fontSize:12)))),
+                ]),
+              ],
             ]),
           ),
           const SizedBox(height:16),
@@ -144,12 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _menu(Icons.history,'تاریخچه و ادامه تماشا','/history'),
             const Divider(),
             _menu(Icons.bookmark_outline,'لیست تماشا','/watchlist'),
-            if(_loggedIn)...[
-              const Divider(),
-              ListTile(leading:const Icon(Icons.cake_outlined,color:AppColors.primary),title:const Text('تاریخ تولد'),subtitle:Text(_birthdate??'ثبت نشده'),trailing:const Icon(Icons.chevron_left,color:AppColors.muted),onTap:_pickBirthdate),
-              const Divider(),
-              _menu(Icons.cloud_sync_outlined,'همگام‌سازی حساب','/sync'),
-            ],
+
           ])),
           const SizedBox(height:20),
           const Padding(padding:EdgeInsets.only(bottom:10),child:Text('تنظیمات و خانواده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16))),

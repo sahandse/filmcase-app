@@ -128,6 +128,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final duration = controller.value.duration.inMilliseconds;
       if (position > 0 && position < duration - 10000) {
         await controller.seekTo(Duration(milliseconds: position));
+        if (mounted) {
+          final minute = (position / 60000).floor() + 1;
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+            content: Text('ادامه از دقیقه $minute'),
+            duration: const Duration(seconds: 3),
+          ));
+        }
       }
       await controller.setPlaybackSpeed(_speed);
       if (!mounted || generation != _generation || !FamilyMode.canPlay(url)) { await controller.dispose(); return; }
@@ -415,7 +422,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               Positioned(bottom: 20, right: 32, left: 32, child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Directionality(textDirection: TextDirection.ltr, child: Row(children: [
                   Text(_time(value.position)),
-                  Expanded(child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1, activeColor: const Color(0xFF818CF8), onChanged: duration <= 0 ? null : (v) { c.seekTo(Duration(milliseconds: v.toInt())); _armHide(); })),
+                  Expanded(child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1, activeColor: AppColors.primary, onChanged: duration <= 0 ? null : (v) { c.seekTo(Duration(milliseconds: v.toInt())); _armHide(); })),
                   Text(_time(value.duration)),
                 ])),
                 Row(children: [

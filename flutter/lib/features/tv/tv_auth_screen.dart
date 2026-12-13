@@ -111,7 +111,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(double.infinity, 54),
         backgroundColor: const Color(0xFF101010),
-        side: BorderSide(color: active ? const Color(0xFF5664B5) : const Color(0xFF30343E), width: 2),
+        side: BorderSide(color: active ? const Color(0xFFFF8A00) : const Color(0xFF30343E), width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       onPressed: busy ? null : () {setState(() { field = index; keyboard = true; });WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted&&keyboard)firstKeyFocus.requestFocus();});},
@@ -172,7 +172,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
             if (_starting) const LinearProgressIndicator(),
             if (_userCode != null) ...[
               const SizedBox(height: 12),
-              Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: box.maxWidth<680?28:40, letterSpacing: 5, fontWeight: FontWeight.bold,color:const Color(0xFFC8CEFF))),
+              Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: box.maxWidth<680?28:40, letterSpacing: 5, fontWeight: FontWeight.bold,color:const Color(0xFFFFC24B))),
               Text('اعتبار: ' + (_expires!.difference(DateTime.now()).inSeconds.clamp(0,300)).toString() + ' ثانیه', textAlign: TextAlign.center),
               const Text('در انتظار تأیید موبایل', textAlign: TextAlign.center),
             ],
@@ -188,7 +188,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
             input(0, 'ایمیل', emailFocus),
             input(1, 'رمز عبور', passwordFocus),
             if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
-            FilledButton(focusNode: loginFocus, style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4855A3), minimumSize: const Size(double.infinity, 46)), onPressed: busy ? null : login, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('ورود به حساب')),
+            FilledButton(focusNode: loginFocus, style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFF8A00), minimumSize: const Size(double.infinity, 46)), onPressed: busy ? null : login, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('ورود به حساب')),
           ])),
         ]),
         if (keyboard && !busy) ...[const SizedBox(height: 12), keyPanel()],

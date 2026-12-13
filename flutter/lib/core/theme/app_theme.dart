@@ -165,7 +165,7 @@ class AppTheme {
 }
 
 class _TvColors {
-  static const Color primary = Color(0xFF4F63E0);
+  static const Color primary = Color(0xFFFF8A00);
   static const Color background = Color(0xFF121316);
   static const Color surface = Color(0xFF1A1B20);
   static const Color border = Color(0xFF2B2C34);
@@ -182,7 +182,7 @@ class TvTheme {
         primary: _TvColors.primary,
         onPrimary: Colors.white,
         primaryContainer: Color(0xFF252B4A),
-        onPrimaryContainer: Color(0xFFC8CEFF),
+        onPrimaryContainer: Color(0xFF4A2900),
         secondary: Color(0xFF4050C4),
         tertiary: Color(0xFFF5C518),
         surfaceContainerHighest: Color(0xFF24252C),
