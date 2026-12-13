@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'playback_engine.dart';
 import '../history/watch_history.dart';
+import '../sync/progress_api.dart';
 import '../tv/tv_catalog.dart';
 import '../../core/family/family_mode.dart';
 
@@ -240,7 +241,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final prefs = _prefs;
     final safeUri=Uri.tryParse(_activeUrl);
     if (!FamilyMode.enabled.value && prefs != null && widget.slug != null && widget.mediaKey != null && pos >= 10000) {
-      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': safeUri!=null && safeUri.scheme=='https' && safeUri.host.isNotEmpty && !safeUri.hasQuery && !safeUri.hasFragment && safeUri.userInfo.isEmpty ? _activeUrl : null}));
+      final streamUrl = safeUri!=null && safeUri.scheme=='https' && safeUri.host.isNotEmpty && !safeUri.hasQuery && !safeUri.hasFragment && safeUri.userInfo.isEmpty ? _activeUrl : null;
+      unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': streamUrl}));
+      // Signed-in users continue from the same place on other devices.
+      unawaited(ProgressApi().save(titleKey: widget.mediaKey!, streamUrl: streamUrl, positionMs: pos, durationMs: duration));
     }
   }
 

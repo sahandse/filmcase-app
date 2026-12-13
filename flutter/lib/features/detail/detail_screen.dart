@@ -16,6 +16,7 @@ import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../downloads/download_repository.dart';
 import '../tv/tv_catalog.dart';
+import '../watchlist/watchlist_api.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, this.slug,this.resumeKey,this.openPlayback=false});
@@ -274,6 +275,11 @@ class _DetailScreenState extends State<DetailScreen> {
       items.remove(key);
     }
     await prefs.setStringList('filmcase_saved_titles', items);
+    // Signed-in users also get the change on their other devices.
+    try {
+      final api = WatchlistApi();
+      await (saved ? api.add(key) : api.remove(key));
+    } catch (_) {}
     if (!mounted) return;
     setState(() => _saved = saved);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved ? 'به لیست تماشا اضافه شد' : 'از لیست تماشا حذف شد')));

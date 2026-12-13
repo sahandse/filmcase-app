@@ -4,15 +4,19 @@ import '../../core/api/api_client.dart';
 import '../../core/storage/auth_storage.dart';
 
 class AuthUser {
-  AuthUser({required this.id, required this.name, required this.email});
+  AuthUser({required this.id, required this.name, required this.email, this.birthdate});
   final int id;
   final String name;
   final String email;
+
+  /// ISO date (yyyy-MM-dd). The server uses it to allow ads for adults.
+  final String? birthdate;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
         id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
         name: (json['name'] ?? '').toString(),
         email: (json['email'] ?? '').toString(),
+        birthdate: json['birthdate']?.toString(),
       );
 }
 
@@ -38,12 +42,13 @@ class AuthRepository {
     return _handleAuthResponse(resp.rawBody);
   }
 
-  Future<AuthUser> register(String name, String email, String password) async {
+  Future<AuthUser> register(String name, String email, String password, {String? birthdate}) async {
     final resp = await _api.postRaw('/auth/register', body: {
       'name': name,
       'email': email,
       'password': password,
       'password_confirmation': password,
+      if (birthdate != null && birthdate.isNotEmpty) 'birthdate': birthdate,
     });
     if (!resp.isSuccessful) {
       throw Exception(resp.errorMessage ?? 'ثبت‌نام ناموفق بود');
@@ -70,6 +75,18 @@ class AuthRepository {
         : AuthUser(id: 0, name: '', email: '');
     await _storage.writeUserJson(jsonEncode(userRaw ?? {}));
     return user;
+  }
+
+  /// Saves the birthdate on the account (ISO yyyy-MM-dd), or clears it.
+  Future<void> saveBirthdate(String? isoDate) async {
+    final resp = await _api.postRaw('/auth/profile', body: {'birthdate': isoDate});
+    if (!resp.isSuccessful) {
+      throw Exception(resp.errorMessage ?? 'ذخیره تاریخ تولد ناموفق بود');
+    }
+    final decoded = jsonDecode(resp.rawBody);
+    final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
+    final data = map['data'] is Map ? Map<String, dynamic>.from(map['data'] as Map) : map;
+    if (data.isNotEmpty) await _storage.writeUserJson(jsonEncode(data));
   }
 
   Future<void> logout() async {

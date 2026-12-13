@@ -41,8 +41,16 @@ class _SplashScreenState extends State<SplashScreen> {
       if (decoded is! Map) throw const FormatException('Invalid config');
       final config = decoded['data'] is Map ? decoded['data'] as Map : decoded;
       final parsed=AppConfig.fromJson(Map<String,dynamic>.from(config));
-      if (parsed.forceUpdate) {
-        setState(() { _updateRequired = true; _error = parsed.message?.trim().isNotEmpty==true?parsed.message:'به‌روزرسانی برنامه لازم است'; });
+      final belowMinimum = parsed.minVersion != null &&
+          parsed.minVersion!.trim().isNotEmpty &&
+          appVersionIsOlder(ApiConstants.appVersion, parsed.minVersion!.trim());
+      if (parsed.forceUpdate || belowMinimum) {
+        final note = parsed.message?.trim().isNotEmpty == true
+            ? parsed.message!
+            : (parsed.latestVersion?.trim().isNotEmpty == true
+                ? 'نسخه ${parsed.latestVersion} منتشر شده است. برنامه را به‌روزرسانی کنید.'
+                : 'به‌روزرسانی برنامه لازم است');
+        setState(() { _updateRequired = true; _error = note; });
         return;
       }
       if (parsed.maintenance) {

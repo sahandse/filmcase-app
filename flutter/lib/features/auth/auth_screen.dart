@@ -19,6 +19,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final _confirm = TextEditingController();
   bool _obscure = true;
   bool _isLogin = true;
+  String? _birthdate;
   bool _loading = false;
   String? _error;
 
@@ -44,7 +45,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (_isLogin) {
         await _repo.login(_email.text.trim(), _password.text);
       } else {
-        await _repo.register(_name.text.trim(), _email.text.trim(), _password.text);
+        await _repo.register(_name.text.trim(), _email.text.trim(), _password.text, birthdate: _birthdate);
       }
       if (!mounted) return;
       if (context.canPop()) {
@@ -57,6 +58,23 @@ class _AuthScreenState extends State<AuthScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _pickBirthdate() async {
+    final now = DateTime.now();
+    final current = DateTime.tryParse(_birthdate ?? '') ?? DateTime(now.year - 20, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(1901),
+      lastDate: DateTime(now.year - 1, now.month, now.day),
+      helpText: 'تاریخ تولد',
+    );
+    if (picked == null) return;
+    final iso = '${picked.year.toString().padLeft(4, '0')}-'
+        '${picked.month.toString().padLeft(2, '0')}-'
+        '${picked.day.toString().padLeft(2, '0')}';
+    setState(() => _birthdate = iso);
   }
 
   @override
@@ -89,6 +107,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   const SizedBox(height:20),
                   if (!_isLogin) ...[
                     TextFormField(controller: _name, enabled: !_loading, autofillHints: const [AutofillHints.name], textInputAction: TextInputAction.next, validator: (v) => (v?.trim().isEmpty ?? true) ? 'نام را وارد کنید' : null, decoration: const InputDecoration(labelText: 'نام', prefixIcon: Icon(Icons.person_outline))),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _loading ? null : _pickBirthdate,
+                      icon: const Icon(Icons.cake_outlined),
+                      label: Text(_birthdate == null ? 'تاریخ تولد (اختیاری)' : 'تاریخ تولد: $_birthdate'),
+                    ),
                     const SizedBox(height: 12),
                   ],
                   TextFormField(

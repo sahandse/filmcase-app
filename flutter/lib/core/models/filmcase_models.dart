@@ -495,12 +495,18 @@ class AppConfig {
     this.minVersion,
     this.latestVersion,
     this.message,
+    this.apkUrl,
+    this.tvApkUrl,
+    this.apiBaseUrl,
   });
   final bool forceUpdate;
   final bool maintenance;
   final String? minVersion;
   final String? latestVersion;
   final String? message;
+  final String? apkUrl;
+  final String? tvApkUrl;
+  final String? apiBaseUrl;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
         forceUpdate: json['force_update'] == true || json['forceUpdate'] == true,
@@ -508,7 +514,26 @@ class AppConfig {
         minVersion: json['min_version']?.toString() ?? json['minVersion']?.toString(),
         latestVersion: json['latest_version']?.toString() ?? json['latestVersion']?.toString(),
         message: json['message']?.toString(),
+        apkUrl: json['apk_url']?.toString() ?? json['apkUrl']?.toString(),
+        tvApkUrl: json['tv_apk_url']?.toString() ?? json['tvApkUrl']?.toString(),
+        apiBaseUrl: json['api_base_url']?.toString() ?? json['apiBaseUrl']?.toString(),
       );
+}
+
+/// True when [current] is older than [minimum]. Both look like 3.0.0.
+bool appVersionIsOlder(String current, String minimum) {
+  List<int> parts(String value) => value
+      .split('.')
+      .map((part) => int.tryParse(part.split(RegExp(r'[^0-9]')).firstWhere((d) => d.isNotEmpty, orElse: () => '0')) ?? 0)
+      .toList();
+  final a = parts(current);
+  final b = parts(minimum);
+  for (var i = 0; i < 3; i++) {
+    final x = i < a.length ? a[i] : 0;
+    final y = i < b.length ? b[i] : 0;
+    if (x != y) return x < y;
+  }
+  return false;
 }
 
 class PaginatedTitles {

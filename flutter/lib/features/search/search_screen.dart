@@ -113,7 +113,7 @@ class _SearchScreenState extends State<SearchScreen> {
       final response = append
           ? await _api.getRaw(next!)
           : await _api.getRaw(ApiConstants.endpointTitles, queryParams: {
-              'search': q, 'q': q, if (_type.isNotEmpty) 'type': _type,
+              'q': q, if (_type.isNotEmpty) 'type': _type,
             });
       if (!mounted || generation != _generation) return;
       if (!response.isSuccessful) throw Exception('خطای جستجو');

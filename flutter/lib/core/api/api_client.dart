@@ -199,6 +199,51 @@ class ApiClient {
     return result;
   }
 
+  Future<RawApiResponse> deleteRaw(
+    String pathOrUrl,
+  ) async {
+    final start = DateTime.now().millisecondsSinceEpoch;
+    final endpointKey = _normalizeEndpointKey(pathOrUrl, const {});
+    final fullUrl = _buildUrl(pathOrUrl);
+    try {
+      final response = await _dio.delete<String>(
+        fullUrl,
+        options: Options(responseType: ResponseType.plain),
+      );
+      return RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: response.requestOptions.uri.toString(),
+        statusCode: response.statusCode ?? 0,
+        durationMs: DateTime.now().millisecondsSinceEpoch - start,
+        rawBody: response.data ?? '',
+        prettyBody: '',
+        errorMessage: null,
+      );
+    } on DioException catch (e) {
+      return RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: fullUrl,
+        statusCode: e.response?.statusCode ?? 0,
+        durationMs: DateTime.now().millisecondsSinceEpoch - start,
+        rawBody: e.response?.data?.toString() ?? '',
+        prettyBody: '',
+        errorMessage: e.response?.statusCode == 401
+            ? 'نشست ورود منقضی شده است. دوباره وارد شوید.'
+            : 'حذف انجام نشد',
+      );
+    } catch (_) {
+      return RawApiResponse(
+        endpoint: endpointKey,
+        requestUrl: fullUrl,
+        statusCode: 0,
+        durationMs: DateTime.now().millisecondsSinceEpoch - start,
+        rawBody: '',
+        prettyBody: '',
+        errorMessage: 'خطای غیرمنتظره در ارتباط با سرور',
+      );
+    }
+  }
+
   Future<T> getJson<T>(
     String path, {
     Map<String, String> queryParams = const {},

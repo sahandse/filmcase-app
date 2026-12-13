@@ -9,6 +9,7 @@ import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/family/family_mode.dart';
+import 'watchlist_api.dart';
 
 class WatchlistScreen extends StatefulWidget {
   const WatchlistScreen({super.key});
@@ -27,9 +28,16 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
   }
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    var keys = prefs.getStringList('filmcase_saved_titles') ?? [];
+    // Signed-in users see the same list on every device.
+    final merged = await WatchlistApi().merge(keys);
+    if (merged != null && merged.toSet().length != keys.toSet().length) {
+      keys = merged;
+      await prefs.setStringList('filmcase_saved_titles', keys);
+    }
     if (!mounted) return;
     setState(() {
-      _keys = prefs.getStringList('filmcase_saved_titles') ?? [];
+      _keys = keys;
       _cache.removeWhere((key,_)=>!_keys.contains(key));
       _loading = false;
     });
@@ -52,6 +60,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
     final keys = prefs.getStringList('filmcase_saved_titles') ?? [];
     keys.remove(key);
     await prefs.setStringList('filmcase_saved_titles', keys);
+    await WatchlistApi().remove(key);
     await _load();
   }
   @override

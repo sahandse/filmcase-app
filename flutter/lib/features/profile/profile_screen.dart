@@ -24,6 +24,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _email;
   bool _loggedIn = false;
   bool _loading = true;
+  String? _birthdate;
   int _savedCount = 0;
   int _downloadCount = 0;
 
@@ -44,12 +45,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final raw = storage.readUserJson();
     String? name;
     String? email;
+    String? birthdate;
     if (raw != null && raw.isNotEmpty) {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is Map) {
           name = decoded['name']?.toString();
           email = decoded['email']?.toString();
+          birthdate = decoded['birthdate']?.toString();
         }
       } catch (_) {}
     }
@@ -61,7 +64,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _loggedIn = token != null && token.isNotEmpty;
       _name = (name != null && name.isNotEmpty) ? name : null;
       _email = (email != null && email.isNotEmpty) ? email : null;
+      _birthdate = (birthdate != null && birthdate.isNotEmpty) ? birthdate : null;
     });
+  }
+
+  Future<void> _pickBirthdate() async {
+    final now = DateTime.now();
+    final current = DateTime.tryParse(_birthdate ?? '') ?? DateTime(now.year - 20, now.month, now.day);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(1901),
+      lastDate: DateTime(now.year - 1, now.month, now.day),
+      helpText: 'تاریخ تولد',
+    );
+    if (picked == null) return;
+    final iso = '${picked.year.toString().padLeft(4, '0')}-'
+        '${picked.month.toString().padLeft(2, '0')}-'
+        '${picked.day.toString().padLeft(2, '0')}';
+    try {
+      // The server needs this date before it allows ads for adults.
+      await sl<AuthRepository>().saveBirthdate(iso);
+      if (!mounted) return;
+      setState(() => _birthdate = iso);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تاریخ تولد ذخیره شد')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
   }
 
   Future<void> _logout() async {
@@ -114,7 +144,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _menu(Icons.history,'تاریخچه و ادامه تماشا','/history'),
             const Divider(),
             _menu(Icons.bookmark_outline,'لیست تماشا','/watchlist'),
-            if(_loggedIn)...[const Divider(),_menu(Icons.cloud_sync_outlined,'همگام‌سازی حساب','/sync')],
+            if(_loggedIn)...[
+              const Divider(),
+              ListTile(leading:const Icon(Icons.cake_outlined,color:AppColors.primary),title:const Text('تاریخ تولد'),subtitle:Text(_birthdate??'ثبت نشده'),trailing:const Icon(Icons.chevron_left,color:AppColors.muted),onTap:_pickBirthdate),
+              const Divider(),
+              _menu(Icons.cloud_sync_outlined,'همگام‌سازی حساب','/sync'),
+            ],
           ])),
           const SizedBox(height:20),
           const Padding(padding:EdgeInsets.only(bottom:10),child:Text('تنظیمات و خانواده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16))),
