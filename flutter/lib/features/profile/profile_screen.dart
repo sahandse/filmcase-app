@@ -115,7 +115,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             decoration:BoxDecoration(color:AppColors.surface,borderRadius:BorderRadius.circular(22),border:Border.all(color:AppColors.border)),
             child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               Row(children:[
-                CircleAvatar(radius:30,backgroundColor:TvDevice.active?const Color(0xFF252B4A):const Color(0xFF4A2900),child:Icon(Icons.person,color:TvDevice.active?Colors.white:AppColors.primary,size:32)),
+                CircleAvatar(radius:30,backgroundColor:AppColors.softPrimary,child:const Icon(Icons.person,color:AppColors.primary,size:32)),
                 const SizedBox(width:14),
                 Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text(_loggedIn?(_name??'کاربر فیلم کیس'):'کاربر مهمان',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:19)),

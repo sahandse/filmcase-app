@@ -55,7 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final tv=TvDevice.active;
-    final accent=tv?const Color(0xFF818CF8):AppColors.primary;
+    const accent = AppColors.primary;
     return Scaffold(
       appBar:AppBar(title:const Text('تنظیمات')),
       body:_loading?const FilmcaseLoading():ListView(padding:const EdgeInsets.all(16),children:[

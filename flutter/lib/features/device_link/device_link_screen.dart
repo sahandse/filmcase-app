@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../core/theme/app_theme.dart';
 import 'device_link_api.dart';
 
 class DeviceLinkScreen extends StatefulWidget {
@@ -34,7 +35,7 @@ class _DeviceLinkScreenState extends State<DeviceLinkScreen> {
   }
   @override
   Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('اتصال به تلویزیون')),body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:420),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    Icon(_done?Icons.check_circle_outline:Icons.tv,size:80,color:const Color(0xFFFF8A00)),
+    Icon(_done?Icons.check_circle_outline:Icons.tv,size:80,color:AppColors.primary),
     const SizedBox(height:20),
     const Text('ورود آسان به تلویزیون',textAlign:TextAlign.center,style:TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
     const SizedBox(height:12),

@@ -89,7 +89,7 @@ class _AuthScreenState extends State<AuthScreen> {
               child: Form(key: _form, child: AutofillGroup(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xFF382000),borderRadius:BorderRadius.circular(26),border:Border.all(color:AppColors.primary.withValues(alpha:.35))),child:Image.asset('assets/images/filmcase_logo.png',width:72,height:72))),
+                  Center(child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:AppColors.softPrimary,borderRadius:BorderRadius.circular(26),border:Border.all(color:AppColors.primary.withValues(alpha:.35))),child:Image.asset('assets/images/filmcase_logo.png',width:72,height:72))),
                   const SizedBox(height: 16),
                   const Text(
                     'فیلم کیس',

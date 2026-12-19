@@ -48,12 +48,12 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('series'), type: 'series') : const BrowseScreen(type: 'series')),
     GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => TvDevice.active ? TvCatalog(key: ValueKey(state.uri.queryParameters['q']), search: true, initialQuery: state.uri.queryParameters['q'] ?? '') : SearchScreen(key: ValueKey(state.uri.queryParameters['q']), initialQuery: state.uri.queryParameters['q'])),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
+    GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
       ],
     ),
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkScreen()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
-    GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
     GoRoute(path: '/updates', builder: (_, __) => const ContentUpdatesScreen()),
@@ -83,23 +83,30 @@ class _MainNavigation extends StatelessWidget {
   const _MainNavigation({required this.location, required this.child});
   final String location;
   final Widget child;
-  static const paths = ['/home', '/movies', '/series', '/search', '/downloads'];
+  static const paths = ['/home', '/movies', '/series', '/search', '/watchlist'];
   @override
   Widget build(BuildContext context) {
     final kids = FamilyMode.enabled.value;
-    final index = paths.indexOf(location);
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index < 0 ? 0 : index,
-        onDestinationSelected: (i) => context.go(paths[i]),
-        destinations: [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
-          NavigationDestination(icon: Icon(Icons.movie_outlined),selectedIcon:Icon(Icons.movie), label: 'فیلم'),
-          NavigationDestination(icon: Icon(Icons.tv_outlined),selectedIcon:Icon(Icons.tv), label: 'سریال'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'جستجو'),
-          if (!kids) const NavigationDestination(icon: Icon(Icons.download_outlined),selectedIcon:Icon(Icons.download), label: 'دانلودها'),
-        ],
+    final tabs = kids ? paths.take(4).toList() : paths;
+    final index = tabs.indexOf(location);
+    return PopScope(
+      canPop: location == '/home',
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && location != '/home') context.go('/home');
+      },
+      child: Scaffold(
+        body: child,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: index < 0 ? 0 : index,
+          onDestinationSelected: (i) => context.go(tabs[i]),
+          destinations: [
+            const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'خانه'),
+            const NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie_rounded), label: 'فیلم‌ها'),
+            const NavigationDestination(icon: Icon(Icons.tv_outlined), selectedIcon: Icon(Icons.tv_rounded), label: 'سریال‌ها'),
+            const NavigationDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: 'جستجو'),
+            if (!kids) const NavigationDestination(icon: Icon(Icons.favorite_border_rounded), selectedIcon: Icon(Icons.favorite_rounded), label: 'علاقه‌مندی‌ها'),
+          ],
+        ),
       ),
     );
   }

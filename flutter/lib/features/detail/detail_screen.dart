@@ -1,4 +1,5 @@
 import '../../core/ui/filmcase_ui.dart';
+import '../../core/ui/persian_date.dart';
 import '../history/watch_history.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -294,6 +295,55 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
 
+  Map<String,List<CataloguePerson>> _creditRoles(){
+    final roles=<String,List<CataloguePerson>>{};
+    final raw=_metadata['credits'];
+    if(raw is List){
+      for(final item in raw.whereType<Map>()){
+        final name=(item['name']??'').toString().trim();
+        if(name.isEmpty||name.toUpperCase()=='N/A')continue;
+        final role=(item['role']??'').toString().trim().toLowerCase();
+        if(!const ['actor','director','writer','creator','producer'].contains(role))continue;
+        final person=CataloguePerson(name,imageUrl:catalogueArtwork(item['profile_url']??item['image_url']??item['photo_url']));
+        final list=roles.putIfAbsent(role,()=>[]);
+        if(!list.any((p)=>p.name==name))list.add(person);
+      }
+    }
+    return roles;
+  }
+  List<CataloguePerson> _castList(Map omdb){
+    final credited=_creditRoles()['actor']??const [];
+    if(credited.isNotEmpty)return credited;
+    return CataloguePerson.parse(_metadata['cast']??_metadata['actors']??omdb['Actors']);
+  }
+  String _roleNames(dynamic raw,List<CataloguePerson>? people){
+    final names=_names(raw);
+    if(names.isNotEmpty)return names.join('، ');
+    return people?.map((p)=>p.name).join('، ')??'';
+  }
+  List<String> _ratings(Map omdb){
+    final found=<String>{};
+    void add(String source,String value){
+      final v=value.trim();
+      if(v.isEmpty||v.toUpperCase()=='N/A')return;
+      final label=switch(source.toLowerCase()){
+        'internet movie database'||'imdb'=>'IMDb',
+        'rotten tomatoes'=>'راتن تومیتوز',
+        'metacritic'=>'متاکریتیک',
+        _=>source.trim(),
+      };
+      found.add([if(label.isNotEmpty)label,v].join(' '));
+    }
+    final raw=_metadata['ratings'];
+    if(raw is List){
+      for(final item in raw.whereType<Map>()){add((item['source']??item['Source']??'').toString(),(item['value']??item['Value']??'').toString());}
+    }
+    if(found.isEmpty&&omdb['Ratings'] is List){
+      for(final item in (omdb['Ratings'] as List).whereType<Map>()){add((item['Source']??'').toString(),(item['Value']??'').toString());}
+    }
+    return found.toList();
+  }
+
   List<MediaTitle> _relatedTitles(MediaTitle current){
     final raw=_metadata['related']??_metadata['similar'];
     final unique=<String,MediaTitle>{};
@@ -337,23 +387,29 @@ class _DetailScreenState extends State<DetailScreen> {
     ].where((date)=>date.isAfter(now)).toList()..sort();
     return dates.isEmpty?null:dates.first;
   }
-  String _dateLabel(DateTime value){
-    final date=value.toLocal();
-    return date.year.toString()+'/'+date.month.toString().padLeft(2,'0')+'/'+date.day.toString().padLeft(2,'0');
-  }
+  String _dateLabel(DateTime value)=>persianDateLabel(value);
   List<String> _releaseFacts(MediaTitle t){
     final status=_seriesStatus(t);
     final next=_nextRelease(t);
-    return [if(status!=null)status,if(next!=null)'تاریخ اعلام‌شده قسمت بعد: '+_dateLabel(next),if(t.updatedAt!=null)'آخرین بروزرسانی: '+_dateLabel(t.updatedAt!)];
+    final release=t.releaseDate!=null?persianDateLabel(t.releaseDate!):(t.releaseLabel?.trim().isNotEmpty==true?toPersianDigits(t.releaseLabel):null);
+    return [
+      if(status!=null)status,
+      if(release!=null)'تاریخ انتشار: '+release,
+      if(next!=null)'قسمت بعد: '+_dateLabel(next),
+      if(t.updatedAt!=null)'آخرین بروزرسانی: '+_dateLabel(t.updatedAt!),
+    ];
   }
   Widget _tvDetail(MediaTitle t) {
     final playable = t.streams.where(_tvPlayable).toList();
     final hasEpisodes = t.seasons.any((s) => s.episodes.any((e) => e.streams.any(_tvPlayable)));
     final omdb = _metadata['omdb'] is Map ? _metadata['omdb'] as Map : {};
-    final cast = CataloguePerson.parse(_metadata['cast'] ?? _metadata['actors'] ?? omdb['Actors']);
+    final roles = _creditRoles();
+    final cast = _castList(omdb);
     final countries = _names(_metadata['countries'] ?? _metadata['country'] ?? omdb['Country']);
     final update = (_metadata['update_label'] ?? _metadata['last_episode_label'] ?? '').toString();
-    return TvShell(location: '/home', child: Scaffold(
+    final director = _roleNames(_metadata['director'] ?? omdb['Director'], roles['director']);
+    final boxOffice = formatBoxOffice(t.boxOffice);
+    return TvShell(location: '/home', handleBack: false, child: Scaffold(
       backgroundColor: const Color(0xFF181818),
       body: Stack(fit: StackFit.expand, children: [
         CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', memCacheWidth: 1440, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox.shrink()),
@@ -372,7 +428,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 const SizedBox(height: 14),
                 Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   if (t.rating != null) ...[
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFF5C518), borderRadius: BorderRadius.circular(4)), child: Text(t.imdbRating!=null?'IMDb':'★', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)), child: Text(t.imdbRating!=null?'IMDb':'★', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
                     Text(t.rating.toString() + '/10', style: TextStyle(fontSize: font + 2, fontWeight: FontWeight.bold)),
                   ],
                   if (t.year != null) _tvPill(t.year.toString()),
@@ -394,11 +450,14 @@ class _DetailScreenState extends State<DetailScreen> {
                 const SizedBox(height:12),
               ],
               if (countries.isNotEmpty) _tvInfo(Icons.flag_outlined, 'کشور', countries.take(3).toList()),
+              if (director.isNotEmpty) _tvInfo(Icons.movie_filter_outlined, 'کارگردان', [director]),
+              if (boxOffice != null) _tvInfo(Icons.payments_outlined, 'فروش گیشه', [boxOffice]),
+              if (t.awards?.trim().isNotEmpty == true) _tvInfo(Icons.emoji_events_outlined, 'جوایز', [t.awards!.trim()]),
               if (update.isNotEmpty) _tvInfo(Icons.update, 'بروزرسانی', [update]),
               for(final fact in _releaseFacts(t))Padding(padding:const EdgeInsets.only(top:6),child:Text(fact,style:const TextStyle(color:Colors.white70))),
               const SizedBox(height: 18),
               Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: const Color(0xFFFF8A00), borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))]))),
+                if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, color: AppColors.onPrimary, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.onPrimary))]))),
                 if (playable.isEmpty && !hasEpisodes) const Text('لینک پخش در دسترس نیست'),
                 if(!FamilyMode.enabled.value) TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: SizedBox(width: 52, height: 50, child: Icon(_saved ? Icons.bookmark : Icons.bookmark_border))),
                 if (t.runtime != null) _tvPill(t.runtime.toString() + ' دقیقه'),
@@ -419,7 +478,7 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget _tvPill(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: const Color(0xDD303030), borderRadius: BorderRadius.circular(20)), child: Text(value));
 
   Widget _tvInfo(IconData icon, String label, List<String> values) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-    Icon(icon, color: const Color(0xFFE9B949), size: 22),
+    Icon(icon, color: AppColors.primary, size: 22),
     const SizedBox(width: 10),
     SizedBox(width: 78, child: Text(label)),
     Expanded(child: Wrap(spacing: 8, runSpacing: 6, children: values.map(_tvPill).toList())),
@@ -447,12 +506,14 @@ class _DetailScreenState extends State<DetailScreen> {
       if(recentSeason!=null)break;
     }
     selected=recentSeason??0;
+    final initialSeason = selected;
+    var focusFirstEpisode = false;
     final result = await showDialog<List<int>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
       backgroundColor: const Color(0xFF181818),
       title: Text(t.displayTitle,maxLines:1,overflow:TextOverflow.ellipsis),
       content: SizedBox(width: 700, height: (MediaQuery.sizeOf(ctx).height*.64).clamp(160.0,440.0).toDouble(), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if(recentSeason!=null&&recentEpisode!=null&&!FamilyMode.enabled.value)Padding(padding:const EdgeInsets.only(bottom:8),child:TvFocusTile(autofocus:true,onPressed:()=>Navigator.pop(ctx,[recentSeason!,recentEpisode!]),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.play_circle_fill,color:Color(0xFFA8B5FF)),const SizedBox(width:10),Expanded(child:Text('ادامه تماشا • '+t.seasons[recentSeason!].displayName+' • '+t.seasons[recentSeason!].episodes[recentEpisode!].displayLabel,maxLines:1,overflow:TextOverflow.ellipsis))])))),
-        SizedBox(height: 46, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: t.seasons.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => TvFocusTile(autofocus: recentSeason==null&&i == selected, selected: selected == i, onPressed: () => update(() => selected = i), child: Padding(padding: const EdgeInsets.all(9), child: Text(t.seasons[i].displayName))))),
+        if(recentSeason!=null&&recentEpisode!=null&&!FamilyMode.enabled.value)Padding(padding:const EdgeInsets.only(bottom:8),child:TvFocusTile(autofocus:true,onPressed:()=>Navigator.pop(ctx,[recentSeason,recentEpisode]),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.play_circle_fill,color:AppColors.primary),const SizedBox(width:10),Expanded(child:Text('ادامه تماشا • '+t.seasons[recentSeason].displayName+' • '+t.seasons[recentSeason].episodes[recentEpisode].displayLabel,maxLines:1,overflow:TextOverflow.ellipsis))])))),
+        SizedBox(height: 46, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: t.seasons.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => TvFocusTile(autofocus: recentSeason==null&&i == initialSeason, selected: selected == i, onPressed: () => update(() { selected = i; focusFirstEpisode = true; }), child: Padding(padding: const EdgeInsets.all(9), child: Text(t.seasons[i].displayName))))),
         const SizedBox(height: 14),
         Expanded(child: ListView.builder(key:ValueKey(selected),itemCount: t.seasons[selected].episodes.length, itemBuilder: (_, i) {
           final e = t.seasons[selected].episodes[i];
@@ -461,12 +522,13 @@ class _DetailScreenState extends State<DetailScreen> {
           final key='${t.slug??widget.slug??''}:${s.id}:${s.number}:${e.id}:${e.number}';
           final matches=history.where((item)=>item['key']==key);
           final progress=matches.isEmpty?0.0:WatchHistory.progress(matches.first);
-          return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(enabled:available,onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
+                            final firstAvailable = t.seasons[selected].episodes.indexWhere((x) => x.streams.any(_tvPlayable));
+          return Padding(padding: const EdgeInsets.only(bottom: 6), child: TvFocusTile(enabled:available, autofocus: focusFirstEpisode && i == firstAvailable, onPressed: () { if (available) Navigator.pop(ctx, [selected, i]); }, child: ListTile(
             leading: e.stillUrl == null ? const Icon(Icons.tv) : CachedNetworkImage(imageUrl: e.stillUrl!, memCacheWidth: 240, maxWidthDiskCache: 360, width: 84, height: 48, fit: BoxFit.cover, errorWidget: (_, __, ___) => const Icon(Icons.tv)),
             title: Text(e.displayLabel),
             subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
               if(e.name?.isNotEmpty==true)Text(e.name!,maxLines:1,overflow:TextOverflow.ellipsis),
-              Wrap(spacing:10,children:[if(available&&e.isRecentAt(DateTime.now()))const Text('جدید',style:TextStyle(color:Color(0xFFA8B5FF),fontWeight:FontWeight.bold)),if(e.runtime!=null)Text('${e.runtime} دقیقه'),if(progress>=.95)const Text('تماشا شده')]),
+              Wrap(spacing:10,children:[if(available&&e.isRecentAt(DateTime.now()))const Text('جدید',style:TextStyle(color:AppColors.primary,fontWeight:FontWeight.bold)),if(e.runtime!=null)Text('${e.runtime} دقیقه'),if(progress>=.95)const Text('تماشا شده')]),
               if(progress>0)LinearProgressIndicator(value:progress,minHeight:3),
             ]),
             trailing: Icon(available ? Icons.play_circle_outline : Icons.lock_outline),
@@ -505,8 +567,23 @@ class _DetailScreenState extends State<DetailScreen> {
     final dubbed = allStreams.any((s)=>_hasVariant(s,'dub'));
     final subtitled = allStreams.any((s)=>_hasVariant(s,'sub'));
     final omdb = _metadata['omdb'] is Map ? _metadata['omdb'] as Map : {};
+    final roles = _creditRoles();
     final countries = _names(_metadata['countries']??_metadata['country']??omdb['Country']);
-    final cast = CataloguePerson.parse(_metadata['cast']??_metadata['actors']??omdb['Actors']);
+    final cast = _castList(omdb);
+    final ratings = _ratings(omdb);
+    final infoFields = <String,String>{
+      'کارگردان': _roleNames(_metadata['director']??omdb['Director'], roles['director']),
+      'نویسنده': _roleNames(_metadata['writer']??omdb['Writer'], roles['writer']),
+      'جوایز': (t.awards??'').trim(),
+      'تعداد رأی IMDb': (t.imdbVotes??'').trim(),
+      'امتیاز متاکریتیک': t.metascore?.toString()??'',
+      'امتیاز راتن تومیتوز': t.rtScore!=null?'${toPersianDigits(t.rtScore)}٪':'',
+      'تاریخ انتشار': t.releaseDate!=null?persianDateLabel(t.releaseDate!,includeGregorian:true):(t.releaseLabel?.trim().isNotEmpty==true?toPersianDigits(t.releaseLabel):''),
+      'زبان اصلی': t.languages.join('، '),
+      'فروش گیشه': formatBoxOffice(t.boxOffice)??'',
+      'محصول': (t.production??'').trim(),
+      'تعداد فصل اعلام‌شده': t.totalSeasons?.toString()??'',
+    };
     final qualities = allStreams.map((s)=>(s['quality_label']??s['quality']??'').toString()).where((s)=>s.isNotEmpty).toSet().join(' / ');
     final related=_relatedTitles(t);
     final shownEpisodes = season?.episodes.where((e)=>_episodeVariant.isEmpty||e.streams.any((s)=>_hasVariant(s,_episodeVariant))).toList()??[];
@@ -573,9 +650,9 @@ class _DetailScreenState extends State<DetailScreen> {
               const SizedBox(height:8),Text(t.overview!,maxLines:_expandedOverview?null:4,overflow:_expandedOverview?null:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,height:1.7,color:AppColors.onSurface)),
               if(t.overview!.length>160)TextButton(onPressed:()=>setState(()=>_expandedOverview=!_expandedOverview),child:Text(_expandedOverview?'نمایش کمتر':'ادامه داستان')),
             ],
-            for(final field in <String,dynamic>{'کارگردان':_metadata['director']??omdb['Director'],'نویسنده':_metadata['writer']??omdb['Writer'],'جوایز':_metadata['awards']??omdb['Awards'],'تعداد رأی IMDb':_metadata['imdb_votes']??omdb['imdbVotes'],'امتیاز متاکریتیک':omdb['Metascore'],'تاریخ انتشار':t.releaseLabel,'زبان اصلی':t.languages.join('، '),'فروش گیشه':omdb['BoxOffice'],'تعداد فصل اعلام‌شده':t.totalSeasons}.entries)
-              if(field.value!=null&&field.value.toString().trim().isNotEmpty&&field.value.toString().trim().toUpperCase()!='N/A')Padding(padding:const EdgeInsets.only(top:12),child:Text(field.key+': '+field.value.toString(),style:const TextStyle(height:1.6))),
-            if(omdb['Ratings'] is List)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:8,children:[for(final score in (omdb['Ratings'] as List).whereType<Map>())if(score['Source'] is String&&score['Value'] is String&&score['Value']!='N/A')_badge(score['Source'].toString()+' '+score['Value'].toString(),icon:Icons.star_outline)])],
+            for(final field in infoFields.entries)
+              if(field.value.trim().isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(field.key+': '+toPersianDigits(field.value.trim()==''?'':field.value.trim()),style:const TextStyle(height:1.6))),
+            if(ratings.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:8,children:[for(final score in ratings)_badge(score,icon:Icons.star_outline)])],
             if(cast.isNotEmpty)...[const SizedBox(height:16),const Text('بازیگران',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),SizedBox(height:124,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:cast.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index){final person=cast[index];return SizedBox(width:86,child:Column(children:[ClipOval(child:SizedBox(width:64,height:64,child:person.imageUrl==null?const ColoredBox(color:AppColors.surface,child:Icon(Icons.person_outline)):CachedNetworkImage(imageUrl:person.imageUrl!,memCacheWidth:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface,child:Icon(Icons.person_outline))))),const SizedBox(height:8),Text(person.name,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:12))]));}))],
           ],
           if(_section==1)...[
@@ -660,8 +737,8 @@ class _DetailScreenState extends State<DetailScreen> {
   }
   bool _downloadable(Map<String,dynamic> s)=>_tvPlayable(s)&&s['downloadable']!=false&&!isHlsMedia(s)&&!isHlsStreamUrl(s['url'].toString());
   Widget _heroButton(IconData icon,String hint,VoidCallback action)=>IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),tooltip:hint,onPressed:action,icon:Icon(icon));
-  Widget _badge(String label,{IconData? icon,bool accent=false})=>Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:accent?const Color(0xFF382000):AppColors.surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:accent?AppColors.primary:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[if(icon!=null)...[Icon(icon,size:15,color:icon==Icons.star?const Color(0xFFF5C518):accent?AppColors.primary:AppColors.muted),const SizedBox(width:5)],Text(label,style:TextStyle(fontSize:12,color:accent?AppColors.primary:AppColors.onSurface))]));
-  Widget _spec(double width,IconData icon,String title,String value)=>Container(width:(width-8)/2,padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(16)),child:Row(children:[Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF382000),borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:AppColors.primary,size:19)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppColors.muted,fontSize:11)),Text(value,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12))]))]));
+  Widget _badge(String label,{IconData? icon,bool accent=false})=>Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:accent?AppColors.softPrimary:AppColors.surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:accent?AppColors.primary:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[if(icon!=null)...[Icon(icon,size:15,color:icon==Icons.star?AppColors.primary:accent?AppColors.primary:AppColors.muted),const SizedBox(width:5)],Text(label,style:TextStyle(fontSize:12,color:accent?AppColors.primary:AppColors.onSurface))]));
+  Widget _spec(double width,IconData icon,String title,String value)=>Container(width:(width-8)/2,padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(16)),child:Row(children:[Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:AppColors.softPrimary,borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:AppColors.primary,size:19)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppColors.muted,fontSize:11)),Text(value,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12))]))]));
   Widget _episodeCard(MediaTitle t,MediaSeason season,MediaEpisode ep){
     final streams=ep.streams.where((s)=>_episodeVariant.isEmpty||_hasVariant(s,_episodeVariant)).toList();
     final name=ep.name?.trim();
@@ -686,7 +763,7 @@ class _DetailScreenState extends State<DetailScreen> {
         if(watched>0)...[const SizedBox(height:6),LinearProgressIndicator(value:watched,minHeight:3),if(watched>=.95)const Text('تماشا شده',style:TextStyle(fontSize:11,color:AppColors.muted))],
       ])),
       if(!FamilyMode.enabled.value&&streams.any(_downloadable))IconButton(tooltip:'دانلود قسمت',icon:const Icon(Icons.download_outlined),onPressed:streams.any(_downloadable)?()=>_startDownload(t,streams:streams,episodeLabel:label):null),
-      IconButton.filled(style:IconButton.styleFrom(backgroundColor:const Color(0xFF382000),foregroundColor:AppColors.primary),tooltip:'پخش قسمت',icon:const Icon(Icons.play_arrow),onPressed:streams.any(_tvPlayable)?()=>_startPlay(t,streams:streams,episodeKey:key,episodeLabel:label):null),
+      IconButton.filled(style:IconButton.styleFrom(backgroundColor:AppColors.softPrimary,foregroundColor:AppColors.primary),tooltip:'پخش قسمت',icon:const Icon(Icons.play_arrow),onPressed:streams.any(_tvPlayable)?()=>_startPlay(t,streams:streams,episodeKey:key,episodeLabel:label):null),
     ]))));
   }
 }

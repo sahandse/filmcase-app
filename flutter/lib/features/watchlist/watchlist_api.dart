@@ -47,7 +47,8 @@ class WatchlistApi {
       return null;
     }
     final merged = <String>{...local, ...server}.toList();
-    if (merged.length != server.length) {
+    final serverSet = server.toSet();
+    if (merged.length != serverSet.length || !merged.every(serverSet.contains)) {
       await _api.postRaw('/watchlist/sync', body: {'title_keys': merged});
     }
     return merged;

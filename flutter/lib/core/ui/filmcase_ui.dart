@@ -3,8 +3,8 @@ import '../theme/app_theme.dart';
 
 class FilmcaseLayout {
   static int posterColumns(double width,{bool dense=false}) {
-    final base=width>=1400?6:width>=840?5:width>=600?4:2;
-    return base+(dense?1:0);
+    final base=width>=1400?6:width>=840?5:width>=600?4:width>=360?3:2;
+    return dense&&width>=600?base+1:base;
   }
   static Duration motion(BuildContext context,{int milliseconds=160}) =>
       MediaQuery.disableAnimationsOf(context)?Duration.zero:Duration(milliseconds:milliseconds);

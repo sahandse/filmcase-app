@@ -79,20 +79,25 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     await _vp?.pause();
     if(mounted)context.pop('next_episode');
   }
-  static const _accent = Color(0xFFFF8A00);
+  static const _accent = AppColors.primary;
+  static const _screenChannel = MethodChannel('filmcase/screen');
+  void _keepScreenOn(bool enabled) {
+    _screenChannel.invokeMethod('setKeepScreenOn', {'enabled': enabled}).catchError((_) {});
+  }
   String get _subtitleUrl {
     for (final source in widget.sources) {
       if (source['url']?.toString() == _activeUrl) return (source['subtitle_url'] ?? source['subtitleUrl'] ?? '').toString();
     }
     return '';
   }
-  String _sourceLabel(Map<String, dynamic> s) => [mediaQualityLabel(s), mediaVersionLabel(s), mediaSizeLabel(s)].where((v) => v != null && v.toString().isNotEmpty).join(' • ');
+  String _sourceLabel(Map<String, dynamic> s) => [mediaQualityLabel(s), mediaVersionLabel(s), mediaSizeLabel(s)].where((v) => v.isNotEmpty).join(' • ');
   String get _key => 'filmcase_position_${base64Url.encode(utf8.encode(widget.mediaKey ?? widget.url ?? ''))}';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _keepScreenOn(true);
     if (TvDevice.active) SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _init();
   }
@@ -277,6 +282,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   void _show() {
     setState(() => _controls = true);
     _armHide();
+    if (TvDevice.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _controls && !_dialogOpen) _playFocus.requestFocus();
+      });
+    }
   }
 
   Future<void> _seek(int seconds) async {
@@ -324,6 +334,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   @override
   void dispose() {
     _disposed=true;
+    _keepScreenOn(false);
     ++_generation;
     ++_captionGeneration;
     WidgetsBinding.instance.removeObserver(this);
@@ -362,7 +373,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       }
       if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.arrowDown) {
         _show();
-        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted && _controls) _playFocus.requestFocus(); });
         return KeyEventResult.handled;
       }
     } else {
@@ -394,10 +404,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  Widget _tvPlayer(FilmcasePlaybackEngine c) => Scaffold(
+  Widget _tvPlayer(FilmcasePlaybackEngine c) {
+    final compact = MediaQuery.sizeOf(context).width < 1080;
+    return Scaffold(
     backgroundColor: Colors.black,
     body: Focus(
-      focusNode: _remoteFocus, autofocus: true, onKeyEvent: _remoteKey,
+      focusNode: _remoteFocus, onKeyEvent: _remoteKey,
       child: ValueListenableBuilder<VideoPlayerValue>(
         valueListenable: c,
         builder: (context, value, _) {
@@ -420,22 +432,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 Expanded(child: Text(widget.title ?? 'فیلم کیس', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 if (_sleepMinutes > 0) Text('تایمر خواب: ' + _sleepMinutes.toString() + ' دقیقه'),
               ])),
-              Positioned(bottom: 20, right: 32, left: 32, child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Positioned(bottom: compact ? 12 : 20, right: compact ? 18 : 32, left: compact ? 18 : 32, child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Directionality(textDirection: TextDirection.ltr, child: Row(children: [
-                  Text(_time(value.position)),
+                  Text(_time(value.position), style: TextStyle(fontSize: compact ? 13 : 15)),
                   Expanded(child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1, activeColor: AppColors.primary, onChanged: duration <= 0 ? null : (v) { c.seekTo(Duration(milliseconds: v.toInt())); _armHide(); })),
-                  Text(_time(value.duration)),
+                  Text(_time(value.duration), style: TextStyle(fontSize: compact ? 13 : 15)),
                 ])),
                 Row(children: [
-                  IconButton(iconSize: 32, tooltip: '۱۰ ثانیه عقب', onPressed: () => _seek(-10), icon: const Icon(Icons.replay_10)),
-                  IconButton(focusNode: _playFocus, autofocus: true, iconSize: 48, tooltip: 'پخش / توقف', onPressed: _toggle, icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill)),
-                  IconButton(iconSize: 32, tooltip: '۱۰ ثانیه جلو', onPressed: () => _seek(10), icon: const Icon(Icons.forward_10)),
+                  IconButton(iconSize: compact ? 26 : 32, tooltip: '۱۰ ثانیه عقب', onPressed: () => _seek(-10), icon: const Icon(Icons.replay_10)),
+                  IconButton(focusNode: _playFocus, autofocus: true, iconSize: compact ? 42 : 50, tooltip: 'پخش / توقف', onPressed: _toggle, icon: Icon(value.isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill)),
+                  IconButton(iconSize: compact ? 26 : 32, tooltip: '۱۰ ثانیه جلو', onPressed: () => _seek(10), icon: const Icon(Icons.forward_10)),
                   const Spacer(),
-                  if(widget.nextAvailable)TextButton.icon(icon:const Icon(Icons.skip_next),label:const Text('قسمت بعدی'),onPressed:_nextEpisode),
-                  if (sources.length > 1) TextButton.icon(icon: const Icon(Icons.high_quality), label: const Text('کیفیت'), onPressed: () => _tvOptions<String>('کیفیت و نسخه صوتی', sources.map((s) => s['url'].toString()).toSet().toList(), (url) => _sourceLabel(sources.firstWhere((s) => s['url'].toString() == url)), _activeUrl, _switchSource)),
-                  if (_subtitleUrl.isNotEmpty) TextButton.icon(icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off), label: const Text('زیرنویس'), onPressed: () { setState(() => _captionsEnabled = !_captionsEnabled); _prefs?.setBool('filmcase_captions_enabled',_captionsEnabled); _show(); }),
+                  if (widget.nextAvailable) if (compact) IconButton(tooltip: 'قسمت بعدی', icon: const Icon(Icons.skip_next), onPressed: _nextEpisode) else TextButton.icon(icon: const Icon(Icons.skip_next), label: const Text('قسمت بعدی'), onPressed: _nextEpisode),
+                  if (sources.length > 1) if (compact) IconButton(tooltip: 'کیفیت و نسخه صوتی', icon: const Icon(Icons.high_quality), onPressed: () => _tvOptions<String>('کیفیت و نسخه صوتی', sources.map((s) => s['url'].toString()).toSet().toList(), (url) => _sourceLabel(sources.firstWhere((s) => s['url'].toString() == url)), _activeUrl, _switchSource)) else TextButton.icon(icon: const Icon(Icons.high_quality), label: const Text('کیفیت'), onPressed: () => _tvOptions<String>('کیفیت و نسخه صوتی', sources.map((s) => s['url'].toString()).toSet().toList(), (url) => _sourceLabel(sources.firstWhere((s) => s['url'].toString() == url)), _activeUrl, _switchSource)),
+                  if (_subtitleUrl.isNotEmpty) IconButton(tooltip: _captionsEnabled ? 'خاموش کردن زیرنویس' : 'روشن کردن زیرنویس', icon: Icon(_captionsEnabled ? Icons.closed_caption : Icons.closed_caption_off, color: _captionsEnabled ? AppColors.primary : null), onPressed: () { setState(() => _captionsEnabled = !_captionsEnabled); _prefs?.setBool('filmcase_captions_enabled',_captionsEnabled); _show(); }),
                   if (_subtitleUrl.isNotEmpty) IconButton(tooltip: 'تنظیمات زیرنویس', icon: const Icon(Icons.subtitles), onPressed: () async { _dialogOpen = true; try { await _captionSettings(); } finally { _dialogOpen = false; if (mounted) _show(); } }),
-                  TextButton(onPressed: () => _tvOptions<double>('سرعت پخش', [.5,.75,1,1.25,1.5,2], (s) => s.toString() + 'x', _speed, (s) async { await c.setPlaybackSpeed(s); if (mounted) setState(() => _speed = s); }), child: Text(_speed.toString() + 'x')),
+                  Tooltip(message: 'سرعت پخش', child: TextButton(style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(44, 48)), onPressed: () => _tvOptions<double>('سرعت پخش', [.5,.75,1,1.25,1.5,2], (s) => s.toString() + 'x', _speed, (s) async { await c.setPlaybackSpeed(s); if (mounted) setState(() => _speed = s); }), child: Text(_speed.toString() + 'x'))),
                   IconButton(tooltip: 'نسبت تصویر', icon: const Icon(Icons.aspect_ratio), onPressed: () { setState(() => _fit = _fit == BoxFit.contain ? BoxFit.cover : BoxFit.contain); _show(); }),
                   IconButton(tooltip: 'تایمر خواب', icon: const Icon(Icons.timer_outlined), onPressed: () => _tvOptions<int>('تایمر خواب', [0,15,30,45,60], (m) => m == 0 ? 'خاموش' : m.toString() + ' دقیقه', _sleepMinutes, _setSleep)),
                 ]),
@@ -446,20 +458,43 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       ),
     ),
   );
+  }
+
+  Widget _playerErrorView() {
+    final alternatives = widget.sources.where((s)=>s['url']?.toString()!=_activeUrl&&s['access_mode']!='paid'&&s['playable']!=false&&s['url']?.toString().isNotEmpty==true&&FamilyMode.canPlay(s['url'].toString())).take(6).toList();
+    if (TvDevice.active) {
+      if (_loading) return const Scaffold(backgroundColor: Colors.black, body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(32), child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.error_outline, color: AppColors.primary, size: 52),
+          const SizedBox(height: 12),
+          Text(_error ?? 'ویدیو در دسترس نیست', textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
+          const SizedBox(height: 18),
+          TvFocusTile(autofocus: true, onPressed: _retryPlayback, child: Container(width: 240, height: 50, alignment: Alignment.center, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)), child: const Text('تلاش مجدد', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 16)))),
+          const SizedBox(height: 14),
+          for (final source in alternatives) Padding(padding: const EdgeInsets.only(bottom: 8), child: TvFocusTile(onPressed: () => _switchSource(source['url'].toString()), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12), child: Text(_sourceLabel(source))))),
+          const SizedBox(height: 8),
+          TvFocusTile(onPressed: () { if (Navigator.of(context).canPop()) Navigator.of(context).pop(); else context.go('/home'); }, child: const Padding(padding: EdgeInsets.symmetric(horizontal: 22, vertical: 12), child: Text('بازگشت'))),
+        ]))),
+      );
+    }
+    return Scaffold(backgroundColor: Colors.black, appBar: AppBar(backgroundColor: Colors.black),
+      body: Center(child: _loading ? const CircularProgressIndicator() : Padding(
+        padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_error ?? 'ویدیو در دسترس نیست', textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          ElevatedButton(onPressed: _retryPlayback, child: const Text('تلاش مجدد')),
+          for (final source in alternatives)
+            TextButton(onPressed: () => _switchSource(source['url'].toString()), child: Text(_sourceLabel(source))),
+        ]))));
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = _vp;
     if (_loading || _error != null || c == null) {
-      return Scaffold(backgroundColor: Colors.black, appBar: AppBar(backgroundColor: Colors.black),
-        body: Center(child: _loading ? const CircularProgressIndicator() : Padding(
-          padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(_error ?? 'ویدیو در دسترس نیست', textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: _retryPlayback, child: const Text('تلاش مجدد')),
-            for(final source in widget.sources.where((s)=>s['url']?.toString()!=_activeUrl&&s['access_mode']!='paid'&&s['playable']!=false&&s['url']?.toString().isNotEmpty==true&&FamilyMode.canPlay(s['url'].toString())).take(6))
-              TextButton(onPressed:()=>_switchSource(source['url'].toString()),child:Text(_sourceLabel(source))),
-          ]))));
+      return _playerErrorView();
     }
     if (TvDevice.active) return _tvPlayer(c);
     return Scaffold(
@@ -550,7 +585,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     try{
       final choice=await showModalBottomSheet<T>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF171717),showDragHandle:true,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,16),children:[
         Padding(padding:const EdgeInsets.all(12),child:Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
-        for(final v in values)ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),selected:v==current,selectedTileColor:const Color(0xFF382000),selectedColor:_accent,title:Text(label(v)),trailing:v==current?const Icon(Icons.check_circle,color:_accent):null,onTap:()=>Navigator.pop(ctx,v)),
+        for(final v in values)ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),selected:v==current,selectedTileColor:AppColors.softPrimary,selectedColor:_accent,title:Text(label(v)),trailing:v==current?const Icon(Icons.check_circle,color:_accent):null,onTap:()=>Navigator.pop(ctx,v)),
       ])));
       if(mounted&&choice!=null)await apply(choice);
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اعمال تنظیمات پخش ناموفق بود')));}

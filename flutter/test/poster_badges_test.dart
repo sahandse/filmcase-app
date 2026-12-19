@@ -3,12 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:filmcase/core/models/filmcase_models.dart';
 import 'package:filmcase/core/ui/poster_badges.dart';
 void main(){
- testWidgets('poster shows actual year rating and both variants',(tester)async{
-  await tester.pumpWidget(MaterialApp(home:Scaffold(body:SizedBox(width:160,height:240,child:PosterBadges(title:MediaTitle(year:2025,rating:8.2,imdbRating:8.2,variants:['dub','sub']))))));
-  expect(find.text('2025'),findsOneWidget);
-  expect(find.text('IMDb 8.2'),findsOneWidget);
+ testWidgets('poster follows FilmTime badges: type, rating, genre and variants',(tester)async{
+  await tester.pumpWidget(MaterialApp(home:Scaffold(body:SizedBox(width:160,height:240,child:PosterBadges(title:MediaTitle(type:'movie',year:2025,rating:8.2,imdbRating:8.2,genres:[Genre(id:1,name:'اکشن')],variants:['dub','sub']))))));
+  expect(find.text('فیلم'),findsOneWidget);
+  expect(find.text('★ 8.2'),findsOneWidget);
+  expect(find.text('اکشن'),findsOneWidget);
   expect(find.text('دوبله'),findsOneWidget);
   expect(find.text('زیرنویس'),findsOneWidget);
+  expect(find.text('2025'),findsNothing);
+ });
+ testWidgets('series type badge is shown',(tester)async{
+  await tester.pumpWidget(MaterialApp(home:Scaffold(body:SizedBox(width:160,height:240,child:PosterBadges(title:MediaTitle(type:'series'))))));
+  expect(find.text('سریال'),findsOneWidget);
  });
  testWidgets('unknown metadata remains hidden',(tester)async{
   await tester.pumpWidget(MaterialApp(home:Scaffold(body:SizedBox(width:100,height:140,child:PosterBadges(title:MediaTitle())))));

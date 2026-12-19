@@ -134,7 +134,7 @@ class MediaEpisode {
         label: json['label']?.toString(),
         name: json['name']?.toString(),
         stillUrl: json['still_url']?.toString(),
-        publishedAt: DateTime.tryParse((json['published_at']??json['release_date']??json['air_date']??'').toString()),
+        publishedAt: DateTime.tryParse((json['published_at']??json['released']??json['release_date']??json['air_date']??'').toString()),
         runtime: int.tryParse((json['runtime'] ?? json['duration_minutes'] ?? '').toString()),
         streams: MediaTitle.parseStreams(json['streams']),
       );
@@ -198,6 +198,13 @@ class MediaTitle {
     this.year,
     this.updatedAt,
     this.releaseLabel,
+    this.releaseDate,
+    this.boxOffice,
+    this.metascore,
+    this.rtScore,
+    this.imdbVotes,
+    this.awards,
+    this.production,
     this.languages=const [],
     this.totalSeasons,
     this.genres = const [],
@@ -224,6 +231,10 @@ class MediaTitle {
   final int? year;
   final DateTime? updatedAt;
   final String? releaseLabel;
+  final DateTime? releaseDate;
+  final String? boxOffice;
+  final int? metascore, rtScore;
+  final String? imdbVotes, awards, production;
   final List<String> languages;
   final int? totalSeasons;
   final List<Genre> genres;
@@ -292,7 +303,14 @@ class MediaTitle {
           _parseYear(json['release_date']?.toString()) ?? _parseYear(json['first_air_date']?.toString()),
       updatedAt: latestCatalogueUpdate([json['updated_at'],json['updatedAt'],json['last_updated_at'],json['content_updated_at'],json['last_episode_at']]),
       genres: genres,
-      releaseLabel:_cleanText(json['release_date'])??_cleanText(json['first_air_date'])??_cleanText(omdb['Released']),
+      releaseLabel:_cleanText(json['released'])??_cleanText(json['release_date'])??_cleanText(json['first_air_date'])??_cleanText(omdb['Released']),
+      releaseDate:latestCatalogueUpdate([json['released'],json['release_date'],json['first_air_date']]),
+      boxOffice:_cleanText(json['box_office'])??_cleanText(json['boxOffice'])??_cleanText(omdb['BoxOffice']),
+      metascore:catalogueInt(json['metascore']??omdb['Metascore']),
+      rtScore:catalogueInt(json['rt_score']??json['rtScore']),
+      imdbVotes:_cleanText(json['imdb_votes'])??_cleanText(omdb['imdbVotes']),
+      awards:_cleanText(json['awards'])??_cleanText(omdb['Awards']),
+      production:_cleanText(json['production']),
       languages:parseNames(json['languages']??json['language']??omdb['Language']),
       totalSeasons:catalogueInt(json['total_seasons']??omdb['totalSeasons']),
       overview: _cleanText(json['synopsis'])??_cleanText(json['overview'])??_cleanText(json['description'])??_cleanText(omdb['Plot']),

@@ -1,10 +1,10 @@
-import '../../core/ui/poster_badges.dart';
 import '../../core/search/catalogue_search.dart';
+import '../../core/ui/filmcase_poster.dart';
 import '../../core/ui/filmcase_ui.dart';
+import '../../core/ui/persian_date.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -194,13 +194,27 @@ class _SearchScreenState extends State<SearchScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final columns = FilmcaseLayout.posterColumns(width);
     return Scaffold(
-      appBar: AppBar(title: const Text('جستجو',style:TextStyle(fontWeight:FontWeight.w800)),actions:[IconButton(tooltip:'فیلترهای بیشتر',icon:Icon(Icons.tune,color:_filtersExpanded?AppColors.primary:AppColors.muted),onPressed:()=>setState(()=>_filtersExpanded=!_filtersExpanded))]),
+      appBar: AppBar(
+        title: const Row(children: [
+          Icon(Icons.search_rounded, color: AppColors.primary, size: 27),
+          SizedBox(width: 8),
+          Text('جستجو', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24)),
+        ]),
+        actions: [
+          IconButton(
+            tooltip: 'فیلترهای بیشتر',
+            icon: Icon(Icons.tune, color: _filtersExpanded ? AppColors.primary : AppColors.muted),
+            onPressed: () => setState(() => _filtersExpanded = !_filtersExpanded),
+          ),
+        ],
+      ),
       body: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: TextField(
+        Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 8), child: TextField(
           controller: _controller,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
             hintText: 'نام فارسی، انگلیسی یا IMDb ID',
+            fillColor: const Color(0xFF242424),
             prefixIcon: const Icon(Icons.search, color: AppColors.primary),
             suffixIcon: query.isEmpty ? null : IconButton(icon: const Icon(Icons.close), tooltip: 'پاک کردن', onPressed: () {
               _controller.clear(); _changed('');
@@ -245,24 +259,11 @@ class _SearchScreenState extends State<SearchScreen> {
                 ] else const Padding(padding: EdgeInsets.symmetric(vertical:48,horizontal:20),child:Column(children:[Icon(Icons.search_rounded,size:72,color:AppColors.primary),SizedBox(height:18),Text('فیلم یا سریال مورد علاقه‌ات را پیدا کن',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),SizedBox(height:8),Text('برای جستجو حداقل دو حرف وارد کنید',textAlign:TextAlign.center,style:TextStyle(color:AppColors.muted))])),
               ])
             : CustomScrollView(slivers: [
-                if (_searched) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: Text('${visible.length} نتیجه بارگذاری‌شده', style: const TextStyle(color: AppColors.muted)))),
+                if (_searched) SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(18, 14, 18, 4), child: Text('${toPersianDigits(visible.length)} نتیجه برای «$query»', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 13)))),
                 if (_searched && visible.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(32), child: FilmcaseEmpty(icon:Icons.search_off,title:'نتیجه‌ای یافت نشد',detail:'نام یا فیلتر دیگری را امتحان کنید.'))),
-                SliverPadding(padding: const EdgeInsets.symmetric(horizontal: 16), sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: .60, crossAxisSpacing: 10, mainAxisSpacing: 14),
-                  delegate: SliverChildBuilderDelegate((_, i) {
-                    final t = visible[i];
-                    return InkWell(onTap: () => _open(t), borderRadius: BorderRadius.circular(16), child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Stack(fit: StackFit.expand, children: [
-                          CachedNetworkImage(imageUrl: t.posterUrl ?? '', memCacheWidth: 480, maxWidthDiskCache: 720, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface, child: Icon(Icons.movie_outlined))),
-                          PosterBadges(title:t),
-                        ]))),
-                        const SizedBox(height: 6),
-                        Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14,fontWeight:FontWeight.w600)),
-                        if (t.year != null) Text('${t.year}', style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-                      ],
-                    ));
-                  }, childCount: visible.length),
+                SliverPadding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 0), sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, childAspectRatio: 0.54, crossAxisSpacing: 12, mainAxisSpacing: 18),
+                  delegate: SliverChildBuilderDelegate((_, i) => FilmcasePosterCard(title: visible[i], onTap: () => _open(visible[i])), childCount: visible.length),
                 )),
                 if (_more) const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))),
                 if (_next != null && !_more) SliverToBoxAdapter(child: Center(child: TextButton(onPressed: () => _search(append: true), child: Text(_error == null ? 'نتایج بیشتر' : 'تلاش مجدد')))),

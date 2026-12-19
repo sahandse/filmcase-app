@@ -3,7 +3,9 @@ package com.example.filmcase
 import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -35,8 +37,24 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "filmcase/device").setMethodCallHandler { call, result ->
             if (call.method == "isTv") {
                 val manager = getSystemService(Context.UI_MODE_SERVICE) as UiModeManager
-                result.success(manager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION || packageManager.hasSystemFeature("android.software.leanback"))
+                val isTv = manager.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+                    packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                    packageManager.hasSystemFeature("android.hardware.type.television")
+                result.success(isTv)
             } else result.notImplemented()
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "filmcase/screen").setMethodCallHandler { call, result ->
+            if (call.method != "setKeepScreenOn") {
+                result.notImplemented()
+            } else {
+                val enabled = call.argument<Boolean>("enabled") ?: true
+                if (enabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+                result.success(null)
+            }
         }
     }
 }
