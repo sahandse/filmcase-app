@@ -13,7 +13,6 @@ jobs:
       FILMCASE_KEY_ALIAS: ${{ secrets.FILMCASE_KEY_ALIAS }}
       FILMCASE_STORE_PASSWORD: ${{ secrets.FILMCASE_STORE_PASSWORD }}
       FILMCASE_KEY_PASSWORD: ${{ secrets.FILMCASE_KEY_PASSWORD }}
-      FILMCASE_KEYSTORE: ${{ runner.temp }}/filmcase-release.p12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -35,12 +34,18 @@ jobs:
           test -n "$FILMCASE_STORE_PASSWORD"
           test -n "$FILMCASE_KEY_PASSWORD"
           umask 077
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$FILMCASE_KEYSTORE"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/filmcase-release.p12"
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
-      - run: flutter build apk --release --android-skip-build-dependency-validation
-      - run: flutter build appbundle --release --android-skip-build-dependency-validation
+      - name: Build signed APK
+        env:
+          FILMCASE_KEYSTORE: ${{ runner.temp }}/filmcase-release.p12
+        run: flutter build apk --release --android-skip-build-dependency-validation
+      - name: Build signed AAB
+        env:
+          FILMCASE_KEYSTORE: ${{ runner.temp }}/filmcase-release.p12
+        run: flutter build appbundle --release --android-skip-build-dependency-validation
       - name: Verify signing identity
         run: |
           set -eu
@@ -59,4 +64,4 @@ jobs:
           if-no-files-found: error
       - name: Remove signing key
         if: always()
-        run: rm -f "$FILMCASE_KEYSTORE"
+        run: rm -f "$RUNNER_TEMP/filmcase-release.p12"
