@@ -46,6 +46,7 @@ android {
     buildTypes {
         release {
             if (releaseReady) signingConfig = signingConfigs.getByName("production")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     if (!releaseReady) {
