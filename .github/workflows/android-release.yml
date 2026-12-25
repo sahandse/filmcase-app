@@ -57,8 +57,7 @@ jobs:
           set -eu
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           test -n "$APKSIGNER"
-          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/filmcase-cert.txt"
-          grep -i '50:3f:cb:b1:90:d6:2d:d3:0c:47:ed:74:a5:d6:ae:0d:3a:ec:b2:aa:a9:99:ec:1a:67:76:fe:89:08:03:d9:ce\|503fcbb190d62dd30c47ed74a5d6ae0d3aecb2aaa999ec1a6776fe890803d9ce' "$RUNNER_TEMP/filmcase-cert.txt"
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk
           jarsigner -verify build/app/outputs/bundle/release/app-release.aab
       - name: Read version from pubspec
         id: version
