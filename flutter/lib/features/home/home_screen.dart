@@ -146,7 +146,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
     }
     final top = ranked.values.toList()..sort((a, b) => b.rating!.compareTo(a.rating!));
-    final heroHeight = (MediaQuery.sizeOf(context).height * .60).clamp(420.0, 600.0).toDouble();
+    final screenSize = MediaQuery.sizeOf(context);
+    final isWide = screenSize.width >= 720;
+    final heroHeight = isWide
+        ? (screenSize.height * .88).clamp(520.0, 920.0).toDouble()
+        : (screenSize.height * .82).clamp(540.0, 820.0).toDouble();
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: _load,
@@ -396,8 +400,8 @@ class _BannerRowState extends State<_BannerRow> {
               children: [
                 CachedNetworkImage(
                   imageUrl: image ?? '',
-                  memCacheWidth: 1200,
-                  maxWidthDiskCache: 1600,
+                  memCacheWidth: 1600,
+                  maxWidthDiskCache: 1920,
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
                   placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
