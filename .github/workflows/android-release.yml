@@ -40,7 +40,7 @@ jobs:
           test -n "$FILMCASE_STORE_PASSWORD"
           test -n "$FILMCASE_KEY_PASSWORD"
           umask 077
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/filmcase-release.p12"
+          printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/filmcase-release.p12"
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
