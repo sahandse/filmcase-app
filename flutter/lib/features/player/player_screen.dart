@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'playback_engine.dart';
+import '../settings/release_links.dart';
 import '../history/watch_history.dart';
 import '../sync/progress_api.dart';
 import '../tv/tv_catalog.dart';
@@ -35,7 +36,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   final _playFocus = FocusNode(debugLabel: 'TV play');
   bool _dialogOpen = false;
   SharedPreferences? _prefs;
-  Timer? _hide, _sleep, _save;
+  Timer? _hide, _sleep, _save, _stall;
   String? _error;
   bool _controls = true, _locked = false, _loading = true, _full = false;
   BoxFit _fit = BoxFit.contain;
@@ -53,6 +54,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   String _cachedCaption='';
   String _captionAt(Duration position){
     if(!_captionsEnabled)return '';
+    position=position+Duration(milliseconds:_captionOffsetMs);
     final ms=position.inMilliseconds;
     // Reuse text only at identical timestamps; preserve exact cue boundaries.
     if(identical(_cachedCaptionList,_captions)&&ms==_captionSecondMs)return _cachedCaption;
@@ -66,10 +68,29 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   bool _nextRequested=false;
   Duration? _lastPlaybackPosition;
   bool _recovering=false;
+  bool _autoRecovered=false;
+  bool? _preferNative;
+  int _captionOffsetMs=0;
+  Map<String,String> _mediaHeaders(String url){
+    final result=<String,String>{};
+    for(final source in widget.sources.where((s)=>s['url']?.toString()==url)){
+      final raw=source['http_headers']??source['headers'];
+      final entries=<String,dynamic>{if(raw is Map)for(final e in raw.entries)e.key.toString():e.value,
+        if(source['referer']!=null)'Referer':source['referer'],
+        if(source['user_agent']!=null)'User-Agent':source['user_agent']};
+      for(final e in entries.entries){
+        final name=e.key.toLowerCase(), value=e.value?.toString()??'';
+        // Never forward account credentials or arbitrary headers to a CDN.
+        if(const ['referer','user-agent','origin','accept'].contains(name)&&value.isNotEmpty&&value.length<=2048&&!value.contains(RegExp(r'[\r\n]')))result[e.key]=value;
+      }
+    }
+    return result;
+  }
   Future<void> _retryPlayback() async {
     if(_recovering||_loading||!FamilyMode.canPlay(_activeUrl))return;
     _recovering=true;
-    final position=_vp?.value.position??_lastPlaybackPosition;
+    _autoRecovered=false;
+    final position=_lastPlaybackPosition??_vp?.value.position;
     try{await _init(resumeAt:position);}finally{_recovering=false;}
   }
   Future<void> _nextEpisode() async {
@@ -107,7 +128,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final generation = ++_generation;
     ++_captionGeneration;
     _captions=[];
-    _save?.cancel(); _hide?.cancel();
+    _save?.cancel(); _hide?.cancel(); _stall?.cancel();
     final old = _vp;
     old?.removeListener(_onVideo);
     setState(() { _vp = null; _error = null; _loading = true; _scrub=null; });
@@ -123,7 +144,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         controller = FilmcasePlaybackEngine((uri.scheme == 'file' ? File.fromUri(uri) : File(url)).uri);
       } else if (uri.scheme == 'http' || uri.scheme == 'https') {
         final source=widget.sources.where((s)=>s['url']?.toString()==url);
-        controller = FilmcasePlaybackEngine(uri, hls:isHlsMedia({'url':url})||source.any(isHlsMedia));
+        controller = FilmcasePlaybackEngine(uri, hls:isHlsMedia({'url':url})||source.any(isHlsMedia),headers:_mediaHeaders(url),preferNative:_preferNative);
       } else {
         throw const FormatException('unsupported URL');
       }
@@ -148,6 +169,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       _captionSize = (prefs.getDouble('filmcase_caption_size') ?? 18).clamp(12.0, 32.0).toDouble();
       _captionColor = Color(prefs.getInt('filmcase_caption_color') ?? 0xFFFFFFFF);
       _captionBackground = prefs.getBool('filmcase_caption_background') ?? true;
+      _captionOffsetMs=prefs.getInt('filmcase_caption_offset_ms')??0;
       _captionsEnabled = prefs.getBool('filmcase_captions_enabled') ?? false;
       _vp = controller;
       controller.addListener(_onVideo);
@@ -179,6 +201,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final playing = _vp?.value.isPlaying ?? true;
     _persist();
     _activeUrl = url;
+    _autoRecovered=false;_preferNative=null;_lastPlaybackPosition=position;
     ++_captionGeneration;
     _captions = [];
     await _init(resumeAt: position, autoPlay: playing);
@@ -211,6 +234,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
+  Future<void> _tracks() async {
+    final engine=_vp;
+    if(engine==null)return;
+    _hide?.cancel();
+    await showModalBottomSheet<void>(context:context,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+      const ListTile(title:Text('ترک‌های صوتی و زیرنویس داخلی')),
+      for(final t in engine.audioTracks)ListTile(leading:const Icon(Icons.audiotrack),title:Text('صدا: '+(t.title??t.language??t.id)),onTap:()async{await engine.selectAudio(t);if(ctx.mounted)Navigator.pop(ctx);}),
+      for(final t in engine.subtitleTracks)ListTile(leading:const Icon(Icons.subtitles),title:Text('زیرنویس: '+(t.title??t.language??t.id)),onTap:()async{await engine.selectSubtitle(t);if(ctx.mounted)Navigator.pop(ctx);}),
+    ])));
+    if(mounted)_show();
+  }
   Future<void> _captionSettings() async {
     _hide?.cancel();
     await showModalBottomSheet<void>(context: context, builder: (context) => StatefulBuilder(
@@ -223,10 +257,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             for (final color in [Colors.white, Colors.yellow, Colors.orange])
               ChoiceChip(label: Icon(Icons.circle, color: color), selected: _captionColor == color, onSelected: (_) {update(() => _captionColor = color); setState(() {});}),
           ]),
+          Text('هماهنگی زیرنویس: ${(_captionOffsetMs/1000).toStringAsFixed(1)} ثانیه'),
+          Slider(min:-10000,max:10000,divisions:40,value:_captionOffsetMs.clamp(-10000,10000).toDouble(),onChanged:(v){update(()=>_captionOffsetMs=v.round());setState((){});}),
           SwitchListTile(title: const Text('پس‌زمینه تیره'), value: _captionBackground, onChanged: (v) {update(() => _captionBackground = v); setState(() {});}),
         ],
       ))),
     ));
+    _prefs?.setInt('filmcase_caption_offset_ms',_captionOffsetMs);
     _prefs?.setDouble('filmcase_caption_size', _captionSize);
     _prefs?.setInt('filmcase_caption_color', _captionColor.toARGB32());
     _prefs?.setBool('filmcase_caption_background', _captionBackground);
@@ -237,8 +274,32 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (!mounted||_disposed) return;
     final value=_vp?.value;
     if(value!=null&&value.isInitialized&&!value.hasError)_lastPlaybackPosition=value.position;
+    if(value?.isBuffering==true&&value?.isPlaying==true&&!_autoRecovered&&!_recovering&&!_loading&&!TvDevice.active){
+      _stall??=Timer(const Duration(seconds:35),(){
+        _stall=null;
+        if(!mounted||_disposed||_vp?.value.isBuffering!=true||_vp?.value.isPlaying!=true||_recovering||_autoRecovered)return;
+        final controller=_vp!;
+        _autoRecovered=true;_recovering=true;_preferNative=!controller.usingNative;
+        unawaited(Future<void>(()async{
+          try{if(mounted&&identical(_vp,controller))await _init(resumeAt:_lastPlaybackPosition);}
+          finally{_recovering=false;}
+        }));
+      });
+    }else{_stall?.cancel();_stall=null;}
     if (_vp?.value.hasError == true && _error==null) {
-      setState(() => _error = 'پخش متوقف شد. دوباره تلاش کنید.');
+      final controller=_vp;
+      if(!_autoRecovered&&!_recovering&&!_loading&&controller!=null&&!TvDevice.active&&FamilyMode.canPlay(_activeUrl)){
+        _autoRecovered=true;
+        _recovering=true;
+        _preferNative=!controller.usingNative;
+        final resume=_lastPlaybackPosition;
+        unawaited(Future<void>(()async{
+          try{if(mounted&&!_disposed&&identical(_vp,controller))await _init(resumeAt:resume);}
+          finally{_recovering=false;if(mounted&&_vp?.value.hasError==true&&_error==null)setState(()=>_error='پخش متوقف شد. دوباره تلاش کنید.');}
+        }));
+      }else if(!_recovering){
+        setState(() => _error = 'پخش متوقف شد. اتصال اینترنت یا کیفیت دیگری را بررسی کنید.');
+      }
     }
     if(widget.nextAvailable&&_vp?.value.isCompleted==true&&!_controls){setState(()=>_controls=true);}
   }
@@ -264,6 +325,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      _stall?.cancel();_stall=null;
       _persist();
       _vp?.pause();
     }
@@ -291,7 +353,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   Future<void> _seek(int seconds) async {
     final c = _vp;
-    if (c == null) return;
+    if (c == null || c.value.duration<=Duration.zero) return;
     final pos = (c.value.position.inMilliseconds + seconds * 1000).clamp(0, c.value.duration.inMilliseconds).toInt();
     await c.seekTo(Duration(milliseconds: pos));
     if (mounted) _show();
@@ -339,7 +401,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     ++_captionGeneration;
     WidgetsBinding.instance.removeObserver(this);
     _persist();
-    _hide?.cancel(); _sleep?.cancel(); _save?.cancel();
+    _hide?.cancel(); _sleep?.cancel(); _save?.cancel();_stall?.cancel();
     _vp?.removeListener(_onVideo);
     _vp?.dispose();
     _remoteFocus.dispose(); _playFocus.dispose();
@@ -485,6 +547,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
           Text(_error ?? 'ویدیو در دسترس نیست', textAlign: TextAlign.center),
           const SizedBox(height: 12),
           ElevatedButton(onPressed: _retryPlayback, child: const Text('تلاش مجدد')),
+          if(!FamilyMode.enabled.value)TextButton(onPressed:()=>showPlaybackReport(context,widget.title,widget.slug),child:const Text('گزارش مشکل پخش')),
           for (final source in alternatives)
             TextButton(onPressed: () => _switchSource(source['url'].toString()), child: Text(_sourceLabel(source))),
         ]))));
@@ -535,6 +598,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   Text(widget.title??'فیلم کیس',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
                   if(quality.isNotEmpty)Text(quality,style:const TextStyle(color:_accent,fontSize:12)),
                 ])),
+                if(c.audioTracks.isNotEmpty||c.subtitleTracks.isNotEmpty)_roundControl(Icons.audiotrack,'ترک‌های داخلی',_tracks),
                 _roundControl(Icons.lock_open,'قفل صفحه',(){_hide?.cancel();setState(()=>_locked=true);}),
               ])),
               if(!value.isBuffering) Center(child:Row(mainAxisSize:MainAxisSize.min,textDirection:TextDirection.ltr,children:[
@@ -620,3 +684,4 @@ List<_CaptionCue> _parseCaptions(String input) {
   }
   return result;
 }
+

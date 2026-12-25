@@ -14,7 +14,7 @@ class GenreCatalogue {
     if(data is! List)throw const FormatException('genres');
     final unique=<String,Genre>{};
     for(final item in data.whereType<Map>()){
-      final g=Genre(id:int.tryParse(item['id'].toString())??0,name:(item['name']??item['title']??'').toString().trim(),slug:item['slug']?.toString());
+      final g=Genre.fromJson(Map<String,dynamic>.from(item));
       if(g.name.isNotEmpty&&(g.id>0||g.slug?.isNotEmpty==true))unique[key(g)]=g;
     }
     return unique.values.toList();
@@ -39,3 +39,4 @@ class GenreCatalogue {
   }
   static bool matches(MediaTitle t,Genre g)=>t.genres.isEmpty||t.genres.any((v)=>(g.id>0&&v.id==g.id)||(g.slug!=null&&v.slug==g.slug)||v.name.trim()==g.name);
 }
+

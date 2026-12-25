@@ -26,6 +26,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   late final ApiClient _api = sl<ApiClient>();
   final _controller = TextEditingController();
+  final _visitedPages=<String>{};
   Timer? _timer;
   int _generation = 0;
   List<MediaTitle> _results = [];
@@ -105,6 +106,7 @@ class _SearchScreenState extends State<SearchScreen> {
         _loading = true;
         _more = false;
         _next = null;
+        _visitedPages.clear();
         _results = [];
         _genres.clear();
       }
@@ -128,7 +130,11 @@ class _SearchScreenState extends State<SearchScreen> {
         final uri = Uri.parse(ApiConstants.baseApiUrl + '/titles').resolve(raw);
         if (uri.origin == Uri.parse(ApiConstants.baseApiUrl).origin) following = uri.toString();
       }
-      if (following == next || (append && merged.length == _results.length)) following = null;
+      if(following==null&&feed.page!=null&&feed.lastPage!=null&&feed.page!<feed.lastPage!){
+        following=Uri.parse(ApiConstants.baseApiUrl+'/titles').replace(queryParameters:{'q':q,if(_type.isNotEmpty)'type':_type,'page':(feed.page!+1).toString()}).toString();
+      }
+      if(next!=null)_visitedPages.add(next);
+      if (following == next||_visitedPages.contains(following)) following = null;
       setState(() {
         final candidates=merged.values.toList();
         final indexed=candidates.asMap().entries.toList()..sort((a,b){final order=catalogueSearchRank(b.value,q).compareTo(catalogueSearchRank(a.value,q));return order==0?a.key.compareTo(b.key):order;});
@@ -273,3 +279,4 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 }
+

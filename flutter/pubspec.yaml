@@ -1,7 +1,7 @@
 name: filmcase
 description: FilmCase — Persian movie and series app for Android and Android TV.
 publish_to: 'none'
-version: 3.1.1+30101
+version: 3.2.0+30200
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -12,6 +12,7 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  url_launcher: ^6.3.1
   cupertino_icons: ^1.0.8
   adivery: 4.10.0
 
@@ -69,3 +70,4 @@ flutter:
     - family: Vazirmatn
       fonts:
         - asset: assets/fonts/vazirmatn.ttf
+

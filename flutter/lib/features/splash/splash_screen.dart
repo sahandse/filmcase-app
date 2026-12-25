@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../settings/release_links.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,7 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   String? _error;
   bool _updateRequired = false;
+  String? _updateUrl;
 
   @override
   void initState() {
@@ -26,7 +28,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _bootstrap() async {
-    setState(() { _error = null; _updateRequired = false; });
+    setState(() { _error = null; _updateRequired = false; _updateUrl=null; });
     try {
       final results = await Future.wait([
         sl<ApiClient>().getRaw(ApiConstants.endpointAppConfig),
@@ -50,7 +52,7 @@ class _SplashScreenState extends State<SplashScreen> {
             : (parsed.latestVersion?.trim().isNotEmpty == true
                 ? 'نسخه ${parsed.latestVersion} منتشر شده است. برنامه را به‌روزرسانی کنید.'
                 : 'به‌روزرسانی برنامه لازم است');
-        setState(() { _updateRequired = true; _error = note; });
+        setState(() { _updateRequired = true; _error = note; _updateUrl=parsed.updateUrl??parsed.apkUrl; });
         return;
       }
       if (parsed.maintenance) {
@@ -99,6 +101,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   ] else ...[
                     Text(_error!, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
+                    if(validReleaseLink(_updateUrl)!=null)ElevatedButton(onPressed:()=>openReleaseLink(context,_updateUrl),child:const Text('دریافت به‌روزرسانی')),
                     ElevatedButton(onPressed: _bootstrap, child: const Text('تلاش مجدد')),
                     if (!_updateRequired)
                       TextButton(onPressed: () => context.go('/home'), child: const Text('ادامه')),
@@ -112,3 +115,4 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 }
+

@@ -29,13 +29,11 @@ bool isHlsMedia(Map<String,dynamic> stream){
   return url.contains('.m3u8')||format.any((v)=>v=='hls'||v=='m3u8'||v=='application/vnd.apple.mpegurl'||v=='application/x-mpegurl'||v=='audio/mpegurl'||v=='audio/x-mpegurl'||v=='mpegurl'||v=='application/mpegurl');
 }
 bool mediaHasVariant(Map<String,dynamic> stream,String variant){
-  if(isHlsMedia(stream))return false;
   final tag=[stream['variant'],stream['audio_tag'],stream['language'],stream['version']].join(' ').toLowerCase();
   return variant=='dub'?tag.contains('dub')||tag.contains('دوبله'):variant=='sub'&&(tag.contains('sub')||tag.contains('زیرنویس'));
 }
 String mediaVersionLabel(Map<String,dynamic> stream){
-  if(isHlsMedia(stream))return 'پخش آنلاین HLS';
-  return [if(mediaHasVariant(stream,'dub'))'دوبله فارسی',if(mediaHasVariant(stream,'sub'))'زیرنویس فارسی'].join(' • ');
+  return [if(isHlsMedia(stream))'پخش آنلاین HLS',if(mediaHasVariant(stream,'dub'))'دوبله فارسی',if(mediaHasVariant(stream,'sub'))'زیرنویس فارسی'].join(' • ');
 }
 /// Accept only explicit, public HTTPS artwork URLs from catalogue metadata.
 String? catalogueArtwork(dynamic raw) {
@@ -87,7 +85,8 @@ class RawApiResponse {
 }
 
 class Genre {
-  Genre({required this.id, required this.name, this.slug});
+  Genre({required this.id, required this.name, this.slug,this.total});
+  final int? total;
   final int id;
   final String name;
   final String? slug;
@@ -96,6 +95,7 @@ class Genre {
         id: catalogueInt(json['id']) ?? 0,
         name: (json['name'] ?? json['title'] ?? '').toString(),
         slug: json['slug']?.toString(),
+        total: catalogueInt(json['titles_count']??json['total']??json['count']),
       );
 }
 
@@ -372,7 +372,11 @@ class MediaTitle {
         }
       }
     }
-    for(final item in out){if(isHlsMedia(item))item['downloadable']=false;}
+    for(final item in out){
+      final url=[item['url'],item['stream_url'],item['hls_url'],item['play_url']].map((v)=>v?.toString().trim()??'').firstWhere((v)=>v.isNotEmpty,orElse:()=>'');
+      if(url.isNotEmpty)item['url']=url;
+      if(isHlsMedia(item))item['downloadable']=false;
+    }
     return out;
   }
 }
@@ -516,6 +520,7 @@ class AppConfig {
     this.apkUrl,
     this.tvApkUrl,
     this.apiBaseUrl,
+    this.supportUrl,this.privacyUrl,this.termsUrl,this.requestUrl,this.reportUrl,this.deleteAccountUrl,this.updateUrl,
   });
   final bool forceUpdate;
   final bool maintenance;
@@ -525,6 +530,7 @@ class AppConfig {
   final String? apkUrl;
   final String? tvApkUrl;
   final String? apiBaseUrl;
+  final String? supportUrl,privacyUrl,termsUrl,requestUrl,reportUrl,deleteAccountUrl,updateUrl;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
         forceUpdate: json['force_update'] == true || json['forceUpdate'] == true,
@@ -535,6 +541,13 @@ class AppConfig {
         apkUrl: json['apk_url']?.toString() ?? json['apkUrl']?.toString(),
         tvApkUrl: json['tv_apk_url']?.toString() ?? json['tvApkUrl']?.toString(),
         apiBaseUrl: json['api_base_url']?.toString() ?? json['apiBaseUrl']?.toString(),
+        supportUrl: json['support_url']?.toString(),
+        privacyUrl: json['privacy_url']?.toString(),
+        termsUrl: json['terms_url']?.toString(),
+        requestUrl: json['request_url']?.toString(),
+        reportUrl: json['report_url']?.toString(),
+        deleteAccountUrl: json['delete_account_url']?.toString(),
+        updateUrl: json['update_url']?.toString(),
       );
 }
 
@@ -582,3 +595,4 @@ class PaginatedTitles {
     );
   }
 }
+

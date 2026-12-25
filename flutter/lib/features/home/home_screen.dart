@@ -257,10 +257,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-            if (top.length >= 3)
-              SliverToBoxAdapter(
-                child: _Section(title: 'برترین عناوین', items: top.take(10).toList(), onMore: () => context.go('/movies')),
-              ),
+            for (final type in const ['movie','series'])
+              if (top.any((t)=>t.type==type))
+                SliverToBoxAdapter(child:_Section(
+                  title:type=='movie'?'فیلم‌های با امتیاز بالا در صفحه اصلی':'سریال‌های با امتیاز بالا در صفحه اصلی',
+                  items:top.where((t)=>t.type==type).take(10).toList(),
+                  onMore:()=>context.go(type=='movie'?'/movies':'/series'),
+                )),
             if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: _CinemaHub()),
             if (sections.isEmpty && genreSections.isEmpty && updated.isEmpty)
               const SliverToBoxAdapter(
@@ -288,6 +291,7 @@ class _SiteGenreRail extends StatefulWidget {
 
 class _SiteGenreRailState extends State<_SiteGenreRail> {
   List<MediaTitle> items = [];
+  int? total;
   bool loading = true, failed = false;
   @override
   void initState() {
@@ -306,6 +310,7 @@ class _SiteGenreRailState extends State<_SiteGenreRail> {
       if (mounted) {
         setState(() {
           items = catalogueUpdatedFirst(unique.values);
+          total=page.total??widget.genre.total;
           loading = false;
           failed = false;
         });
@@ -337,8 +342,10 @@ class _SiteGenreRailState extends State<_SiteGenreRail> {
     if (failed) {
       return Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: TextButton(onPressed: load, child: const Text('تلاش مجدد'))));
     }
-    if (visible.isEmpty) return const SizedBox.shrink();
-    return _Section(title: widget.genre.name, items: visible, onMore: open);
+    final count=!FamilyMode.enabled.value&&widget.year==0&&widget.variant.isEmpty?total:null;
+    final label=count==null?widget.genre.name:'${widget.genre.name} ($count)';
+    if (visible.isEmpty) return TextButton(onPressed:open,child:Text('مشاهده آرشیو $label'));
+    return _Section(title: label, items: visible, onMore: open);
   }
 }
 
@@ -697,3 +704,4 @@ class _CinemaHub extends StatelessWidget {
         ]),
       );
 }
+

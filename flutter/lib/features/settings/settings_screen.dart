@@ -1,4 +1,7 @@
 import '../../core/ui/filmcase_ui.dart';
+import '../../core/api/api_constants.dart';
+import '../../core/models/filmcase_models.dart';
+import 'release_links.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +19,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  AppConfig? _config;
+  bool _configLoading=false;
   bool _notifications = true;
   bool _loading = true;
   bool _wifiOnly = false;
@@ -26,8 +31,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _load();
+    if(!TvDevice.active)_loadConfig();
   }
 
+  Future<void> _loadConfig() async {
+    if(_configLoading)return;
+    setState(()=>_configLoading=true);
+    try{final value=await loadReleaseConfig();if(mounted)setState(()=>_config=value);}
+    catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('دریافت تنظیمات سایت ناموفق بود')));}
+    finally{if(mounted)setState(()=>_configLoading=false);}
+  }
+  Widget _link(String title,IconData icon,String? url)=>ListTile(
+    leading:Icon(icon),title:Text(title),enabled:validReleaseLink(url)!=null,
+    subtitle:validReleaseLink(url)==null?const Text('هنوز در پنل تعریف نشده'):null,
+    trailing:const Icon(Icons.open_in_new,size:18),onTap:()=>openReleaseLink(context,url));
+  Future<void> _checkUpdate() async {
+    await _loadConfig();
+    if(!mounted)return;
+    final config=_config;
+    if(config==null)return;
+    if(config.latestVersion!=null&&appVersionIsOlder(ApiConstants.appVersion,config.latestVersion!)){
+      await openReleaseLink(context,config.updateUrl??config.apkUrl);
+    }else{
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(config.latestVersion==null?'نسخه جدید در پاسخ سایت مشخص نشده است':'نسخه فعلی به‌روز است')));
+    }
+  }
   Future<void> _load() async {
     final v = await NewEpisodesNotifier.isEnabled();
     final prefs = await SharedPreferences.getInstance();
@@ -81,6 +109,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(leading:Icon(Icons.history,color:accent),title:const Text('تاریخچه تماشا'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/history')),
           if(!tv)...[const Divider(),ListTile(leading:Icon(Icons.download_outlined,color:accent),title:const Text('مدیریت دانلودها'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.go('/downloads'))],
         ])),
+        if(!tv)...[
+          _heading('پشتیبانی و درباره برنامه'),
+          Card(child:Column(children:[
+            ListTile(leading:const Icon(Icons.update),title:const Text('بررسی به‌روزرسانی'),subtitle:Text('نسخه ${ApiConstants.appVersion}'),onTap:_configLoading?null:_checkUpdate),
+            _link('پشتیبانی',Icons.support_agent,_config?.supportUrl),
+            _link('درخواست فیلم و سریال',Icons.movie_filter_outlined,_config?.requestUrl),
+            _link('گزارش مشکل',Icons.report_outlined,_config?.reportUrl),
+            _link('حریم خصوصی',Icons.privacy_tip_outlined,_config?.privacyUrl),
+            _link('قوانین استفاده',Icons.description_outlined,_config?.termsUrl),
+            _link('حذف حساب کاربری',Icons.person_remove_outlined,_config?.deleteAccountUrl),
+            ListTile(leading:const Icon(Icons.language),title:const Text('وب‌سایت فیلم کیس'),onTap:()=>openReleaseLink(context,ApiConstants.baseHost)),
+            ListTile(leading:const Icon(Icons.help_outline),title:const Text('راهنما و پرسش‌های متداول'),onTap:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('راهنمای فیلم کیس'),content:const SingleChildScrollView(child:Text('پخش: عنوان موردنظر را باز و کیفیت و نسخه را انتخاب کنید. اگر پخش قطع شد کیفیت دیگری را امتحان کنید.\n\nدانلود: تنها منابع دارای اجازه دانلود قابل ذخیره هستند. HLS فقط آنلاین است.\n\nحساب: برای همگام‌سازی تاریخچه و علاقه‌مندی‌ها وارد حساب شوید.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('بستن'))]))),
+          ])),
+        ],
         const SizedBox(height:30),
         Center(child:Image.asset('assets/images/filmcase_logo.png',width:40,height:40)),
         const SizedBox(height:8),
@@ -90,3 +132,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
+
