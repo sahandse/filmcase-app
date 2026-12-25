@@ -1,5 +1,5 @@
 # Android release
-Package: com.filmcase.app. Version 3.2.0, code 30200 (verify against store's last published version before upload).
+Package: com.filmcase.app. Version 3.2.0, code 30201 (verify against store's last published version before upload).
 The native namespace stays com.example.filmcase to preserve MainActivity resolution.
 Set these repository Actions secrets through GitHub Settings, never in source:
 FILMCASE_KEYSTORE_BASE64, FILMCASE_KEY_ALIAS, FILMCASE_STORE_PASSWORD, FILMCASE_KEY_PASSWORD.

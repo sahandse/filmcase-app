@@ -29,11 +29,13 @@ bool isHlsMedia(Map<String,dynamic> stream){
   return url.contains('.m3u8')||format.any((v)=>v=='hls'||v=='m3u8'||v=='application/vnd.apple.mpegurl'||v=='application/x-mpegurl'||v=='audio/mpegurl'||v=='audio/x-mpegurl'||v=='mpegurl'||v=='application/mpegurl');
 }
 bool mediaHasVariant(Map<String,dynamic> stream,String variant){
+  if(isHlsMedia(stream))return false;
   final tag=[stream['variant'],stream['audio_tag'],stream['language'],stream['version']].join(' ').toLowerCase();
   return variant=='dub'?tag.contains('dub')||tag.contains('دوبله'):variant=='sub'&&(tag.contains('sub')||tag.contains('زیرنویس'));
 }
 String mediaVersionLabel(Map<String,dynamic> stream){
-  return [if(isHlsMedia(stream))'پخش آنلاین HLS',if(mediaHasVariant(stream,'dub'))'دوبله فارسی',if(mediaHasVariant(stream,'sub'))'زیرنویس فارسی'].join(' • ');
+  if(isHlsMedia(stream))return 'پخش آنلاین HLS';
+  return [if(mediaHasVariant(stream,'dub'))'دوبله فارسی',if(mediaHasVariant(stream,'sub'))'زیرنویس فارسی'].join(' • ');
 }
 /// Accept only explicit, public HTTPS artwork URLs from catalogue metadata.
 String? catalogueArtwork(dynamic raw) {
