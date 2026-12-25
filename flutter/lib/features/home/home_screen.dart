@@ -412,8 +412,8 @@ class _BannerRowState extends State<_BannerRow> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0xBB000000), Color(0x22000000), Color(0xCC181818), AppColors.background],
-                      stops: [0, .28, .72, 1],
+                      colors: [Color(0xDD000000), Color(0x33000000), Color(0xCC181818), AppColors.background],
+                      stops: [0, .24, .72, 1],
                     ),
                   ),
                 ),
@@ -500,6 +500,40 @@ class _BannerRowState extends State<_BannerRow> {
             );
           },
         ),
+        if (items.length > 1 && MediaQuery.sizeOf(context).width >= 720) ...[
+          Positioned(
+            right: 12,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IconButton(
+                style: IconButton.styleFrom(backgroundColor: const Color(0x66000000)),
+                icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 30),
+                tooltip: 'قبلی',
+                onPressed: () {
+                  final prev = (_index - 1 + items.length) % items.length;
+                  _pages.animateToPage(prev, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+                },
+              ),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IconButton(
+                style: IconButton.styleFrom(backgroundColor: const Color(0x66000000)),
+                icon: const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 30),
+                tooltip: 'بعدی',
+                onPressed: () {
+                  final next = (_index + 1) % items.length;
+                  _pages.animateToPage(next, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+                },
+              ),
+            ),
+          ),
+        ],
         Positioned(
           bottom: 14,
           left: 0,
