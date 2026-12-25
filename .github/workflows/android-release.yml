@@ -1,10 +1,16 @@
 name: Signed Android release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'flutter/pubspec.yaml'
+      - '.github/workflows/android-release.yml'
 permissions:
   contents: read
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -54,10 +60,16 @@ jobs:
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/filmcase-cert.txt"
           grep -i '50:3f:cb:b1:90:d6:2d:d3:0c:47:ed:74:a5:d6:ae:0d:3a:ec:b2:aa:a9:99:ec:1a:67:76:fe:89:08:03:d9:ce\|503fcbb190d62dd30c47ed74a5d6ae0d3aecb2aaa999ec1a6776fe890803d9ce' "$RUNNER_TEMP/filmcase-cert.txt"
           jarsigner -verify build/app/outputs/bundle/release/app-release.aab
+      - name: Read version from pubspec
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml | head -1)
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Upload signed mobile release
         uses: actions/upload-artifact@v4
         with:
-          name: filmcase-android-3.1.1-release
+          name: filmcase-android-${{ steps.version.outputs.version }}-release
           path: |
             flutter/build/app/outputs/flutter-apk/app-release.apk
             flutter/build/app/outputs/bundle/release/app-release.aab
