@@ -49,6 +49,11 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     if (!releaseReady) {
         tasks.configureEach {
             if (name == "assembleRelease" || name == "bundleRelease" || name == "packageRelease") {
