@@ -437,6 +437,34 @@ class _BannerRowState extends State<_BannerRow> {
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
                           ),
                         ),
+                        if (t.hasVariant('dub')) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC111111),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: const Text(
+                              'دوبله',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFFFE45C)),
+                            ),
+                          ),
+                        ],
+                        if (t.hasVariant('sub')) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xCC111111),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: const Text(
+                              'زیرنویس',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFD6ECFF)),
+                            ),
+                          ),
+                        ],
                         const SizedBox(width: 8),
                         if (t.rating != null)
                           Text('★ ${t.rating!.toStringAsFixed(1)}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 13)),

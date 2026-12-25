@@ -247,7 +247,6 @@ class MediaTitle {
   bool hasVariant(String variant) {
     final actual=[...streams,...seasons.expand((s)=>s.episodes).expand((e)=>e.streams)];
     if(actual.any((s)=>mediaHasVariant(s,variant)))return true;
-    if(actual.isNotEmpty)return false;
     return variants.any((tag)=>mediaHasVariant({'variant':tag},variant));
   }
   static List<String> parseNames(dynamic raw) {
@@ -473,7 +472,7 @@ class HomeFeed {
         : (json is Map ? Map<String, dynamic>.from(json) : <String, dynamic>{});
     final map = root['data'] is Map ? Map<String, dynamic>.from(root['data'] as Map) : root;
 
-    final bannersRaw = map['banners'] ?? map['slider'] ?? map['featured'];
+    final bannersRaw = map['banners'] ?? map['spotlights'] ?? map['slider'] ?? map['featured'];
     final banners = <MediaTitle>[];
     if (bannersRaw is List) {
       for (final b in bannersRaw) {
