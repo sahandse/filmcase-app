@@ -7,7 +7,7 @@ on:
       - 'flutter/pubspec.yaml'
       - '.github/workflows/android-release.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
@@ -65,14 +65,43 @@ jobs:
           VERSION=$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' pubspec.yaml | head -1)
           test -n "$VERSION"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Prepare release files
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "build/filmcase-$VERSION.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "build/filmcase-$VERSION-tv.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "build/filmcase-$VERSION.aab"
       - name: Upload signed mobile release
         uses: actions/upload-artifact@v4
         with:
           name: filmcase-android-${{ steps.version.outputs.version }}-release
           path: |
-            flutter/build/app/outputs/flutter-apk/app-release.apk
-            flutter/build/app/outputs/bundle/release/app-release.aab
+            flutter/build/filmcase-${{ steps.version.outputs.version }}.apk
+            flutter/build/filmcase-${{ steps.version.outputs.version }}-tv.apk
+            flutter/build/filmcase-${{ steps.version.outputs.version }}.aab
           if-no-files-found: error
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          VERSION="${{ steps.version.outputs.version }}"
+          TAG="v$VERSION"
+          NOTES="FilmCase $TAG (com.filmcase.app) — Signed Release for Android Mobile & Android TV"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "build/filmcase-$VERSION.apk" \
+              "build/filmcase-$VERSION-tv.apk" \
+              "build/filmcase-$VERSION.aab" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              "build/filmcase-$VERSION.apk" \
+              "build/filmcase-$VERSION-tv.apk" \
+              "build/filmcase-$VERSION.aab" \
+              --title "FilmCase $TAG" \
+              --notes "$NOTES"
+          fi
       - name: Remove signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/filmcase-release.p12"
