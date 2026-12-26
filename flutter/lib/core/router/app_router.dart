@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_screen.dart';
 import '../../features/device_link/device_link_screen.dart';
+import '../../features/support/support_screen.dart';
 import '../../features/tv/tv_catalog.dart';
 import '../../features/tv/tv_discover.dart';
 import '../../features/tv/tv_auth_screen.dart';
@@ -56,6 +57,7 @@ final GoRouter appRouter = GoRouter(
       ],
     ),
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkScreen()),
+    GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),

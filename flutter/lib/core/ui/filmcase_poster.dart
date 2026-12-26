@@ -75,16 +75,33 @@ class FilmcasePosterCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (year.isNotEmpty) ...[
+            if (year.isNotEmpty || title.year != null) ...[
               const SizedBox(width: 6),
-              Text(
-                year,
-                style: TextStyle(
-                  fontSize: compact ? 11 : 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                  height: 1.45,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (year.isNotEmpty)
+                    Text(
+                      year,
+                      style: TextStyle(
+                        fontSize: compact ? 11 : 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primary,
+                        height: 1.3,
+                      ),
+                    ),
+                  if (title.year != null)
+                    Text(
+                      title.year.toString(),
+                      style: TextStyle(
+                        fontSize: compact ? 8.5 : 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                        height: 1.25,
+                      ),
+                    ),
+                ],
               ),
             ],
           ],

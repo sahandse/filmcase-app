@@ -20,7 +20,7 @@ class FamilyMode {
   static bool allows(MediaTitle title) {
     if (!enabled.value) return true;
     final rating = (title.ageRating ?? '').trim().toUpperCase();
-    return const {'G', 'PG', 'TV-Y', 'TV-Y7', 'TV-G', 'TV-PG', 'U', '7', '6', '0'}.contains(rating);
+    return const {'G', 'PG', 'P', 'TV-Y', 'TV-Y7', 'TV-Y7-FV', 'TV-G', 'TV-PG', 'U', '7', '6', '0'}.contains(rating);
   }
 
   static void approve(String url, MediaTitle title) {

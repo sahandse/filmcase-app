@@ -17,6 +17,7 @@ import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../downloads/download_repository.dart';
+import '../settings/release_links.dart';
 import '../tv/tv_catalog.dart';
 import '../watchlist/watchlist_api.dart';
 
@@ -649,6 +650,8 @@ class _DetailScreenState extends State<DetailScreen> {
             if(!FamilyMode.enabled.value)_heroButton(_saved?Icons.bookmark:Icons.bookmark_border,'لیست تماشا',_toggleSaved),
             const SizedBox(width:8),
             if(!FamilyMode.enabled.value)_heroButton(Icons.share,'اشتراک‌گذاری',()=>_shareTitle(t)),
+            const SizedBox(width:8),
+            _heroButton(Icons.flag_outlined,'گزارش مشکل',()=>showPlaybackReport(context,t.displayTitle,t.slug)),
           ])),
           Positioned(bottom:8,left:16,right:16,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
             if(t.posterUrl?.isNotEmpty==true) ClipRRect(borderRadius:BorderRadius.circular(16),child:CachedNetworkImage(imageUrl: t.posterUrl!, memCacheWidth: 480, maxWidthDiskCache: 720,width:96,height:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const SizedBox.shrink())),
@@ -667,6 +670,8 @@ class _DetailScreenState extends State<DetailScreen> {
             if(subtitled)_badge('زیرنویس',icon:Icons.closed_caption),
             if(t.year!=null)_badge(t.year.toString()),
             if(t.rating!=null)_badge((t.imdbRating!=null?'IMDb ':'')+t.rating!.toStringAsFixed(1),icon:Icons.star),
+            if(t.metascore!=null)_badge('متاکریتیک ${toPersianDigits(t.metascore)}',icon:Icons.speed),
+            if(t.rtScore!=null)_badge('تومیتوز ${toPersianDigits(t.rtScore)}٪',icon:Icons.local_movies_outlined),
             if(t.ageRating?.isNotEmpty==true)_badge(t.ageRating!),
           ]),
           if(_releaseFacts(t).isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Wrap(spacing:8,runSpacing:6,children:[for(final fact in _releaseFacts(t))_badge(fact,icon:Icons.event_note)])),
@@ -737,7 +742,18 @@ class _DetailScreenState extends State<DetailScreen> {
   }
   Future<void> _shareTitle(MediaTitle title) async {
     if(TvDevice.active||FamilyMode.enabled.value)return;
-    final text=[title.displayTitle,if(title.originalTitle!=null&&title.originalTitle!=title.displayTitle)title.originalTitle!,if(title.year!=null)title.year.toString(),ApiConstants.baseHost].join('\n');
+    final text=[
+      title.displayTitle,
+      if(title.originalTitle!=null&&title.originalTitle!=title.displayTitle)title.originalTitle!,
+      [
+        if(title.type=='series'||title.seasons.isNotEmpty)'سریال' else 'فیلم',
+        if(title.year!=null)title.year.toString(),
+        if(title.rating!=null)'امتیاز IMDb ${title.rating!.toStringAsFixed(1)}',
+      ].join(' • '),
+      if(title.genres.isNotEmpty)title.genres.take(3).map((g)=>g.name).join('، '),
+      if(title.overview?.trim().isNotEmpty==true)title.overview!.trim(),
+      'تماشا در فیلم کیس: ${ApiConstants.baseHost}',
+    ].where((line)=>line.trim().isNotEmpty).join('\n');
     try {
       await const MethodChannel('filmcase/share').invokeMethod<void>('shareText',{'text':text});
     } catch (_) {

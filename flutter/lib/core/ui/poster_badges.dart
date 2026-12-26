@@ -32,7 +32,6 @@ class PosterBadges extends StatelessWidget {
     final hasRating = rating != null && rating.isFinite && rating > 0 && rating <= 10;
     final isSeries = title.type == 'series' || title.seasons.isNotEmpty;
     final typeLabel = isSeries ? 'سریال' : (title.type == 'movie' ? 'فیلم' : null);
-    final genre = title.genres.take(2).map((g) => g.name.trim()).where((g) => g.isNotEmpty).join(' · ');
     final dub = title.hasVariant('dub'), sub = title.hasVariant('sub');
     return IgnorePointer(
       child: LayoutBuilder(builder: (context, box) {
@@ -76,19 +75,6 @@ class PosterBadges extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (genre.isNotEmpty)
-                  Text(
-                    genre,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: narrow ? 9 : dense ? 10 : 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.primary,
-                      shadows: const [Shadow(color: Colors.black, blurRadius: 4)],
-                    ),
-                  ),
                 if (dub || sub) Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Wrap(

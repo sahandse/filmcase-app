@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primary = Color(0xFFF5D000);
+  static const Color primary = Color(0xFFFF4D1A);
   static const Color background = Color(0xFF181818);
   static const Color surface = Color(0xFF222222);
   static const Color border = Color(0xFF303030);
   static const Color onSurface = Color(0xFFF4F4F6);
   static const Color muted = Color(0xFFAAAAAA);
-  static const Color focusBorder = Color(0xFFF5D000);
-  static const Color rating = Color(0xFFF5D000);
-  static const Color onPrimary = Color(0xFF161616);
-  static const Color softPrimary = Color(0xFF3A3200);
+  static const Color focusBorder = Color(0xFFFF4D1A);
+  static const Color rating = Color(0xFFF5C518);
+  static const Color onPrimary = Color(0xFFFFFFFF);
+  static const Color softPrimary = Color(0xFF3D1500);
 }
 
 class FilmcaseDesign {
@@ -29,7 +29,7 @@ class AppTheme {
         primary: AppColors.primary,
         onPrimary: AppColors.onPrimary,
         primaryContainer: AppColors.softPrimary,
-        onPrimaryContainer: Color(0xFFFFE45C),
+        onPrimaryContainer: Color(0xFFFFC7B3),
         secondary: AppColors.primary,
         tertiary: AppColors.rating,
         surfaceContainerHighest: Color(0xFF2A2A2A),
@@ -194,7 +194,7 @@ class TvTheme {
         primary: AppColors.primary,
         onPrimary: AppColors.onPrimary,
         primaryContainer: AppColors.softPrimary,
-        onPrimaryContainer: Color(0xFFFFE45C),
+        onPrimaryContainer: Color(0xFFFFC7B3),
         secondary: AppColors.primary,
         tertiary: AppColors.rating,
         surfaceContainerHighest: Color(0xFF2A2A2A),

@@ -2,6 +2,7 @@ import '../../core/ui/filmcase_ui.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/models/filmcase_models.dart';
 import 'release_links.dart';
+import 'support_dialogs.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,14 +114,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _heading('پشتیبانی و درباره برنامه'),
           Card(child:Column(children:[
             ListTile(leading:const Icon(Icons.update),title:const Text('بررسی به‌روزرسانی'),subtitle:Text('نسخه ${ApiConstants.appVersion}'),onTap:_configLoading?null:_checkUpdate),
-            _link('پشتیبانی',Icons.support_agent,_config?.supportUrl),
+            ListTile(leading:const Icon(Icons.support_agent),title:const Text('پشتیبانی و تیکت'),subtitle:const Text('ارسال پیام و پیگیری پاسخ'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/support')),
+            if(validReleaseLink(_config?.supportUrl)!=null)_link('صفحه پشتیبانی در سایت',Icons.open_in_new,_config?.supportUrl),
             _link('درخواست فیلم و سریال',Icons.movie_filter_outlined,_config?.requestUrl),
             _link('گزارش مشکل',Icons.report_outlined,_config?.reportUrl),
             _link('حریم خصوصی',Icons.privacy_tip_outlined,_config?.privacyUrl),
-            _link('قوانین استفاده',Icons.description_outlined,_config?.termsUrl),
+            if(validReleaseLink(_config?.termsUrl)!=null)
+              _link('قوانین استفاده',Icons.description_outlined,_config?.termsUrl)
+            else
+              ListTile(leading:const Icon(Icons.description_outlined),title:const Text('قوانین استفاده'),trailing:const Icon(Icons.chevron_left),onTap:()=>showUsageTerms(context)),
             _link('حذف حساب کاربری',Icons.person_remove_outlined,_config?.deleteAccountUrl),
             ListTile(leading:const Icon(Icons.language),title:const Text('وب‌سایت فیلم کیس'),onTap:()=>openReleaseLink(context,ApiConstants.baseHost)),
-            ListTile(leading:const Icon(Icons.help_outline),title:const Text('راهنما و پرسش‌های متداول'),onTap:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(title:const Text('راهنمای فیلم کیس'),content:const SingleChildScrollView(child:Text('پخش: عنوان موردنظر را باز و کیفیت و نسخه را انتخاب کنید. اگر پخش قطع شد کیفیت دیگری را امتحان کنید.\n\nدانلود: تنها منابع دارای اجازه دانلود قابل ذخیره هستند. HLS فقط آنلاین است.\n\nحساب: برای همگام‌سازی تاریخچه و علاقه‌مندی‌ها وارد حساب شوید.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('بستن'))]))),
+            ListTile(leading:const Icon(Icons.help_outline),title:const Text('راهنما و پرسش‌های متداول'),trailing:const Icon(Icons.chevron_left),onTap:()=>showHelpFaq(context)),
+            ListTile(leading:const Icon(Icons.download_outlined),title:const Text('دانلود برنامه تندرو'),subtitle:const Text('برای دانلود سریع‌تر و پخش با تندرو'),trailing:const Icon(Icons.open_in_new,size:18),onTap:()=>openReleaseLink(context,'https://cafebazaar.ir/app/?id=ir.tondro.app')),
+            if(validReleaseLink(_config?.bazaarUrl)!=null)_link('به‌روزرسانی از بازار',Icons.shop_outlined,_config?.bazaarUrl),
+            if(validReleaseLink(_config?.myketUrl)!=null)_link('به‌روزرسانی از مایکت',Icons.shop_outlined,_config?.myketUrl),
           ])),
         ],
         const SizedBox(height:30),

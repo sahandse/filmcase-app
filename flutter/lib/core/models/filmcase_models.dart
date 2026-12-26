@@ -522,6 +522,7 @@ class AppConfig {
     this.tvApkUrl,
     this.apiBaseUrl,
     this.supportUrl,this.privacyUrl,this.termsUrl,this.requestUrl,this.reportUrl,this.deleteAccountUrl,this.updateUrl,
+    this.bazaarUrl,this.myketUrl,
   });
   final bool forceUpdate;
   final bool maintenance;
@@ -531,7 +532,7 @@ class AppConfig {
   final String? apkUrl;
   final String? tvApkUrl;
   final String? apiBaseUrl;
-  final String? supportUrl,privacyUrl,termsUrl,requestUrl,reportUrl,deleteAccountUrl,updateUrl;
+  final String? supportUrl,privacyUrl,termsUrl,requestUrl,reportUrl,deleteAccountUrl,updateUrl,bazaarUrl,myketUrl;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
         forceUpdate: json['force_update'] == true || json['forceUpdate'] == true,
@@ -549,6 +550,8 @@ class AppConfig {
         reportUrl: json['report_url']?.toString(),
         deleteAccountUrl: json['delete_account_url']?.toString(),
         updateUrl: json['update_url']?.toString(),
+        bazaarUrl: json['bazaar_url']?.toString() ?? json['bazaarUrl']?.toString(),
+        myketUrl: json['myket_url']?.toString() ?? json['myketUrl']?.toString(),
       );
 }
 
