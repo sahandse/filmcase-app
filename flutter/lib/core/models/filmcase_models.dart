@@ -194,6 +194,7 @@ class MediaTitle {
     this.posterUrl,
     this.backdropUrl,
     this.logoUrl,
+    this.trailerUrl,
     this.rating,
     this.imdbRating,
     this.imdbId,
@@ -228,6 +229,7 @@ class MediaTitle {
   final String? posterUrl;
   final String? backdropUrl;
   final String? logoUrl;
+  final String? trailerUrl;
   final double? rating, imdbRating;
   final String? imdbId;
   final int? year;
@@ -299,6 +301,7 @@ class MediaTitle {
       imdbRating: imdb,
       imdbId: _cleanText(json['imdb_id']) ?? _cleanText(json['imdbID']) ?? _cleanText(omdb['imdbID']),
       logoUrl: catalogueArtwork(json['logo_url']??json['title_logo_url']),
+      trailerUrl: _cleanText(json['trailer_url']) ?? _cleanText(json['trailerUrl']) ?? _cleanText(json['trailer']),
       rating: imdb ?? _validRating(json['score']) ?? _validRating(json['rating']) ?? _validRating(json['vote_average']),
       year: _parseYear(json['year']?.toString()) ?? _parseYear(omdb['Year']?.toString()) ??
           _parseYear(json['release_date']?.toString()) ?? _parseYear(json['first_air_date']?.toString()),

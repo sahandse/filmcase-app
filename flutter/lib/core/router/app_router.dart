@@ -6,6 +6,7 @@ import '../../features/auth/auth_screen.dart';
 import '../../features/device_link/device_link_screen.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/support/request_screen.dart';
+import '../../features/reels/reels_screen.dart';
 import '../../features/tv/tv_catalog.dart';
 import '../../features/tv/tv_discover.dart';
 import '../../features/tv/tv_auth_screen.dart';
@@ -57,6 +58,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryScreen()),
+    GoRoute(path: '/reels', builder: (_, __) => const ReelsScreen()),
       ],
     ),
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkScreen()),
@@ -91,11 +93,11 @@ class _MainNavigation extends StatelessWidget {
   const _MainNavigation({required this.location, required this.child});
   final String location;
   final Widget child;
-  static const paths = ['/home', '/movies', '/series', '/library', '/profile'];
+  static const paths = ['/home', '/movies', '/series', '/reels', '/profile'];
   @override
   Widget build(BuildContext context) {
     final kids = FamilyMode.enabled.value;
-    final tabs = kids ? paths.take(4).toList() : paths;
+    final tabs = kids ? paths.take(3).toList() : paths;
     final index = tabs.indexOf(location);
     return PopScope(
       canPop: location == '/home',
@@ -111,7 +113,7 @@ class _MainNavigation extends StatelessWidget {
             const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'خانه'),
             const NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie_rounded), label: 'فیلم‌ها'),
             const NavigationDestination(icon: Icon(Icons.tv_outlined), selectedIcon: Icon(Icons.tv_rounded), label: 'سریال‌ها'),
-            const NavigationDestination(icon: Icon(Icons.video_library_outlined), selectedIcon: Icon(Icons.video_library_rounded), label: 'کتابخانه'),
+            const NavigationDestination(icon: Icon(Icons.slow_motion_video_outlined), selectedIcon: Icon(Icons.slow_motion_video_rounded), label: 'ریلز'),
             if (!kids) const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'حساب'),
           ],
         ),
