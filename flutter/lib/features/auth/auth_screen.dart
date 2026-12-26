@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/di/service_locator.dart';
 import '../../core/theme/app_theme.dart';
@@ -17,10 +18,17 @@ class _AuthScreenState extends State<AuthScreen> {
   final _name = TextEditingController();
   final _form = GlobalKey<FormState>();
   final _confirm = TextEditingController();
+  final _phone = TextEditingController();
+  final _smsCode = TextEditingController();
   bool _obscure = true;
   bool _isLogin = true;
   String? _birthdate;
   bool _loading = false;
+  bool _smsMode = false;
+  bool _smsLoading = false;
+  bool _smsSent = false;
+  String? _smsError;
+  String? _smsFallbackCode;
   String? _error;
 
   late final AuthRepository _repo = sl<AuthRepository>();
@@ -31,6 +39,8 @@ class _AuthScreenState extends State<AuthScreen> {
     _password.dispose();
     _name.dispose();
     _confirm.dispose();
+    _phone.dispose();
+    _smsCode.dispose();
     super.dispose();
   }
 
@@ -75,6 +85,41 @@ class _AuthScreenState extends State<AuthScreen> {
         '${picked.month.toString().padLeft(2, '0')}-'
         '${picked.day.toString().padLeft(2, '0')}';
     setState(() => _birthdate = iso);
+  }
+
+  Future<void> _sendSms() async {
+    if (_smsLoading) return;
+    final phone = _phone.text.trim();
+    if (phone.isEmpty) { setState(() => _smsError = 'شماره تلفن را وارد کنید'); return; }
+    setState(() { _smsLoading = true; _smsError = null; _smsFallbackCode = null; });
+    try {
+      final code = await _repo.startSms(phone);
+      if (!mounted) return;
+      setState(() { _smsSent = true; _smsFallbackCode = code.isEmpty ? null : code; });
+    } catch (e) {
+      if (mounted) setState(() => _smsError = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _smsLoading = false);
+    }
+  }
+
+  Future<void> _verifySms() async {
+    if (_smsLoading) return;
+    setState(() { _smsLoading = true; _smsError = null; });
+    try {
+      await _repo.verifySms(_phone.text.trim(), _smsCode.text.trim());
+      if (!mounted) return;
+      if (context.canPop()) { context.pop(true); } else { context.go('/home'); }
+    } catch (e) {
+      if (mounted) setState(() => _smsError = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _smsLoading = false);
+    }
+  }
+
+  Future<void> _openWebLogin() async {
+    final uri = Uri.parse('https://new.filmcase.ir/login');
+    if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -138,6 +183,27 @@ class _AuthScreenState extends State<AuthScreen> {
                   if (!_isLogin) ...[
                     const SizedBox(height: 12),
                     TextFormField(controller: _confirm, enabled: !_loading, obscureText: _obscure, textInputAction: TextInputAction.done, onFieldSubmitted: (_) => _submit(), validator: (v) => v == _password.text ? null : 'تکرار رمز عبور مطابقت ندارد', decoration: const InputDecoration(labelText: 'تکرار رمز عبور')),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton.icon(onPressed: _loading ? null : () => setState(() { _smsMode = !_smsMode; _smsError = null; }), icon: const Icon(Icons.sms_outlined), label: const Text('پیامک'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton.icon(onPressed: _loading ? null : _openWebLogin, icon: const Icon(Icons.g_mobiledata), label: const Text('گوگل'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton.icon(onPressed: _loading ? null : _openWebLogin, icon: const Icon(Icons.send), label: const Text('تلگرام'))),
+                  ]),
+                  if (_smsMode) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(controller: _phone, enabled: !_smsLoading, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره تلفن', prefixIcon: Icon(Icons.phone_outlined))),
+                    const SizedBox(height: 8),
+                    if (_smsSent) TextFormField(controller: _smsCode, enabled: !_smsLoading, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'کد ۶ رقمی', prefixIcon: Icon(Icons.password))),
+                    if (_smsFallbackCode != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('کد آزمایشی: $_smsFallbackCode', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+                    if (_smsError != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_smsError!, style: const TextStyle(color: Colors.redAccent, fontSize: 12))),
+                    const SizedBox(height: 8),
+                    ElevatedButton(
+                      onPressed: _smsLoading ? null : (_smsSent ? _verifySms : _sendSms),
+                      child: _smsLoading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text(_smsSent ? 'تأیید کد' : 'ارسال کد'),
+                    ),
                   ],
                   const SizedBox(height: 20),
                   if (_error != null) ...[
