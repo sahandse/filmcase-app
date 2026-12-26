@@ -227,6 +227,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
               ),
+            if (FamilyMode.enabled.value)
+              const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 4), child: _KidsGreeting())),
             if (!FamilyMode.enabled.value) const SliverToBoxAdapter(child: _ContinueWatching()),
             if (updated.isNotEmpty)
               SliverToBoxAdapter(
@@ -771,3 +773,25 @@ class _CinemaHub extends StatelessWidget {
       );
 }
 
+
+class _KidsGreeting extends StatelessWidget {
+  const _KidsGreeting();
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          const Icon(Icons.child_care_rounded, size: 40, color: AppColors.primary),
+          const SizedBox(width: 12),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('سلام کوچولو!', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+            SizedBox(height: 4),
+            Text('اینجا فقط فیلم‌ها و سریال‌های مناسب کودکان نمایش داده می‌شود.', style: TextStyle(color: AppColors.muted, height: 1.5)),
+          ])),
+        ]),
+      ),
+    );
+  }
+}
