@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'playback_engine.dart';
 import '../settings/release_links.dart';
 import '../history/watch_history.dart';
@@ -627,6 +628,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     _tool(Icons.speed,_speed.toString()+'x',()=>_mobileOptions<double>('سرعت پخش',[.5,.75,1,1.25,1.5,1.75,2],(v)=>v.toString()+'x',_speed,(v)async{await c.setPlaybackSpeed(v);if(mounted)setState(()=>_speed=v);})),
                     _tool(Icons.aspect_ratio,'اندازه تصویر',()=>_mobileOptions<BoxFit>('اندازه تصویر',[BoxFit.contain,BoxFit.cover,BoxFit.fill],(v)=>v==BoxFit.contain?'اندازه اصلی':v==BoxFit.cover?'پر کردن صفحه':'کشیده',_fit,(v)=>setState(()=>_fit=v))),
                     _tool(Icons.timer_outlined,_sleepMinutes>0?_sleepMinutes.toString()+' دقیقه':'تایمر',()=>_mobileOptions<int>('تایمر خواب',[0,15,30,45,60],(v)=>v==0?'خاموش':v.toString()+' دقیقه',_sleepMinutes,_setSleep),active:_sleepMinutes>0),
+                    _tool(Icons.open_in_new,'پخش در برنامه دیگر',_externalPlayerSheet),
                   ]))),
                   _roundControl(_full?Icons.fullscreen_exit:Icons.fullscreen,'تمام صفحه',_fullscreen),
                 ]),
@@ -644,6 +646,73 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Widget _tool(IconData icon,String label,VoidCallback action,{bool active=false})=>Padding(padding:const EdgeInsetsDirectional.only(end:4),child:InkWell(borderRadius:BorderRadius.circular(12),onTap:action,child:Container(constraints:const BoxConstraints(minWidth:48,minHeight:48),padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(12)),child:Column(mainAxisSize:MainAxisSize.min,children:[
     Icon(icon,size:22,color:active?_accent:Colors.white),const SizedBox(height:3),Text(label,style:TextStyle(fontSize:10,color:active?_accent:Colors.white70)),
   ]))));
+  Future<void> _externalPlayerSheet() async {
+    if (_dialogOpen) return;
+    _hide?.cancel();
+    _dialogOpen = true;
+    const options = <(String, String)>[
+      ('MX Player', 'com.mxtech.videoplayer.ad'),
+      ('MX Player Pro', 'com.mxtech.videoplayer.pro'),
+      ('پخش‌کننده پیش‌فرض گوشی', ''),
+    ];
+    try {
+      if (!mounted) return;
+      final choice = await showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF171717),
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(padding: EdgeInsets.all(12), child: Text('پخش در برنامه دیگر', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+            for (var i = 0; i < options.length; i++)
+              ListTile(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                leading: const Icon(Icons.play_circle_outline, color: _accent),
+                title: Text(options[i].$1),
+                onTap: () => Navigator.pop(ctx, i),
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Text('برنامه دیگر باید روی گوشی نصب باشد. زیرنویس و سربرگ‌های ویژه در پخش‌کننده بیرونی در دسترس نیستند.', style: TextStyle(fontSize: 11.5, color: Colors.white60, height: 1.7)),
+            ),
+          ]),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      await _launchExternal(options[choice].$2, options[choice].$1);
+    } finally {
+      _dialogOpen = false;
+      if (mounted) _show();
+    }
+  }
+
+  Future<void> _launchExternal(String package, String label) async {
+    final raw = _activeUrl;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('این لینک در برنامه دیگر قابل پخش نیست')));
+      return;
+    }
+    final rest = raw.substring(raw.indexOf('://') + 3);
+    final title = Uri.encodeComponent(widget.title ?? 'Filmcase');
+    final intent = package.isEmpty
+        ? 'intent://$rest#Intent;scheme=${uri.scheme};S.title=$title;end'
+        : 'intent://$rest#Intent;scheme=${uri.scheme};package=$package;S.title=$title;end';
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(intent), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(package.isEmpty ? 'پخش‌کننده‌ای پیدا نشد' : '$label روی این گوشی نصب نیست. می‌توانید از کافه‌بازار نصب کنید.'),
+        action: package.isEmpty ? null : SnackBarAction(label: 'کافه‌بازار', onPressed: () => launchUrl(Uri.parse('https://cafebazaar.ir/app/?id=$package'), mode: LaunchMode.externalApplication)),
+      ));
+    }
+  }
+
   Future<void> _mobileOptions<T>(String title,List<T> values,String Function(T) label,T current,FutureOr<void> Function(T) apply)async{
     _hide?.cancel();_dialogOpen=true;
     try{
