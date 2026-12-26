@@ -243,7 +243,11 @@ class _DetailScreenState extends State<DetailScreen> {
     );
     if (choice == 'tondro') {
       if (!mounted) return;
-      await openReleaseLink(context, 'https://cafebazaar.ir/app/?id=ir.tondro.app');
+      final slug = t.slug ?? widget.slug;
+      final direct = slug == null || slug.isEmpty
+          ? 'https://cafebazaar.ir/app/?id=ir.tondro.app'
+          : '${ApiConstants.baseHost}/title/${Uri.encodeComponent(slug)}';
+      await openReleaseLink(context, direct);
       return;
     }
     if (choice != 'app') return;
