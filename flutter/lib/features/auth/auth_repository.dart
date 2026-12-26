@@ -42,6 +42,33 @@ class AuthRepository {
     return _handleAuthResponse(resp.rawBody);
   }
 
+  Future<AuthUser> loginWithGoogle(String idToken) async {
+    final resp = await _api.postRaw('/auth/google', body: {'id_token': idToken});
+    if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'ورود گوگل ناموفق بود');
+    return _handleAuthResponse(resp.rawBody);
+  }
+
+  Future<AuthUser> loginWithTelegram(Map<String, dynamic> data) async {
+    final resp = await _api.postRaw('/auth/telegram', body: data);
+    if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'ورود تلگرام ناموفق بود');
+    return _handleAuthResponse(resp.rawBody);
+  }
+
+  Future<String> startSms(String phone) async {
+    final resp = await _api.postRaw('/auth/sms/start', body: {'phone': phone});
+    if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'ارسال کد ناموفق بود');
+    final decoded = jsonDecode(resp.rawBody);
+    final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
+    final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
+    return (data['fallback_code'] ?? '').toString();
+  }
+
+  Future<AuthUser> verifySms(String phone, String code) async {
+    final resp = await _api.postRaw('/auth/sms/verify', body: {'phone': phone, 'code': code});
+    if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'کد ورود نامعتبر است');
+    return _handleAuthResponse(resp.rawBody);
+  }
+
   Future<AuthUser> register(String name, String email, String password, {String? birthdate}) async {
     final resp = await _api.postRaw('/auth/register', body: {
       'name': name,
