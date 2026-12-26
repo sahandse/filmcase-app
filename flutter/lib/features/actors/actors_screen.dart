@@ -105,6 +105,11 @@ class _ActorsScreenState extends State<ActorsScreen> {
                                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
                                 child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
                               ),
+                              if ((a['bio'] ?? '').toString().trim().isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 4),
+                                  child: Text((a['bio'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+                                ),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
                                 child: Row(children: [
