@@ -165,7 +165,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
       child: Column(children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(flex: 4, child: panel([
-            Center(child: Image.asset('assets/images/filmcase_logo.png', width: 48, height: 48)),
+            Center(child: Image.asset('assets/images/filmcase_logo.png', width: 48, height: 48, fit: BoxFit.contain)),
             const SizedBox(height: 10),
             const Text('فیلم کیس', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),

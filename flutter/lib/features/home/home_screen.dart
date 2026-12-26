@@ -162,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
               backgroundColor: AppColors.background,
               expandedHeight: banners.isEmpty ? 56 : heroHeight,
               title: Row(children: [
-                Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30),
+                Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30, fit: BoxFit.contain),
                 const SizedBox(width: 8),
                 const Text('فیلم کیس', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21)),
               ]),

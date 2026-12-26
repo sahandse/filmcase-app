@@ -87,7 +87,7 @@ class _SplashScreenState extends State<SplashScreen> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(gradient: RadialGradient(
                       colors: [AppColors.primary.withValues(alpha: .22), Colors.transparent])),
-                    child: Image.asset('assets/images/filmcase_logo.png', width: 92, height: 92),
+                    child: Image.asset('assets/images/filmcase_logo.png', width: 92, height: 92, fit: BoxFit.contain),
                   ),
                   const SizedBox(height: 18),
                   const Text('فیلم کیس', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),

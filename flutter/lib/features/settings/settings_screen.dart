@@ -140,7 +140,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ])),
         ],
         const SizedBox(height:30),
-        Center(child:Image.asset('assets/images/filmcase_logo.png',width:40,height:40)),
+        Center(child:Image.asset('assets/images/filmcase_logo.png',width:40,height:40,fit:BoxFit.contain)),
         const SizedBox(height:8),
         const Text('فیلم کیس',textAlign:TextAlign.center,style:TextStyle(color:AppColors.muted)),
         const SizedBox(height:24),

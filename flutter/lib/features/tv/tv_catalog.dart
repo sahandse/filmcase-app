@@ -51,7 +51,7 @@ class TvShell extends StatelessWidget {
             final fontSize = itemHeight < 36 ? 8.5 : itemHeight < 44 ? 9.5 : 10.5;
             return Column(children: [
               SizedBox(height: short ? 6 : 16),
-              Image.asset('assets/images/filmcase_logo.png', width: short ? 32 : 42, height: short ? 32 : 42),
+              Image.asset('assets/images/filmcase_logo.png', width: short ? 32 : 42, height: short ? 32 : 42, fit: BoxFit.contain),
               SizedBox(height: short ? 4 : 14),
               _nav(context, '/home', Icons.home_rounded, 'خانه', itemHeight, iconSize, fontSize),
               _nav(context, '/movies', Icons.movie_rounded, 'فیلم‌ها', itemHeight, iconSize, fontSize),
