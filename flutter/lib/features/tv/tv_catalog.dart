@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/service_locator.dart';
@@ -164,6 +165,7 @@ class _TvCatalogState extends State<TvCatalog> {
   int releaseYear=0;
   List<MediaTitle> featured=[];
   List<MediaTitle> slides=[];
+  List<HomeHeroBanner> heroBanners=[];
   int featuredIndex=0;
   bool _heroFocused=false;
   final heroPages=PageController();
@@ -201,6 +203,7 @@ class _TvCatalogState extends State<TvCatalog> {
         final seenSlides=<String>{};
         slides=[for(final t in items) if(t.slug!=null&&FamilyMode.allows(t)&&t.backdropUrl?.isNotEmpty==true&&seenSlides.add(t.slug!))t].take(5).toList();
         if(slides.isEmpty)slides=featured.where((t)=>t.slug!=null).toList();
+        heroBanners=FamilyMode.enabled.value?[]:feed.heroBanners;
       } else {
         final page = PaginatedTitles.fromJson(decoded);
         final unique = <String,MediaTitle>{if (append) for (final t in items) (t.slug ?? t.displayTitle): t, for (final t in page.items.where(FamilyMode.allows)) (t.slug ?? t.displayTitle): t};
@@ -281,27 +284,101 @@ class _TvCatalogState extends State<TvCatalog> {
     child: Padding(padding: const EdgeInsets.all(4), child: FilmcasePosterCard(title: t, compact: true)),
   );
   bool homeMatches(MediaTitle t)=>FamilyMode.allows(t)&&(releaseYear==0||t.year==releaseYear);
+  int get _heroCount => heroBanners.isNotEmpty ? heroBanners.length : slides.where((t) => t.slug != null && FamilyMode.allows(t)).length;
   void _restartHeroTimer() {
     heroTimer?.cancel();
     heroTimer = null;
-    if (slides.length < 2) return;
+    if (_heroCount < 2) return;
     if (mounted && MediaQuery.disableAnimationsOf(context)) return;
     heroTimer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (!mounted || !heroPages.hasClients || heroPages.position.isScrollingNotifier.value || _heroFocused) return;
-      final next = (featuredIndex + 1) % slides.length;
+      final next = (featuredIndex + 1) % _heroCount;
       heroPages.animateToPage(next, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
     });
   }
   void _heroGo(int delta) {
-    if (slides.length < 2 || !heroPages.hasClients) return;
-    final next = (featuredIndex + delta + slides.length) % slides.length;
+    if (_heroCount < 2 || !heroPages.hasClients) return;
+    final next = (featuredIndex + delta + _heroCount) % _heroCount;
     heroPages.animateToPage(next, duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
     _restartHeroTimer();
   }
+  Future<void> _openHeroBanner(HomeHeroBanner banner) async {
+    final value = (banner.linkValue ?? '').trim();
+    if (banner.linkType == 'title' && value.isNotEmpty) {
+      context.push('/detail/' + Uri.encodeComponent(value));
+      return;
+    }
+    if (banner.linkType == 'genre' && value.isNotEmpty) {
+      context.push('/genres');
+      return;
+    }
+    if (banner.linkType == 'actor' && value.isNotEmpty) {
+      context.push('/actors');
+      return;
+    }
+    final uri = Uri.tryParse((banner.linkUrl ?? '').trim());
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+    }
+  }
+  Widget _heroBannerSlide(HomeHeroBanner banner, double height, {bool autofocus = false}) {
+    final compact = height < 360;
+    return Stack(fit: StackFit.expand, children: [
+      CachedNetworkImage(
+        imageUrl: banner.imageUrl ?? '',
+        memCacheWidth: 1600,
+        maxWidthDiskCache: 1920,
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+        errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+      ),
+      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xF5181818), Color(0xD9181818), Color(0x22181818)], stops: [0, .52, 1]))),
+      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x99000000), Colors.transparent, Color(0xCC181818)], stops: [0, .35, 1]))),
+      Align(
+        alignment: Alignment.centerRight,
+        child: FractionallySizedBox(
+          widthFactor: .62,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 18, 30, 24),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(border: Border.all(color: AppColors.primary), borderRadius: BorderRadius.circular(7), color: const Color(0x66000000)),
+                child: const Text('پیشنهاد فیلم‌کیس', style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+              if ((banner.title ?? '').trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(banner.title!, style: TextStyle(fontSize: compact ? 24 : 34, fontWeight: FontWeight.w900, height: 1.25, color: const Color(0xFFF4F4F6)), maxLines: 2, overflow: TextOverflow.ellipsis),
+              ],
+              const SizedBox(height: 14),
+              TvFocusTile(
+                autofocus: autofocus,
+                onPressed: () => _openHeroBanner(banner),
+                child: Container(
+                  height: 46,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.play_arrow_rounded, color: AppColors.onPrimary, size: 24),
+                    SizedBox(width: 8),
+                    Text('مشاهده', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
   Widget heroSlider(double height, {bool autofocus = false}) {
     final safe = slides.where((t) => t.slug != null && FamilyMode.allows(t)).toList();
-    if (safe.isEmpty) return const SizedBox.shrink();
-    final index = featuredIndex.clamp(0, safe.length - 1);
+    final bannerMode = heroBanners.isNotEmpty;
+    final count = bannerMode ? heroBanners.length : safe.length;
+    if (count == 0) return const SizedBox.shrink();
+    final index = featuredIndex.clamp(0, count - 1);
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -313,12 +390,14 @@ class _TvCatalogState extends State<TvCatalog> {
             borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
             child: PageView.builder(
               controller: heroPages,
-              itemCount: safe.length,
+              itemCount: count,
               onPageChanged: (i) { if (i != featuredIndex) setState(() => featuredIndex = i); },
-              itemBuilder: (context, i) => _heroSlide(safe[i], height, autofocus: autofocus && i == 0),
+              itemBuilder: (context, i) => bannerMode
+                  ? _heroBannerSlide(heroBanners[i], height, autofocus: autofocus && i == 0)
+                  : _heroSlide(safe[i], height, autofocus: autofocus && i == 0),
             ),
           ),
-          if (safe.length > 1)
+          if (count > 1)
             Positioned(
               left: 22,
               bottom: 18,
@@ -327,7 +406,7 @@ class _TvCatalogState extends State<TvCatalog> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    for (var i = 0; i < safe.length; i++)
+                    for (var i = 0; i < count; i++)
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 160),
                         margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -522,7 +601,7 @@ class _TvCatalogState extends State<TvCatalog> {
       if (loading) const LinearProgressIndicator(),
       if (error != null) Padding(padding:const EdgeInsets.all(8),child:TvFocusTile(onPressed:()=>load(),child:const Padding(padding:EdgeInsets.all(10),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined),SizedBox(width:8),Text('دریافت اطلاعات ناموفق بود — تلاش مجدد')])))),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
-        heroSlider((box.maxHeight * .58).clamp(300.0, 600.0).toDouble(), autofocus: slides.isNotEmpty),
+        heroSlider((box.maxHeight * .58).clamp(300.0, 600.0).toDouble(), autofocus: heroBanners.isNotEmpty || slides.isNotEmpty),
         if(homeItems.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(16,12,16,6),child:Row(children:[
           const SizedBox(width:8),
           TvFocusTile(onPressed:()=>pickFilter('سال انتشار',{'0':'همه سال‌ها',for(final y in years)y.toString():toPersianDigits(persianYearLabel(y))},releaseYear.toString(),(v)=>setState(()=>releaseYear=int.tryParse(v)??0)),child:Padding(padding:const EdgeInsets.all(8),child:Text(releaseYear==0?'همه سال‌ها':toPersianDigits(persianYearLabel(releaseYear))))),

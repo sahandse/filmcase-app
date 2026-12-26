@@ -450,10 +450,30 @@ List<HomeSection> homeGenreSections(Iterable<MediaTitle> source){
   }
   return groups.entries.map((e)=>HomeSection(title:e.key,type:'genre',items:e.value.values.take(20).toList())).toList();
 }
+class HomeHeroBanner {
+  const HomeHeroBanner({this.id, this.title, this.imageUrl, this.linkType = 'title', this.linkValue, this.linkUrl});
+  final int? id;
+  final String? title;
+  final String? imageUrl;
+  final String linkType;
+  final String? linkValue;
+  final String? linkUrl;
+
+  factory HomeHeroBanner.fromJson(Map<String, dynamic> json) => HomeHeroBanner(
+        id: int.tryParse(json['id']?.toString() ?? ''),
+        title: json['title']?.toString(),
+        imageUrl: (json['image_url'] ?? json['imageUrl'])?.toString(),
+        linkType: (json['link_type'] ?? json['linkType'] ?? 'title').toString(),
+        linkValue: (json['link_value'] ?? json['linkValue'])?.toString(),
+        linkUrl: (json['link_url'] ?? json['linkUrl'])?.toString(),
+      );
+}
+
 class HomeFeed {
-  HomeFeed({this.banners = const [], this.sections = const [], this.raw});
+  HomeFeed({this.banners = const [], this.sections = const [], this.heroBanners = const [], this.raw});
   final List<MediaTitle> banners;
   final List<HomeSection> sections;
+  final List<HomeHeroBanner> heroBanners;
   final Map<String, dynamic>? raw;
 
   static const Map<String, String> _knownSectionTitles = {
@@ -483,6 +503,17 @@ class HomeFeed {
       banners.add(MediaTitle.fromJson(Map<String, dynamic>.from(map['spotlight'] as Map)));
     }
 
+    final heroBanners = <HomeHeroBanner>[];
+    final heroRaw = map['hero_banners'] ?? map['heroBanners'];
+    if (heroRaw is List) {
+      for (final b in heroRaw) {
+        if (b is Map) {
+          final banner = HomeHeroBanner.fromJson(Map<String, dynamic>.from(b));
+          if ((banner.imageUrl ?? '').trim().isNotEmpty) heroBanners.add(banner);
+        }
+      }
+    }
+
     final sectionsRaw = map['sections'] ?? map['rows'];
     final sections = <HomeSection>[];
     if (sectionsRaw is List) {
@@ -494,7 +525,7 @@ class HomeFeed {
     // If API returns top-level lists keyed by category (e.g. movies, series, dubbed, subtitled, top_rated)
     if (sections.isEmpty) {
       for (final entry in map.entries) {
-        if (const ['genres','latest_episodes','banners','slider','featured','spotlight'].contains(entry.key)) continue;
+        if (const ['genres','latest_episodes','banners','hero_banners','slider','featured','spotlight'].contains(entry.key)) continue;
         if (entry.value is List) {
           final items = <MediaTitle>[];
           for (final it in entry.value as List) {
@@ -507,7 +538,7 @@ class HomeFeed {
         }
       }
     }
-    return HomeFeed(banners: banners, sections: sections, raw: map);
+    return HomeFeed(banners: banners, sections: sections, heroBanners: heroBanners, raw: map);
   }
 }
 
