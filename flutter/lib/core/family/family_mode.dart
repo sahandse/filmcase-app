@@ -20,7 +20,13 @@ class FamilyMode {
   static bool allows(MediaTitle title) {
     if (!enabled.value) return true;
     final rating = (title.ageRating ?? '').trim().toUpperCase();
-    return const {'G', 'PG', 'P', 'TV-Y', 'TV-Y7', 'TV-Y7-FV', 'TV-G', 'TV-PG', 'U', '7', '6', '0'}.contains(rating);
+    if (const {'G', 'PG', 'P', 'TV-Y', 'TV-Y7', 'TV-Y7-FV', 'TV-G', 'TV-PG', 'U', '7', '6', '0'}.contains(rating)) return true;
+    // Family and animation genres stay visible for kids when no age rating is set.
+    if (rating.isEmpty) {
+      const familyGenres = {'انیمیشن', 'خانوادگی', 'کودک', 'animation', 'family', 'kids'};
+      return title.genres.any((g) => familyGenres.contains(g.name.trim().toLowerCase()));
+    }
+    return false;
   }
 
   static void approve(String url, MediaTitle title) {
