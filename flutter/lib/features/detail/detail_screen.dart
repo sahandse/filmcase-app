@@ -714,10 +714,7 @@ class _DetailScreenState extends State<DetailScreen> {
             const SizedBox(height:20),
             for(final group in groupMediaSources(t.streams.where((s)=>_tvPlayable(s)||(!FamilyMode.enabled.value&&_downloadable(s))).toList()).entries)...[
               Padding(padding:const EdgeInsets.only(top:12,bottom:8),child:Text(group.key,style:const TextStyle(fontWeight:FontWeight.w800,color:AppColors.primary))),
-              for(final stream in group.value) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text(mediaQualityLabel(stream)),subtitle:Text(isHlsMedia(stream)?'فقط پخش آنلاین':mediaSizeLabel(stream)),trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-              IconButton(icon:const Icon(Icons.play_arrow,color:AppColors.primary),onPressed:playable.contains(stream)?()=>_startPlay(t,streams:[stream]):null),
-              if(!FamilyMode.enabled.value&&!isHlsMedia(stream))IconButton(icon:const Icon(Icons.download_outlined),onPressed:downloadable.contains(stream)?()=>_startDownload(t,streams:[stream]):null),
-            ])))),
+              for(final stream in group.value) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text(mediaQualityLabel(stream)),subtitle:Text(isHlsMedia(stream)?'فقط پخش آنلاین':mediaSizeLabel(stream))))))
             ],
             if(season!=null)...[
               Text('فصل‌ها و قسمت‌ها',key:_episodesAnchor,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w800)),
