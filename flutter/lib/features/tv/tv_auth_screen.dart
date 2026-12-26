@@ -174,6 +174,10 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
             if (_userCode != null) ...[
               const SizedBox(height: 12),
               Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: box.maxWidth<680?28:40, letterSpacing: 5, fontWeight: FontWeight.bold,color:AppColors.primary)),
+              const SizedBox(height: 12),
+              Center(child: Image.network('https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + Uri.encodeComponent('https://new.filmcase.ir/login/device?code=' + _userCode!), width: 180, height: 180, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+              const SizedBox(height: 8),
+              const Text('یا کد بالا را در اپ یا سایت وارد کنید', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
               Text('اعتبار: ' + (_expires!.difference(DateTime.now()).inSeconds.clamp(0,300)).toString() + ' ثانیه', textAlign: TextAlign.center),
               const Text('در انتظار تأیید موبایل', textAlign: TextAlign.center),
             ],
