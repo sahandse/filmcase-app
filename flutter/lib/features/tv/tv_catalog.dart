@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../history/watch_history.dart';
 import '../../core/ui/filmcase_poster.dart';
@@ -41,21 +42,28 @@ class TvShell extends StatelessWidget {
         backgroundColor: AppColors.background,
         body: SafeArea(child: Row(children: [
           SizedBox(width: compact ? 70 : 88, child: LayoutBuilder(builder: (context, bounds) {
-            final small = bounds.maxHeight < 500;
+            final total = kids ? 8 : 10;
+            final short = bounds.maxHeight < 620;
+            final logo = short ? 38.0 : 66.0;
+            final itemHeight = ((bounds.maxHeight - logo - 20 - total * 8) / total).clamp(28.0, 50.0).toDouble();
+            final iconSize = (itemHeight * .48).clamp(15.0, 23.0).toDouble();
+            final fontSize = itemHeight < 36 ? 8.5 : itemHeight < 44 ? 9.5 : 10.5;
             return Column(children: [
-              SizedBox(height: small ? 8 : 20),
-              Image.asset('assets/images/filmcase_logo.png', width: small ? 34 : 46, height: small ? 34 : 46),
-              SizedBox(height: small ? 6 : 22),
-              _nav(context, '/home', Icons.home_rounded, 'خانه'),
-              _nav(context, '/movies', Icons.movie_rounded, 'فیلم‌ها'),
-              _nav(context, '/series', Icons.tv_rounded, 'سریال‌ها'),
-              _nav(context, '/search', Icons.search_rounded, 'جستجو'),
-              if (!kids) _nav(context, '/watchlist', Icons.favorite_rounded, 'علاقه‌مندی'),
-              if (!kids) _nav(context, '/imdb', Icons.local_movies_rounded, 'دنیای سینما'),
+              SizedBox(height: short ? 6 : 16),
+              Image.asset('assets/images/filmcase_logo.png', width: short ? 32 : 42, height: short ? 32 : 42),
+              SizedBox(height: short ? 4 : 14),
+              _nav(context, '/home', Icons.home_rounded, 'خانه', itemHeight, iconSize, fontSize),
+              _nav(context, '/movies', Icons.movie_rounded, 'فیلم‌ها', itemHeight, iconSize, fontSize),
+              _nav(context, '/series', Icons.tv_rounded, 'سریال‌ها', itemHeight, iconSize, fontSize),
+              _nav(context, '/genres', Icons.category_rounded, 'ژانرها', itemHeight, iconSize, fontSize),
+              _nav(context, '/countries', Icons.public_rounded, 'کشورها', itemHeight, iconSize, fontSize),
+              _nav(context, '/actors', Icons.people_alt_rounded, 'بازیگران', itemHeight, iconSize, fontSize),
+              _nav(context, '/search', Icons.search_rounded, 'جستجو', itemHeight, iconSize, fontSize),
+              if (!kids) _nav(context, '/watchlist', Icons.favorite_rounded, 'علاقه‌مندی', itemHeight, iconSize, fontSize),
               const Spacer(),
-              _nav(context, '/family', Icons.family_restroom_rounded, 'حالت کودک'),
-              if (!kids) _nav(context, '/profile', Icons.person_rounded, 'پروفایل'),
-              SizedBox(height: small ? 4 : 10),
+              _nav(context, '/family', Icons.family_restroom_rounded, 'حالت کودک', itemHeight, iconSize, fontSize),
+              if (!kids) _nav(context, '/profile', Icons.person_rounded, 'پروفایل', itemHeight, iconSize, fontSize),
+              SizedBox(height: short ? 4 : 10),
             ]);
           })),
           Expanded(child: child),
@@ -64,24 +72,23 @@ class TvShell extends StatelessWidget {
     );
   }
 
-  Widget _nav(BuildContext context, String path, IconData icon, String label) {
-    final small = MediaQuery.sizeOf(context).height < 500;
+  Widget _nav(BuildContext context, String path, IconData icon, String label, double itemHeight, double iconSize, double fontSize) {
     final selected = location == path;
     final color = selected ? AppColors.primary : Colors.white70;
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: small ? 3 : 6, vertical: small ? 2 : 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: TvFocusTile(
         selected: selected,
         onPressed: () => context.go(path),
         child: SizedBox(
-          height: small ? 38 : 54,
+          height: itemHeight,
           width: double.infinity,
           child: Tooltip(
             message: label,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: small ? 21 : 25, color: color),
-              const SizedBox(height: 2),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: small ? 9 : 10, fontWeight: selected ? FontWeight.w800 : FontWeight.w500, color: color)),
+              Icon(icon, size: iconSize, color: color),
+              const SizedBox(height: 1),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(fontSize: fontSize, fontWeight: selected ? FontWeight.w800 : FontWeight.w500, color: color)),
             ]),
           ),
         ),
@@ -93,12 +100,13 @@ class TvShell extends StatelessWidget {
 class _TvMenuIntent extends Intent {const _TvMenuIntent();}
 
 class TvFocusTile extends StatefulWidget {
-  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false,this.enabled=true,this.onMenu});
+  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false,this.enlargeScale=1.025,this.enabled=true,this.onMenu});
   final Widget child;
   final VoidCallback onPressed;
   final VoidCallback? onMenu;
   final ValueChanged<bool>? onFocus;
   final bool selected, autofocus,enlarge,enabled;
+  final double enlargeScale;
   final Color fill;
   final FocusNode? focusNode;
   @override
@@ -129,7 +137,7 @@ class _TvFocusTileState extends State<TvFocusTile> {
     },
     shortcuts: {const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),const SingleActivator(LogicalKeyboardKey.enter):const ActivateIntent(),if(widget.onMenu!=null)const SingleActivator(LogicalKeyboardKey.contextMenu):const _TvMenuIntent()},
     actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { _activate(); return null; }),if(widget.onMenu!=null)_TvMenuIntent:CallbackAction<_TvMenuIntent>(onInvoke:(_){if(widget.enabled)widget.onMenu?.call();return null;})},
-    child: GestureDetector(onTap: widget.enabled?_activate:null,onLongPress:widget.enabled?widget.onMenu:null, child: AnimatedScale(scale:focused&&widget.enlarge?1.025:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
+    child: GestureDetector(onTap: widget.enabled?_activate:null,onLongPress:widget.enabled?widget.onMenu:null, child: AnimatedScale(scale:focused&&widget.enlarge?widget.enlargeScale:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
       duration: FilmcaseLayout.motion(context,milliseconds:120),
       decoration: BoxDecoration(color: focused ? const Color(0xFF363118) : widget.selected ? const Color(0xFF2A2716) : widget.fill, borderRadius: BorderRadius.circular(12), border: Border.all(color: focused ? AppColors.primary : Colors.transparent, width: 4)),
       child: widget.child,
@@ -155,7 +163,11 @@ class _TvCatalogState extends State<TvCatalog> {
   bool numeric = false, shift = false, showFilters=false;
   int releaseYear=0;
   List<MediaTitle> featured=[];
+  List<MediaTitle> slides=[];
   int featuredIndex=0;
+  bool _heroFocused=false;
+  final heroPages=PageController();
+  Timer? heroTimer;
   double minRating = 0;
   Genre? genre;
   List<Genre> genres = [];
@@ -168,7 +180,7 @@ class _TvCatalogState extends State<TvCatalog> {
   @override
   void initState() { super.initState(); query = widget.initialQuery; if (!widget.search || query.trim().length >= 2) { keyboard = false; load(); } if (!home) loadGenres(); }
   @override
-  void dispose() { scroll.dispose(); resultFocus.dispose(); firstResultFocus.dispose(); queryFocus.dispose(); super.dispose(); }
+  void dispose() { heroTimer?.cancel(); heroPages.dispose(); scroll.dispose(); resultFocus.dispose(); firstResultFocus.dispose(); queryFocus.dispose(); super.dispose(); }
   Future<void> load({bool append = false}) async {
     if (append && (loading || more || next == null)) return;
     final gen = ++generation;
@@ -186,6 +198,9 @@ class _TvCatalogState extends State<TvCatalog> {
         final groups = feed.sections;
         sections = groups.map((s) => HomeSection(title: s.title, items: s.items.where(FamilyMode.allows).toList())).where((s) => s.items.isNotEmpty).toList();
         items = [...featured,...sections.expand((s) => s.items)];
+        final seenSlides=<String>{};
+        slides=[for(final t in items) if(t.slug!=null&&FamilyMode.allows(t)&&t.backdropUrl?.isNotEmpty==true&&seenSlides.add(t.slug!))t].take(5).toList();
+        if(slides.isEmpty)slides=featured.where((t)=>t.slug!=null).toList();
       } else {
         final page = PaginatedTitles.fromJson(decoded);
         final unique = <String,MediaTitle>{if (append) for (final t in items) (t.slug ?? t.displayTitle): t, for (final t in page.items.where(FamilyMode.allows)) (t.slug ?? t.displayTitle): t};
@@ -196,6 +211,7 @@ class _TvCatalogState extends State<TvCatalog> {
         next = (candidate == next && append) ? null : candidate;
       }
       setState(() { selected = append && selected != null ? selected : items.isEmpty ? null : items.first; loading = false; more = false; });
+      if (home) _restartHeroTimer();
       if (widget.search && !keyboard && !append) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) {if(visible.isNotEmpty) firstResultFocus.requestFocus(); else queryFocus.requestFocus();} });
     } catch (_) {
       if (mounted && gen == generation) setState(() { loading = false; more = false; error = 'دریافت اطلاعات ناموفق بود'; });
@@ -265,10 +281,70 @@ class _TvCatalogState extends State<TvCatalog> {
     child: Padding(padding: const EdgeInsets.all(4), child: FilmcasePosterCard(title: t, compact: true)),
   );
   bool homeMatches(MediaTitle t)=>FamilyMode.allows(t)&&(releaseYear==0||t.year==releaseYear);
-  Widget hero(double height, {bool autofocus = false}) {
-    final safe = featured.where(FamilyMode.allows).toList();
-    final t = safe.isEmpty ? null : safe[featuredIndex % safe.length];
-    if (t == null) return const SizedBox.shrink();
+  void _restartHeroTimer() {
+    heroTimer?.cancel();
+    heroTimer = null;
+    if (slides.length < 2) return;
+    if (mounted && MediaQuery.disableAnimationsOf(context)) return;
+    heroTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (!mounted || !heroPages.hasClients || heroPages.position.isScrollingNotifier.value || _heroFocused) return;
+      final next = (featuredIndex + 1) % slides.length;
+      heroPages.animateToPage(next, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    });
+  }
+  void _heroGo(int delta) {
+    if (slides.length < 2 || !heroPages.hasClients) return;
+    final next = (featuredIndex + delta + slides.length) % slides.length;
+    heroPages.animateToPage(next, duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
+    _restartHeroTimer();
+  }
+  Widget heroSlider(double height, {bool autofocus = false}) {
+    final safe = slides.where((t) => t.slug != null && FamilyMode.allows(t)).toList();
+    if (safe.isEmpty) return const SizedBox.shrink();
+    final index = featuredIndex.clamp(0, safe.length - 1);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (value) => _heroFocused = value,
+      child: SizedBox(
+        height: height,
+        child: Stack(fit: StackFit.expand, children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
+            child: PageView.builder(
+              controller: heroPages,
+              itemCount: safe.length,
+              onPageChanged: (i) { if (i != featuredIndex) setState(() => featuredIndex = i); },
+              itemBuilder: (context, i) => _heroSlide(safe[i], height, autofocus: autofocus && i == 0),
+            ),
+          ),
+          if (safe.length > 1)
+            Positioned(
+              left: 22,
+              bottom: 18,
+              child: Row(children: [
+                TvFocusTile(onPressed: () => _heroGo(-1), child: Container(width: 42, height: 42, decoration: const BoxDecoration(color: Color(0xAA0E0E0E), shape: BoxShape.circle), child: const Icon(Icons.chevron_right_rounded, color: Colors.white))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (var i = 0; i < safe.length; i++)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        width: i == index ? 20 : 7,
+                        height: 7,
+                        decoration: BoxDecoration(color: i == index ? AppColors.primary : Colors.white38, borderRadius: BorderRadius.circular(4)),
+                      ),
+                  ]),
+                ),
+                TvFocusTile(onPressed: () => _heroGo(1), child: Container(width: 42, height: 42, decoration: const BoxDecoration(color: Color(0xAA0E0E0E), shape: BoxShape.circle), child: const Icon(Icons.chevron_left_rounded, color: Colors.white))),
+              ]),
+            ),
+        ]),
+      ),
+    );
+  }
+  Widget _heroSlide(MediaTitle t, double height, {bool autofocus = false}) {
     final year = persianYearLabel(t.year);
     final meta = [
       if (t.rating != null) '★ ${t.rating!.toStringAsFixed(1)}',
@@ -276,85 +352,73 @@ class _TvCatalogState extends State<TvCatalog> {
       t.type == 'series' ? 'سریال' : 'فیلم',
       ...t.genres.take(2).map((g) => g.name),
     ].join('  •  ');
-    return SizedBox(
-      height: height,
-      child: Stack(fit: StackFit.expand, children: [
-        CachedNetworkImage(
-          imageUrl: (t.backdropUrl?.isNotEmpty == true ? t.backdropUrl : t.posterUrl) ?? '',
-          memCacheWidth: 1200,
-          maxWidthDiskCache: 1920,
-          fit: BoxFit.cover,
-          alignment: Alignment.center,
-          errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
-        ),
-        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xF2181818), Color(0xCC181818), Color(0x33181818)]))),
-        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x66000000), Colors.transparent, Color(0xFF181818)], stops: [0, .5, 1]))),
-        Align(
-          alignment: Alignment.centerRight,
-          child: FractionallySizedBox(
-            widthFactor: .56,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 28, 20),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(border: Border.all(color: AppColors.primary), borderRadius: BorderRadius.circular(7), color: const Color(0x66000000)),
-                  child: Text(t.type == 'series' ? 'سریال ویژه' : 'فیلم ویژه', style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w800)),
-                ),
-                const SizedBox(height: 10),
-                Text(t.displayTitle, style: TextStyle(fontSize: height < 230 ? 22 : 31, fontWeight: FontWeight.w900, height: 1.25), maxLines: 2, overflow: TextOverflow.ellipsis),
+    final compact = height < 360;
+    return Stack(fit: StackFit.expand, children: [
+      CachedNetworkImage(
+        imageUrl: (t.backdropUrl?.isNotEmpty == true ? t.backdropUrl : t.posterUrl) ?? '',
+        memCacheWidth: 1600,
+        maxWidthDiskCache: 1920,
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+        errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+      ),
+      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xF5181818), Color(0xD9181818), Color(0x33181818)], stops: [0, .52, 1]))),
+      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x99000000), Colors.transparent, Color(0xCC181818)], stops: [0, .35, 1]))),
+      Align(
+        alignment: Alignment.centerRight,
+        child: FractionallySizedBox(
+          widthFactor: .62,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 18, 30, 24),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(border: Border.all(color: AppColors.primary), borderRadius: BorderRadius.circular(7), color: const Color(0x66000000)),
+                child: Text(t.type == 'series' ? 'سریال ویژه' : 'فیلم ویژه', style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(height: 10),
+              Text(t.displayTitle, style: TextStyle(fontSize: compact ? 22 : 32, fontWeight: FontWeight.w900, height: 1.25, color: const Color(0xFFF4F4F6)), maxLines: 2, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 8),
+              Text(meta, style: const TextStyle(color: AppColors.primary, fontSize: 13.5, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (t.overview?.isNotEmpty == true) ...[
                 const SizedBox(height: 8),
-                Text(meta, style: const TextStyle(color: AppColors.primary, fontSize: 13.5, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
-                if (height >= 230) ...[
-                  const SizedBox(height: 8),
-                  Flexible(child: Text(t.overview ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFDDDDDD), fontSize: 13.5, height: 1.7))),
-                ],
-                const SizedBox(height: 14),
-                Wrap(spacing: 12, runSpacing: 8, children: [
-                  TvFocusTile(
-                    autofocus: autofocus,
-                    onPressed: () => open(t, play: true),
-                    child: Container(
-                      height: 46,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
-                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.play_arrow_rounded, color: AppColors.onPrimary, size: 24),
-                        SizedBox(width: 8),
-                        Text('مشاهده و دانلود', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
-                      ]),
-                    ),
+                Flexible(child: Text(t.overview!, maxLines: compact ? 2 : 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: const Color(0xFFDDDDDD), fontSize: compact ? 12.5 : 14, height: 1.7))),
+              ],
+              const SizedBox(height: 14),
+              Wrap(spacing: 12, runSpacing: 8, children: [
+                TvFocusTile(
+                  autofocus: autofocus,
+                  onPressed: () => open(t, play: true),
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.play_arrow_rounded, color: AppColors.onPrimary, size: 24),
+                      SizedBox(width: 8),
+                      Text('مشاهده و دانلود', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
+                    ]),
                   ),
-                  TvFocusTile(
-                    onPressed: () => open(t),
-                    child: Container(
-                      height: 46,
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      decoration: BoxDecoration(color: const Color(0xAA161616), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white24)),
-                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.info_outline, size: 20),
-                        SizedBox(width: 8),
-                        Text('جزئیات بیشتر', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                      ]),
-                    ),
+                ),
+                TvFocusTile(
+                  onPressed: () => open(t),
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(color: const Color(0xAA161616), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white24)),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.info_outline, size: 20),
+                      SizedBox(width: 8),
+                      Text('جزئیات بیشتر', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    ]),
                   ),
-                ]),
+                ),
               ]),
-            ),
-          ),
-        ),
-        if (safe.length > 1)
-          Positioned(
-            left: 16,
-            bottom: 12,
-            child: Row(children: [
-              TvFocusTile(onPressed: () => setState(() => featuredIndex = (featuredIndex - 1 + safe.length) % safe.length), child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.chevron_right))),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text('${toPersianDigits(featuredIndex % safe.length + 1)} / ${toPersianDigits(safe.length)}')),
-              TvFocusTile(onPressed: () => setState(() => featuredIndex = (featuredIndex + 1) % safe.length), child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.chevron_left))),
             ]),
           ),
-      ]),
-    );
+        ),
+      ),
+    ]);
   }
   Future<void> loadGenres() async {
     try {
@@ -442,6 +506,7 @@ class _TvCatalogState extends State<TvCatalog> {
     final columns = box.maxWidth < 680 ? 4 : box.maxWidth < 1050 ? 5 : box.maxWidth < 1550 ? 6 : 8;
     final cardWidth = ((box.maxWidth - 32 - (columns - 1) * 12) / columns).clamp(60.0, 260.0).toDouble();
     final cardHeight = cardWidth * 1.5 + 64;
+    final landWidth = ((box.maxWidth - 32 - 4 * 12) / 4.3).clamp(220.0, 360.0).toDouble();
     final homeItems=items.where(FamilyMode.allows).toList();
     final genreSections=homeGenreSections(homeItems.where(homeMatches));
     final years=homeItems.map((t)=>t.year).whereType<int>().toSet().toList()..sort((a,b)=>b.compareTo(a));
@@ -457,22 +522,102 @@ class _TvCatalogState extends State<TvCatalog> {
       if (loading) const LinearProgressIndicator(),
       if (error != null) Padding(padding:const EdgeInsets.all(8),child:TvFocusTile(onPressed:()=>load(),child:const Padding(padding:EdgeInsets.all(10),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.cloud_off_outlined),SizedBox(width:8),Text('دریافت اطلاعات ناموفق بود — تلاش مجدد')])))),
       Expanded(child: widget.search && keyboard ? const Center(child: Icon(Icons.search, color: Color(0xFF424242), size: 60)) : home ? ListView(controller: scroll, children: [
-        hero((box.maxHeight * .46).clamp(190.0, 480.0).toDouble(), autofocus: featured.isNotEmpty),
-        if(homeItems.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:6),child:Row(children:[
+        heroSlider((box.maxHeight * .58).clamp(300.0, 600.0).toDouble(), autofocus: slides.isNotEmpty),
+        if(homeItems.isNotEmpty)Padding(padding:const EdgeInsets.fromLTRB(16,12,16,6),child:Row(children:[
           const SizedBox(width:8),
           TvFocusTile(onPressed:()=>pickFilter('سال انتشار',{'0':'همه سال‌ها',for(final y in years)y.toString():toPersianDigits(persianYearLabel(y))},releaseYear.toString(),(v)=>setState(()=>releaseYear=int.tryParse(v)??0)),child:Padding(padding:const EdgeInsets.all(8),child:Text(releaseYear==0?'همه سال‌ها':toPersianDigits(persianYearLabel(releaseYear))))),
           if(releaseYear>0)TvFocusTile(onPressed:()=>setState((){releaseYear=0;}),child:const Padding(padding:EdgeInsets.all(8),child:Text('حذف فیلترها'))),
         ])),
         continueRail(),
         for (final section in homeSections) ...[
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(section.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-          SizedBox(height: cardHeight, child: ListView.separated(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), itemCount: section.items.where(FamilyMode.allows).length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => SizedBox(width: cardWidth, child: poster(section.items.where(FamilyMode.allows).elementAt(i), autofocus: featured.isEmpty && section == homeSections.first && i == 0)))),
+          _TvLandscapeRail(title: section.title, items: section.items.where(FamilyMode.allows).toList(), cardWidth: landWidth, onOpen: open, onMenu: quickMenu, autofocusFirst: slides.isEmpty && section == homeSections.first),
           if (section == homeSections.first) const FilmcaseHomeAd(tv: true),
         ],
+        const SizedBox(height: 24),
       ]) : GridView.builder(controller: scroll, padding: const EdgeInsets.all(16), gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: columns, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: cardWidth / cardHeight), itemCount: visible.length, itemBuilder: (_, i) => poster(visible[i], autofocus: i == 0 && !widget.search,focusNode:i==0?firstResultFocus:null))),
       if (widget.search && keyboard) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: keys()),
       if (!home && (!widget.search || !keyboard) && next != null) TextButton(focusNode: resultFocus, onPressed: more ? null : () => load(append: true), child: const Text('نمایش بیشتر')),
-      if (!loading && error==null && visible.isEmpty && (!widget.search || !keyboard) && (!home||sections.isEmpty)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
+            if (!loading && error==null && visible.isEmpty && (!widget.search || !keyboard) && (!home||sections.isEmpty)) const Padding(padding: EdgeInsets.all(12), child: Text('عنوانی یافت نشد')),
     ]);
   });
+}
+
+class _TvLandscapeRail extends StatefulWidget {
+  const _TvLandscapeRail({required this.title, required this.items, required this.cardWidth, required this.onOpen, required this.onMenu, this.autofocusFirst = false});
+  final String title;
+  final List<MediaTitle> items;
+  final double cardWidth;
+  final void Function(MediaTitle) onOpen;
+  final void Function(MediaTitle) onMenu;
+  final bool autofocusFirst;
+  @override
+  State<_TvLandscapeRail> createState() => _TvLandscapeRailState();
+}
+class _TvLandscapeRailState extends State<_TvLandscapeRail> {
+  MediaTitle? focused;
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    if (items.isEmpty) return const SizedBox.shrink();
+    final active = focused != null && items.contains(focused) ? focused! : items.first;
+    final compact = MediaQuery.sizeOf(context).height < 500;
+    final height = widget.cardWidth * 9 / 16;
+    final year = persianYearLabel(active.year);
+    final meta = [
+      if (year.isNotEmpty) year,
+      active.type == 'series' ? 'سریال' : 'فیلم',
+      if (active.rating != null) '★ ${active.rating!.toStringAsFixed(1)}',
+    ].join('  •  ');
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: EdgeInsets.fromLTRB(20, compact ? 8 : 14, 20, compact ? 2 : 6),
+        child: Text(widget.title, style: TextStyle(fontSize: compact ? 16 : 19, fontWeight: FontWeight.w800, color: const Color(0xFFF4F4F6))),
+      ),
+      SizedBox(
+        height: height + 20,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, i) {
+            final t = items[i];
+            return SizedBox(
+              width: widget.cardWidth,
+              child: TvFocusTile(
+                key: ValueKey('rail-${t.slug ?? t.id ?? t.displayTitle}'),
+                enlarge: true,
+                enlargeScale: 1.07,
+                autofocus: widget.autofocusFirst && i == 0,
+                onMenu: () => widget.onMenu(t),
+                onPressed: () => widget.onOpen(t),
+                onFocus: (value) { if (value && focused != t) setState(() => focused = t); },
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: CachedNetworkImage(
+                      imageUrl: (t.backdropUrl?.isNotEmpty == true ? t.backdropUrl : t.posterUrl) ?? '',
+                      memCacheWidth: 640,
+                      maxWidthDiskCache: 960,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF252525), child: Center(child: Icon(Icons.movie_outlined, color: Colors.white38))),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(20, compact ? 2 : 8, 20, compact ? 6 : 12),
+        child: Row(children: [
+          Expanded(child: Text(active.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 13 : 15, fontWeight: FontWeight.w700, color: const Color(0xFFF4F4F6)))),
+          if (meta.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 14), child: Text(meta, style: TextStyle(fontSize: compact ? 12 : 13, color: const Color(0xFFB8B8C2)))),
+        ]),
+      ),
+    ]);
+  }
 }

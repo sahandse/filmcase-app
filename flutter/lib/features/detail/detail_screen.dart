@@ -39,6 +39,8 @@ class _DetailScreenState extends State<DetailScreen> {
   int _section = 0;
   String _episodeVariant = '';
   bool _batchBusy=false;
+  final _tvScroll=ScrollController();
+  bool _tvRelatedFocused=false;
   final _episodesAnchor=GlobalKey();
   bool _saved = false;
   bool _resumeHandled=false;
@@ -399,6 +401,20 @@ class _DetailScreenState extends State<DetailScreen> {
       if(t.updatedAt!=null)'آخرین بروزرسانی: '+_dateLabel(t.updatedAt!),
     ];
   }
+  KeyEventResult _tvScrollKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (_tvRelatedFocused || !_tvScroll.hasClients) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final step = MediaQuery.sizeOf(context).height < 540 ? 96.0 : 140.0;
+    final delta = key == LogicalKeyboardKey.arrowDown ? step : (key == LogicalKeyboardKey.arrowUp ? -step : 0.0);
+    if (delta == 0) return KeyEventResult.ignored;
+    final position = _tvScroll.position;
+    final target = (position.pixels + delta).clamp(position.minScrollExtent, position.maxScrollExtent).toDouble();
+    if ((target - position.pixels).abs() < 1) return KeyEventResult.ignored;
+    _tvScroll.animateTo(target, duration: const Duration(milliseconds: 160), curve: Curves.easeOut);
+    return KeyEventResult.handled;
+  }
+
   Widget _tvDetail(MediaTitle t) {
     final playable = t.streams.where(_tvPlayable).toList();
     final hasEpisodes = t.seasons.any((s) => s.episodes.any((e) => e.streams.any(_tvPlayable)));
@@ -409,65 +425,99 @@ class _DetailScreenState extends State<DetailScreen> {
     final update = (_metadata['update_label'] ?? _metadata['last_episode_label'] ?? '').toString();
     final director = _roleNames(_metadata['director'] ?? omdb['Director'], roles['director']);
     final boxOffice = formatBoxOffice(t.boxOffice);
+    const mainText = Color(0xFFF4F4F6);
+    const secondaryText = Color(0xFFB8B8C2);
     return TvShell(location: '/home', handleBack: false, child: Scaffold(
       backgroundColor: const Color(0xFF181818),
       body: Stack(fit: StackFit.expand, children: [
         CachedNetworkImage(imageUrl: t.backdropUrl ?? t.posterUrl ?? '', memCacheWidth: 1440, maxWidthDiskCache: 1920, fit: BoxFit.cover, alignment: Alignment.centerLeft, errorWidget: (_, __, ___) => const SizedBox.shrink()),
-        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xEF101114), Color(0x99101114), Color(0x22101114)]))),
-        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x22000000), Colors.transparent, Color(0xFF181818)], stops: [0, .35, .95]))),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xF7101114), Color(0xE6101114), Color(0xA8101114), Color(0x59101114)], stops: [0, .52, .82, 1]))),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x73000000), Color(0x33101114), Color(0xE6101114), Color(0xFF181818)], stops: [0, .24, .86, 1]))),
         LayoutBuilder(builder: (context, constraints) {
           final compact = constraints.maxHeight < 540;
           final font = compact ? 14.0 : 17.0;
-          return SingleChildScrollView(padding: EdgeInsets.fromLTRB(32, compact ? 20 : 42, 30, 24), child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: (constraints.maxHeight - (compact ? 44 : 66)).clamp(0.0, double.infinity).toDouble()),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .62, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if(t.logoUrl!=null) Padding(padding:const EdgeInsets.only(bottom:8),child:CachedNetworkImage(imageUrl:t.logoUrl!,height:compact?46:68,memCacheWidth:480,fit:BoxFit.contain,errorWidget:(_,__,___)=>const SizedBox.shrink())),
-                Text(t.originalTitle?.isNotEmpty == true ? t.originalTitle! : t.displayTitle, style: TextStyle(fontSize: compact ? 27 : 36, fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
-                if (t.originalTitle != null && t.originalTitle != t.displayTitle) Text(t.displayTitle, style: TextStyle(fontSize: font, color: Colors.white70)),
-                const SizedBox(height: 14),
-                Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  if (t.rating != null) ...[
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)), child: Text(t.imdbRating!=null?'IMDb':'★', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
-                    Text(t.rating.toString() + '/10', style: TextStyle(fontSize: font + 2, fontWeight: FontWeight.bold)),
-                  ],
-                  if (t.year != null) _tvPill(t.year.toString()),
-                  if (t.ageRating?.isNotEmpty == true) _tvPill(t.ageRating!),
-                ]),
-                const SizedBox(height: 14),
-                if (t.genres.isNotEmpty) Wrap(spacing: 14, runSpacing: 6, children: [const Text('ژانر:'), for (final g in t.genres.take(5)) Text(g.name)]),
-                const SizedBox(height: 12),
-                if (t.overview?.isNotEmpty == true) Text(t.overview!, maxLines: compact ? 3 : 5, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: font, height: 1.7)),
-              ]))),
-              const SizedBox(height: 18),
-              if(cast.isNotEmpty)...[
-                const Text('بازیگران',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
-                const SizedBox(height:8),
-                Wrap(spacing:16,runSpacing:10,children:[for(final person in cast.take(compact?4:6))SizedBox(width:90,child:Column(mainAxisSize:MainAxisSize.min,children:[
-                  ClipOval(child:SizedBox(width:compact?44:60,height:compact?44:60,child:person.imageUrl==null?const ColoredBox(color:Color(0xFF303030),child:Icon(Icons.person_outline)):CachedNetworkImage(imageUrl:person.imageUrl!,memCacheWidth:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:Color(0xFF303030),child:Icon(Icons.person_outline))))),
-                  const SizedBox(height:5),Text(person.name,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:12)),
-                ]))]),
-                const SizedBox(height:12),
-              ],
-              if (countries.isNotEmpty) _tvInfo(Icons.flag_outlined, 'کشور', countries.take(3).toList()),
-              if (director.isNotEmpty) _tvInfo(Icons.movie_filter_outlined, 'کارگردان', [director]),
-              if (boxOffice != null) _tvInfo(Icons.payments_outlined, 'فروش گیشه', [boxOffice]),
-              if (t.awards?.trim().isNotEmpty == true) _tvInfo(Icons.emoji_events_outlined, 'جوایز', [t.awards!.trim()]),
-              if (update.isNotEmpty) _tvInfo(Icons.update, 'بروزرسانی', [update]),
-              for(final fact in _releaseFacts(t))Padding(padding:const EdgeInsets.only(top:6),child:Text(fact,style:const TextStyle(color:Colors.white70))),
-              const SizedBox(height: 18),
-              Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, color: AppColors.onPrimary, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.onPrimary))]))),
-                if (playable.isEmpty && !hasEpisodes) const Text('لینک پخش در دسترس نیست'),
-                if(!FamilyMode.enabled.value) TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: SizedBox(width: 52, height: 50, child: Icon(_saved ? Icons.bookmark : Icons.bookmark_border))),
-                if (t.runtime != null) _tvPill(t.runtime.toString() + ' دقیقه'),
-                if (playable.any((s) => _hasVariant(s, 'sub')) || t.seasons.any((s) => s.episodes.any((e) => e.streams.any((v) => _hasVariant(v, 'sub'))))) _tvPill('CC • زیرنویس'),
-                if (t.hasVariant('dub')) _tvPill('دوبله فارسی'),
-                TvFocusTile(onPressed: () => context.pop(), child: const SizedBox(width: 52, height: 50, child: Icon(Icons.arrow_back))),
-              ]),
-              _relatedRail(_relatedTitles(t),tv:true),
-            ]),
-          ));
+          final infoWidth = (constraints.maxWidth * .66).clamp(420.0, 980.0).toDouble();
+          return Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onKeyEvent: _tvScrollKey,
+            child: Scrollbar(
+              controller: _tvScroll,
+              thumbVisibility: true,
+              interactive: false,
+              thickness: 4,
+              radius: const Radius.circular(2),
+              child: SingleChildScrollView(
+                controller: _tvScroll,
+                padding: EdgeInsets.fromLTRB(32, compact ? 20 : 42, 30, 28),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: (constraints.maxHeight - (compact ? 48 : 70)).clamp(0.0, double.infinity).toDouble()),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Align(alignment: Alignment.centerRight, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: infoWidth), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (t.logoUrl != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: CachedNetworkImage(imageUrl: t.logoUrl!, height: compact ? 46 : 68, memCacheWidth: 480, fit: BoxFit.contain, errorWidget: (_, __, ___) => const SizedBox.shrink())),
+                      Text(t.originalTitle?.isNotEmpty == true ? t.originalTitle! : t.displayTitle, style: TextStyle(fontSize: compact ? 27 : 36, fontWeight: FontWeight.w800, color: mainText), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      if (t.originalTitle != null && t.originalTitle != t.displayTitle) Text(t.displayTitle, style: TextStyle(fontSize: font, color: secondaryText)),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 12, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        if (t.rating != null) ...[
+                          Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)), child: Text(t.imdbRating != null ? 'IMDb' : '★', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900))),
+                          Text(t.rating.toString() + '/10', style: TextStyle(fontSize: font + 2, fontWeight: FontWeight.bold, color: mainText)),
+                        ],
+                        if (t.year != null) _tvPill(t.year.toString()),
+                        if (t.ageRating?.isNotEmpty == true) _tvPill(t.ageRating!),
+                      ]),
+                      if (t.genres.isNotEmpty) Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          const Text('ژانر:', style: TextStyle(color: secondaryText)),
+                          for (final g in t.genres.take(6)) Text(g.name, style: TextStyle(fontSize: font, fontWeight: FontWeight.w600, color: mainText)),
+                        ]),
+                      ),
+                      if (t.overview?.isNotEmpty == true) Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(t.overview!, style: TextStyle(fontSize: font, height: 1.75, color: mainText)),
+                      ),
+                    ]))),
+                    const SizedBox(height: 18),
+                    Align(alignment: Alignment.centerRight, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: infoWidth), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      if (cast.isNotEmpty) ...[
+                        const Text('بازیگران', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: mainText)),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 16, runSpacing: 10, children: [for (final person in cast.take(compact ? 4 : 6)) SizedBox(width: 90, child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          ClipOval(child: SizedBox(width: compact ? 44 : 60, height: compact ? 44 : 60, child: person.imageUrl == null ? const ColoredBox(color: Color(0xFF303030), child: Icon(Icons.person_outline)) : CachedNetworkImage(imageUrl: person.imageUrl!, memCacheWidth: 144, fit: BoxFit.cover, errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF303030), child: Icon(Icons.person_outline))))),
+                          const SizedBox(height: 5),
+                          Text(person.name, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: mainText)),
+                        ]))]),
+                        const SizedBox(height: 12),
+                      ],
+                      if (countries.isNotEmpty) _tvInfo(Icons.flag_outlined, 'کشور', countries.take(3).toList()),
+                      if (director.isNotEmpty) _tvInfo(Icons.movie_filter_outlined, 'کارگردان', [director]),
+                      if (boxOffice != null) _tvInfo(Icons.payments_outlined, 'فروش گیشه', [boxOffice]),
+                      if (t.awards?.trim().isNotEmpty == true) _tvInfo(Icons.emoji_events_outlined, 'جوایز', [t.awards!.trim()]),
+                      if (update.isNotEmpty) _tvInfo(Icons.update, 'بروزرسانی', [update]),
+                      for (final fact in _releaseFacts(t)) Padding(padding: const EdgeInsets.only(top: 6), child: Text(fact, style: const TextStyle(color: secondaryText))),
+                      const SizedBox(height: 18),
+                      Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        if (playable.isNotEmpty || hasEpisodes) TvFocusTile(autofocus: true, onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } }, child: Container(width: 230, height: 50, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)), child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.play_arrow, color: AppColors.onPrimary, size: 28), SizedBox(width: 10), Text('تماشای آنلاین', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.onPrimary))]))),
+                        if (playable.isEmpty && !hasEpisodes) const Text('لینک پخش در دسترس نیست'),
+                        if (!FamilyMode.enabled.value) TvFocusTile(onPressed: _toggleSaved, selected: _saved, child: SizedBox(width: 52, height: 50, child: Icon(_saved ? Icons.bookmark : Icons.bookmark_border))),
+                        if (t.runtime != null) _tvPill(t.runtime.toString() + ' دقیقه'),
+                        if (playable.any((s) => _hasVariant(s, 'sub')) || t.seasons.any((s) => s.episodes.any((e) => e.streams.any((v) => _hasVariant(v, 'sub'))))) _tvPill('CC • زیرنویس'),
+                        if (t.hasVariant('dub')) _tvPill('دوبله فارسی'),
+                        TvFocusTile(onPressed: () => context.pop(), child: const SizedBox(width: 52, height: 50, child: Icon(Icons.arrow_back))),
+                      ]),
+                      Focus(
+                        canRequestFocus: false,
+                        skipTraversal: true,
+                        onFocusChange: (value) => _tvRelatedFocused = value,
+                        child: _relatedRail(_relatedTitles(t), tv: true),
+                      ),
+                    ]))),
+                  ]),
+                ),
+              ),
+            ),
+          );
         }),
       ]),
     ));
@@ -475,12 +525,12 @@ class _DetailScreenState extends State<DetailScreen> {
 
   bool _tvPlayable(Map<String, dynamic> s) => (s['url']?.toString() ?? '').isNotEmpty && s['playable'] != false && s['access_mode'] != 'paid';
 
-  Widget _tvPill(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: const Color(0xDD303030), borderRadius: BorderRadius.circular(20)), child: Text(value));
+  Widget _tvPill(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: const Color(0xDD222222), borderRadius: BorderRadius.circular(20)), child: Text(value, style: const TextStyle(color: Color(0xFFF4F4F6))));
 
   Widget _tvInfo(IconData icon, String label, List<String> values) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
     Icon(icon, color: AppColors.primary, size: 22),
     const SizedBox(width: 10),
-    SizedBox(width: 78, child: Text(label)),
+    SizedBox(width: 78, child: Text(label, style: const TextStyle(color: Color(0xFFB8B8C2)))),
     Expanded(child: Wrap(spacing: 8, runSpacing: 6, children: values.map(_tvPill).toList())),
   ]));
 
@@ -765,5 +815,11 @@ class _DetailScreenState extends State<DetailScreen> {
       if(!FamilyMode.enabled.value&&streams.any(_downloadable))IconButton(tooltip:'دانلود قسمت',icon:const Icon(Icons.download_outlined),onPressed:streams.any(_downloadable)?()=>_startDownload(t,streams:streams,episodeLabel:label):null),
       IconButton.filled(style:IconButton.styleFrom(backgroundColor:AppColors.softPrimary,foregroundColor:AppColors.primary),tooltip:'پخش قسمت',icon:const Icon(Icons.play_arrow),onPressed:streams.any(_tvPlayable)?()=>_startPlay(t,streams:streams,episodeKey:key,episodeLabel:label):null),
     ]))));
+  }
+
+  @override
+  void dispose() {
+    _tvScroll.dispose();
+    super.dispose();
   }
 }

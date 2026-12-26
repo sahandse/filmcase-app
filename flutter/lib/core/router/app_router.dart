@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../features/auth/auth_screen.dart';
 import '../../features/device_link/device_link_screen.dart';
 import '../../features/tv/tv_catalog.dart';
+import '../../features/tv/tv_discover.dart';
 import '../../features/tv/tv_auth_screen.dart';
 import '../../features/family/family_screen.dart';
 import '../family/family_mode.dart';
@@ -47,6 +48,9 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/movies', name: NavRoutes.movies, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('movie'), type: 'movie') : const BrowseScreen(type: 'movie')),
     GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('series'), type: 'series') : const BrowseScreen(type: 'series')),
     GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => TvDevice.active ? TvCatalog(key: ValueKey(state.uri.queryParameters['q']), search: true, initialQuery: state.uri.queryParameters['q'] ?? '') : SearchScreen(key: ValueKey(state.uri.queryParameters['q']), initialQuery: state.uri.queryParameters['q'])),
+    GoRoute(path: '/genres', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'genre') : const HomeScreen()),
+    GoRoute(path: '/countries', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'country') : const HomeScreen()),
+    GoRoute(path: '/actors', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'actor') : const HomeScreen()),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
       ],
