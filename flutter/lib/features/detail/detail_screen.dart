@@ -230,6 +230,23 @@ class _DetailScreenState extends State<DetailScreen> {
     List<Map<String, dynamic>>? streams,
     String? episodeLabel,
   }) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('دانلود'),
+        content: const Text('دانلود داخل برنامه یا با تندرو؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'app'), child: const Text('دانلود داخل برنامه')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'tondro'), child: const Text('دانلود با تندرو (پیشنهادی)')),
+        ],
+      ),
+    );
+    if (choice == 'tondro') {
+      if (!mounted) return;
+      await openReleaseLink(context, 'https://cafebazaar.ir/app/?id=ir.tondro.app');
+      return;
+    }
+    if (choice != 'app') return;
     final sourceStreams = streams ?? t.streams;
     if (FamilyMode.enabled.value || TvDevice.active) return;
     final hasAnyDownloadable = sourceStreams.any((s) {
