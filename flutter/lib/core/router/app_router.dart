@@ -93,7 +93,7 @@ class _MainNavigation extends StatelessWidget {
   const _MainNavigation({required this.location, required this.child});
   final String location;
   final Widget child;
-  static const paths = ['/home', '/movies', '/series', '/reels', '/profile'];
+  static const paths = ['/home', '/movies', '/series', '/search', '/reels'];
   @override
   Widget build(BuildContext context) {
     final kids = FamilyMode.enabled.value;
@@ -113,8 +113,8 @@ class _MainNavigation extends StatelessWidget {
             const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'خانه'),
             const NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie_rounded), label: 'فیلم‌ها'),
             const NavigationDestination(icon: Icon(Icons.tv_outlined), selectedIcon: Icon(Icons.tv_rounded), label: 'سریال‌ها'),
+            const NavigationDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: 'جستجو'),
             const NavigationDestination(icon: Icon(Icons.slow_motion_video_outlined), selectedIcon: Icon(Icons.slow_motion_video_rounded), label: 'ریلز'),
-            if (!kids) const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'حساب'),
           ],
         ),
       ),

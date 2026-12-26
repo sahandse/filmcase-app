@@ -108,6 +108,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(leading:Icon(Icons.family_restroom,color:accent),title:const Text('کنترل والدین'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/family')),
           const Divider(),
           ListTile(leading:Icon(Icons.history,color:accent),title:const Text('تاریخچه تماشا'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/history')),
+          const Divider(),
+          ListTile(leading:Icon(Icons.bookmark_outline,color:accent),title:const Text('لیست تماشا'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/watchlist')),
+          const Divider(),
+          ListTile(leading:Icon(Icons.video_library_outlined,color:accent),title:const Text('کتابخانه شخصی'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/library')),
+          const Divider(),
+          ListTile(leading:Icon(Icons.person_outline_rounded,color:accent),title:const Text('حساب کاربری'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/profile')),
           if(!tv)...[const Divider(),ListTile(leading:Icon(Icons.download_outlined,color:accent),title:const Text('مدیریت دانلودها'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.go('/downloads'))],
         ])),
         if(!tv)...[
