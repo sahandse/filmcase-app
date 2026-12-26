@@ -40,7 +40,7 @@ class TvShell extends StatelessWidget {
         if (!didPop && handleBack && location != '/home') context.go('/home');
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: const Color(0xFF181818),
         body: SafeArea(child: Row(children: [
           SizedBox(width: compact ? 70 : 88, child: LayoutBuilder(builder: (context, bounds) {
             final total = kids ? 8 : 10;
@@ -332,7 +332,7 @@ class _TvCatalogState extends State<TvCatalog> {
         maxWidthDiskCache: 1920,
         fit: BoxFit.cover,
         alignment: Alignment.center,
-        errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+        errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF222222)),
       ),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xF5181818), Color(0xD9181818), Color(0x22181818)], stops: [0, .52, 1]))),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x99000000), Colors.transparent, Color(0xCC181818)], stops: [0, .35, 1]))),
@@ -439,7 +439,7 @@ class _TvCatalogState extends State<TvCatalog> {
         maxWidthDiskCache: 1920,
         fit: BoxFit.cover,
         alignment: Alignment.center,
-        errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+        errorWidget: (_, __, ___) => const ColoredBox(color: Color(0xFF222222)),
       ),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft, colors: [Color(0xF5181818), Color(0xD9181818), Color(0x33181818)], stops: [0, .52, 1]))),
       const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x99000000), Colors.transparent, Color(0xCC181818)], stops: [0, .35, 1]))),
