@@ -104,16 +104,31 @@ class AuthRepository {
     return user;
   }
 
-  /// Saves the birthdate on the account (ISO yyyy-MM-dd), or clears it.
-  Future<void> saveBirthdate(String? isoDate) async {
-    final resp = await _api.postRaw('/auth/profile', body: {'birthdate': isoDate});
+  /// Saves the account profile (name and/or birthdate).
+  Future<AuthUser> updateProfile({String? name, String? birthdate, bool clearBirthdate = false}) async {
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name;
+    if (clearBirthdate) {
+      body['birthdate'] = null;
+    } else if (birthdate != null) {
+      body['birthdate'] = birthdate;
+    }
+    final resp = await _api.postRaw('/auth/profile', body: body);
     if (!resp.isSuccessful) {
-      throw Exception(resp.errorMessage ?? 'ذخیره تاریخ تولد ناموفق بود');
+      throw Exception(resp.errorMessage ?? 'ذخیره پروفایل ناموفق بود');
     }
     final decoded = jsonDecode(resp.rawBody);
     final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
     final data = map['data'] is Map ? Map<String, dynamic>.from(map['data'] as Map) : map;
     if (data.isNotEmpty) await _storage.writeUserJson(jsonEncode(data));
+    final userRaw = data['user'] ?? data;
+    if (userRaw is Map) return AuthUser.fromJson(Map<String, dynamic>.from(userRaw));
+    return AuthUser(id: 0, name: name ?? '', email: '');
+  }
+
+  /// Saves the birthdate on the account (ISO yyyy-MM-dd), or clears it.
+  Future<void> saveBirthdate(String? isoDate) async {
+    await updateProfile(birthdate: isoDate);
   }
 
   Future<void> logout() async {

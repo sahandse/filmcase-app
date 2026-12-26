@@ -41,7 +41,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final token = await storage.readToken();
     final prefs = sl<SharedPreferences>();
     final downloads = sl<DownloadRepository>();
-    if(!TvDevice.active) await downloads.loadPersistedAndSync();
+    if (!TvDevice.active) await downloads.loadPersistedAndSync();
     final raw = storage.readUserJson();
     String? name;
     String? email;
@@ -68,6 +68,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
     });
   }
 
+  Future<void> _editName() async {
+    final controller = TextEditingController(text: _name ?? '');
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('ویرایش نام'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(labelText: 'نام نمایشی'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: const Text('ذخیره')),
+        ],
+      ),
+    );
+    if (result == null || result.trim().isEmpty) return;
+    try {
+      final user = await sl<AuthRepository>().updateProfile(name: result.trim());
+      if (!mounted) return;
+      setState(() => _name = user.name.isNotEmpty ? user.name : result.trim());
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام ذخیره شد')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+    }
+  }
+
   Future<void> _pickBirthdate() async {
     final now = DateTime.now();
     final current = DateTime.tryParse(_birthdate ?? '') ?? DateTime(now.year - 20, now.month, now.day);
@@ -83,7 +113,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         '${picked.month.toString().padLeft(2, '0')}-'
         '${picked.day.toString().padLeft(2, '0')}';
     try {
-      // The server needs this date before it allows ads for adults.
       await sl<AuthRepository>().saveBirthdate(iso);
       if (!mounted) return;
       setState(() => _birthdate = iso);
@@ -95,82 +124,237 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _logout() async {
-    final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('خروج از حساب؟'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('خروج'))]));
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('خروج از حساب؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('انصراف')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('خروج')),
+        ],
+      ),
+    );
     if (confirm != true) return;
     await sl<AuthRepository>().logout();
     if (!mounted) return;
     await _load();
   }
 
+  String _birthLabel() {
+    if (_birthdate == null || _birthdate!.isEmpty) return 'ثبت نشده';
+    final date = DateTime.tryParse(_birthdate!);
+    if (date == null) return _birthdate!;
+    final now = DateTime.now();
+    int age = now.year - date.year;
+    if (now.month < date.month || (now.month == date.month && now.day < date.day)) age--;
+    return '$age سال · ${_birthdate!}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final screen = Scaffold(
       appBar: TvDevice.active ? null : AppBar(title: const Text('پروفایل')),
-      body: _loading ? const FilmcaseLoading() : RefreshIndicator(onRefresh: _load, child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding:const EdgeInsets.all(20),
-            decoration:BoxDecoration(color:AppColors.surface,borderRadius:BorderRadius.circular(22),border:Border.all(color:AppColors.border)),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              Row(children:[
-                CircleAvatar(radius:30,backgroundColor:AppColors.softPrimary,child:const Icon(Icons.person,color:AppColors.primary,size:32)),
-                const SizedBox(width:14),
-                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Text(_loggedIn?(_name??'کاربر فیلم کیس'):'کاربر مهمان',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:19)),
-                  const SizedBox(height:4),
-                  Text(_loggedIn?(_email??'حساب کاربری'):'برای همگام‌سازی وارد حساب شوید',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AppColors.muted,fontSize:12)),
-                ])),
-              ]),
-              if(!_loggedIn)...[const SizedBox(height:18),ElevatedButton.icon(onPressed:() async {await context.push('/auth');if(mounted)await _load();},icon:const Icon(Icons.login),label:const Text('ورود / ثبت‌نام'))],
-              if(_loggedIn)...[
-                const SizedBox(height:14),
-                Row(children:[
-                  Expanded(child:OutlinedButton.icon(onPressed:_pickBirthdate,icon:const Icon(Icons.cake_outlined,size:18),label:Text(_birthdate==null?'تاریخ تولد':'تاریخ تولد ثبت شد',style:const TextStyle(fontSize:12)))),
-                  const SizedBox(width:8),
-                  Expanded(child:OutlinedButton.icon(onPressed:()async{await context.push('/sync');if(mounted)await _load();},icon:const Icon(Icons.cloud_sync_outlined,size:18),label:const Text('همگام‌سازی',style:TextStyle(fontSize:12)))),
-                ]),
-              ],
-            ]),
-          ),
-          const SizedBox(height:16),
-          Row(children:[
-            Expanded(child:_stat(Icons.bookmark_outline,'لیست تماشا',_savedCount,'/watchlist')),
-            if(!TvDevice.active)...[const SizedBox(width:10),Expanded(child:_stat(Icons.download_done,'دانلود کامل',_downloadCount,'/downloads'))],
-          ]),
-          const SizedBox(height:24),
-          if(_loggedIn&&!TvDevice.active)...[
-            Card(child:ListTile(contentPadding:const EdgeInsets.all(14),leading:const Icon(Icons.tv,color:AppColors.primary,size:32),title:const Text('اتصال به تلویزیون',style:TextStyle(fontWeight:FontWeight.bold)),subtitle:const Text('ورود آسان با کد شش‌رقمی'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/device-link'))),
-            const SizedBox(height:20),
-          ],
-          const Padding(padding:EdgeInsets.only(bottom:10),child:Text('کتابخانه و حساب',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16))),
-          Card(child:Column(children:[
-            _menu(Icons.calendar_month,'تقویم انتشار سریال‌ها','/calendar'),
-            _menu(Icons.update,'مرکز بروزرسانی محتوا','/updates'),
-            _menu(Icons.video_library_outlined,'کتابخانه شخصی','/library'),
-            _menu(Icons.history,'تاریخچه و ادامه تماشا','/history'),
-            const Divider(),
-            _menu(Icons.bookmark_outline,'لیست تماشا','/watchlist'),
-
-          ])),
-          const SizedBox(height:20),
-          const Padding(padding:EdgeInsets.only(bottom:10),child:Text('تنظیمات و خانواده',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16))),
-          Card(child:Column(children:[
-            _menu(Icons.settings_outlined,'تنظیمات','/settings'),
-            const Divider(),
-            _menu(Icons.family_restroom,'کنترل والدین','/family'),
-          ])),
-          if(_loggedIn)...[
-            const SizedBox(height:24),
-            OutlinedButton.icon(onPressed:_logout,icon:const Icon(Icons.logout,color:Colors.redAccent),label:const Text('خروج از حساب')),
-          ],
+      body: _loading
+          ? const FilmcaseLoading()
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(16),
+                children: [
+                  _headerCard(),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(child: _stat(Icons.bookmark_outline, 'لیست تماشا', _savedCount, '/watchlist')),
+                      if (!TvDevice.active) ...[
+                        const SizedBox(width: 10),
+                        Expanded(child: _stat(Icons.download_done, 'دانلود کامل', _downloadCount, '/downloads')),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  if (_loggedIn && !TvDevice.active) ...[
+                    Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(14),
+                        leading: const Icon(Icons.tv, color: AppColors.primary, size: 32),
+                        title: const Text('اتصال به تلویزیون', style: TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: const Text('ورود آسان با کد شش‌رقمی'),
+                        trailing: const Icon(Icons.chevron_left),
+                        onTap: () => context.push('/device-link'),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('کتابخانه و حساب', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                  Card(
+                    child: Column(
+                      children: [
+                        _menu(Icons.calendar_month, 'تقویم انتشار سریال‌ها', '/calendar'),
+                        _menu(Icons.update, 'مرکز بروزرسانی محتوا', '/updates'),
+                        _menu(Icons.video_library_outlined, 'کتابخانه شخصی', '/library'),
+                        _menu(Icons.history, 'تاریخچه و ادامه تماشا', '/history'),
+                        const Divider(),
+                        _menu(Icons.bookmark_outline, 'لیست تماشا', '/watchlist'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('تنظیمات و خانواده', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                  Card(
+                    child: Column(
+                      children: [
+                        _menu(Icons.settings_outlined, 'تنظیمات', '/settings'),
+                        const Divider(),
+                        _menu(Icons.family_restroom, 'کنترل والدین', '/family'),
+                      ],
+                    ),
+                  ),
+                  if (_loggedIn) ...[
                     const SizedBox(height: 24),
-        ],
-      )),
+                    OutlinedButton.icon(
+                      onPressed: _logout,
+                      icon: const Icon(Icons.logout, color: Colors.redAccent),
+                      label: const Text('خروج از حساب'),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
     );
     return screen;
   }
-  Widget _stat(IconData icon,String label,int value,String route)=>Card(child:InkWell(borderRadius:BorderRadius.circular(18),onTap:()async{await context.push(route);if(mounted)await _load();},child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[Icon(icon,color:TvDevice.active?Colors.white:AppColors.primary),const SizedBox(height:6),Text(value.toString(),style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:AppColors.muted,fontSize:12))]))));
-  Widget _menu(IconData icon,String title,String route){Future<void> open()async{await context.push(route);if(mounted)await _load();}final tile=ListTile(leading:Icon(icon,color:TvDevice.active?Colors.white70:AppColors.primary),title:Text(title),trailing:const Icon(Icons.chevron_left,color:AppColors.muted),onTap:TvDevice.active?null:open);return TvDevice.active?TvFocusTile(onPressed:open,child:tile):tile;}
+
+  Widget _headerCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 34,
+                backgroundColor: AppColors.softPrimary,
+                child: Text(
+                  (_name?.isNotEmpty == true ? _name![0] : 'ک').toUpperCase(),
+                  style: const TextStyle(color: AppColors.primary, fontSize: 26, fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _loggedIn ? (_name ?? 'کاربر فیلم کیس') : 'کاربر مهمان',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _loggedIn ? (_email ?? 'حساب کاربری') : 'برای همگام‌سازی وارد حساب شوید',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                    ),
+                    if (_loggedIn) ...[
+                      const SizedBox(height: 8),
+                      Text('تاریخ تولد: ${_birthLabel()}', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                    ],
+                  ],
+                ),
+              ),
+              if (_loggedIn)
+                IconButton(
+                  tooltip: 'ویرایش نام',
+                  onPressed: _editName,
+                  icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+                ),
+            ],
+          ),
+          if (!_loggedIn) ...[
+            const SizedBox(height: 18),
+            ElevatedButton.icon(
+              onPressed: () async {
+                await context.push('/auth');
+                if (mounted) await _load();
+              },
+              icon: const Icon(Icons.login),
+              label: const Text('ورود / ثبت‌نام'),
+            ),
+          ],
+          if (_loggedIn) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickBirthdate,
+                    icon: const Icon(Icons.cake_outlined, size: 18),
+                    label: Text(_birthdate == null ? 'ثبت تاریخ تولد' : 'ویرایش تاریخ تولد', style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      await context.push('/sync');
+                      if (mounted) await _load();
+                    },
+                    icon: const Icon(Icons.cloud_sync_outlined, size: 18),
+                    label: const Text('همگام‌سازی', style: TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(IconData icon, String label, int value, String route) => Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () async {
+            await context.push(route);
+            if (mounted) await _load();
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                Icon(icon, color: TvDevice.active ? Colors.white : AppColors.primary),
+                const SizedBox(height: 6),
+                Text(value.toString(), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+                Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Widget _menu(IconData icon, String title, String route) {
+    Future<void> open() async {
+      await context.push(route);
+      if (mounted) await _load();
+    }
+
+    final tile = ListTile(
+      leading: Icon(icon, color: TvDevice.active ? Colors.white70 : AppColors.primary),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_left, color: AppColors.muted),
+      onTap: TvDevice.active ? null : open,
+    );
+    return TvDevice.active ? TvFocusTile(onPressed: open, child: tile) : tile;
+  }
 }
