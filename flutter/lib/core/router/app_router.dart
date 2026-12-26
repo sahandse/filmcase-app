@@ -55,6 +55,8 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/actors', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'actor') : const HomeScreen()),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
+    GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
+    GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryScreen()),
       ],
     ),
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkScreen()),
@@ -62,10 +64,8 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/request-title', builder: (_, __) => const TitleRequestScreen()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
-    GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
     GoRoute(path: '/updates', builder: (_, __) => const ContentUpdatesScreen()),
-    GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryScreen()),
     GoRoute(path: '/calendar', builder: (_, __) => const ReleaseCalendarScreen()),
     GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, state) => ImdbHubScreen(initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
     GoRoute(path: '/sync', name: NavRoutes.sync, builder: (_, __) => const SyncScreen()),
@@ -91,7 +91,7 @@ class _MainNavigation extends StatelessWidget {
   const _MainNavigation({required this.location, required this.child});
   final String location;
   final Widget child;
-  static const paths = ['/home', '/movies', '/series', '/search', '/watchlist'];
+  static const paths = ['/home', '/movies', '/series', '/library', '/profile'];
   @override
   Widget build(BuildContext context) {
     final kids = FamilyMode.enabled.value;
@@ -111,8 +111,8 @@ class _MainNavigation extends StatelessWidget {
             const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'خانه'),
             const NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie_rounded), label: 'فیلم‌ها'),
             const NavigationDestination(icon: Icon(Icons.tv_outlined), selectedIcon: Icon(Icons.tv_rounded), label: 'سریال‌ها'),
-            const NavigationDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: 'جستجو'),
-            if (!kids) const NavigationDestination(icon: Icon(Icons.favorite_border_rounded), selectedIcon: Icon(Icons.favorite_rounded), label: 'علاقه‌مندی‌ها'),
+            const NavigationDestination(icon: Icon(Icons.video_library_outlined), selectedIcon: Icon(Icons.video_library_rounded), label: 'کتابخانه'),
+            if (!kids) const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'حساب'),
           ],
         ),
       ),

@@ -169,7 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       )),
     );
-    return TvDevice.active ? TvShell(location: '/profile', child: screen) : screen;
+    return screen;
   }
   Widget _stat(IconData icon,String label,int value,String route)=>Card(child:InkWell(borderRadius:BorderRadius.circular(18),onTap:()async{await context.push(route);if(mounted)await _load();},child:Padding(padding:const EdgeInsets.all(14),child:Column(children:[Icon(icon,color:TvDevice.active?Colors.white:AppColors.primary),const SizedBox(height:6),Text(value.toString(),style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold)),Text(label,style:const TextStyle(color:AppColors.muted,fontSize:12))]))));
   Widget _menu(IconData icon,String title,String route){Future<void> open()async{await context.push(route);if(mounted)await _load();}final tile=ListTile(leading:Icon(icon,color:TvDevice.active?Colors.white70:AppColors.primary),title:Text(title),trailing:const Icon(Icons.chevron_left,color:AppColors.muted),onTap:TvDevice.active?null:open);return TvDevice.active?TvFocusTile(onPressed:open,child:tile):tile;}
