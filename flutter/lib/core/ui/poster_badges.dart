@@ -75,6 +75,15 @@ class PosterBadges extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (title.genres.isNotEmpty) Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Wrap(
+                    alignment: WrapAlignment.start,
+                    spacing: 3,
+                    runSpacing: 2,
+                    children: [_badge(title.genres.first.name, Colors.white, dense: dense)],
+                  ),
+                ),
                 if (dub || sub) Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Wrap(
