@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
@@ -705,6 +706,10 @@ class _DetailScreenState extends State<DetailScreen> {
               Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
             ],
           ]),
+          if (t.trailerUrl?.trim().isNotEmpty == true)...[
+            const SizedBox(height:12),
+            SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>_playTeaser(t),icon:const Icon(Icons.play_circle_outline,color:AppColors.primary),label:const Text('پخش تیزر'))),
+          ],
           if(!FamilyMode.enabled.value)...[
             const SizedBox(height:12),
             SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>_shareTitle(t),icon:const Icon(Icons.share,color:AppColors.primary),label:const Text('اشتراک‌گذاری عنوان'))),
@@ -777,6 +782,33 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (_) {
       if(!mounted)return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('اشتراک‌گذاری در این دستگاه در دسترس نیست')));
+    }
+  }
+
+  Future<void> _playTeaser(MediaTitle t) async {
+    final url = (t.trailerUrl ?? '').trim();
+    if (url.isEmpty) return;
+    final isDirect = RegExp(r'\.(mp4|m3u8|webm|mov)(\?|$)', caseSensitive: false).hasMatch(url);
+    if (isDirect) {
+      final query = Uri(queryParameters: {
+        'url': url,
+        'title': '${t.displayTitle} — تیزر',
+        'slug': t.slug ?? '',
+        'mediaKey': 'trailer:${t.slug}',
+        if (t.posterUrl != null) 'poster': t.posterUrl!,
+      }).query;
+      await context.push('/player?$query');
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('امکان پخش تیزر وجود ندارد')));
+        }
+      }
     }
   }
 

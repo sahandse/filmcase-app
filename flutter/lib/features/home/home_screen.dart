@@ -394,7 +394,7 @@ class _BannerRowState extends State<_BannerRow> {
           onPageChanged: (i) => setState(() => _index = i),
           itemBuilder: (context, i) {
             final t = items[i];
-            final image = t.backdropUrl?.isNotEmpty == true ? t.backdropUrl : t.posterUrl;
+            final image = t.posterUrl?.isNotEmpty == true ? t.posterUrl : t.backdropUrl;
             final canOpen = t.slug != null && t.slug!.isNotEmpty && FamilyMode.allows(t);
             final year = persianYearLabel(t.year);
             return Stack(
