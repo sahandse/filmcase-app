@@ -400,14 +400,19 @@ class _BannerRowState extends State<_BannerRow> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                CachedNetworkImage(
-                  imageUrl: image ?? '',
-                  memCacheWidth: 1600,
-                  maxWidthDiskCache: 1920,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                  placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
-                  errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+                ClipRect(
+                  child: Transform.scale(
+                    scale: 0.88,
+                    child: CachedNetworkImage(
+                      imageUrl: image ?? '',
+                      memCacheWidth: 1600,
+                      maxWidthDiskCache: 1920,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                      placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
+                      errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+                    ),
+                  ),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
