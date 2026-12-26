@@ -123,6 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(leading:const Icon(Icons.support_agent),title:const Text('پشتیبانی و تیکت'),subtitle:const Text('ارسال پیام و پیگیری پاسخ'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/support')),
             if(validReleaseLink(_config?.supportUrl)!=null)_link('صفحه پشتیبانی در سایت',Icons.open_in_new,_config?.supportUrl),
             ListTile(leading:const Icon(Icons.movie_filter_outlined,color:accent),title:const Text('درخواست فیلم و سریال'),subtitle:const Text('به ما بگویید چه عنوانی اضافه شود'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/request-title')),
+            ListTile(leading:const Icon(Icons.groups_outlined,color:accent),title:const Text('بازیگران و هنرمندان'),subtitle:const Text('فهرست بازیگران و آثارشان'),trailing:const Icon(Icons.chevron_left),onTap:()=>context.push('/actors')),
             if(validReleaseLink(_config?.requestUrl)!=null)_link('درخواست در سایت',Icons.open_in_new,_config?.requestUrl),
             _link('گزارش مشکل',Icons.report_outlined,_config?.reportUrl),
             _link('حریم خصوصی',Icons.privacy_tip_outlined,_config?.privacyUrl),

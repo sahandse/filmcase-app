@@ -6,6 +6,7 @@ import '../../features/auth/auth_screen.dart';
 import '../../features/device_link/device_link_screen.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/support/request_screen.dart';
+import '../../features/actors/actors_screen.dart';
 import '../../features/reels/reels_screen.dart';
 import '../../features/tv/tv_catalog.dart';
 import '../../features/tv/tv_discover.dart';
@@ -59,6 +60,8 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryScreen()),
     GoRoute(path: '/reels', builder: (_, __) => const ReelsScreen()),
+    GoRoute(path: '/actors', builder: (_, __) => const ActorsScreen()),
+    GoRoute(path: '/actors/:name', builder: (_, state) => ActorTitlesScreen(actorName: Uri.decodeComponent(state.pathParameters['name'] ?? ''))),
       ],
     ),
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkScreen()),
