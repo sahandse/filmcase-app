@@ -16,6 +16,7 @@ import '../../core/api/api_constants.dart';
 import '../../core/family/family_mode.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
+import '../../core/models/title_comment.dart';
 import '../../core/theme/app_theme.dart';
 import '../downloads/download_repository.dart';
 import '../downloads/tondro_launcher.dart';
@@ -49,6 +50,10 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _resumeHandled=false;
   bool _loading = true;
   String? _error;
+  final _commentName = TextEditingController();
+  final _commentBody = TextEditingController();
+  int? _commentRating;
+  bool _commentBusy = false;
 
   @override
   void initState() {
@@ -712,7 +717,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final qualities = allStreams.map((s)=>(s['quality_label']??s['quality']??'').toString()).where((s)=>s.isNotEmpty).toSet().join(' / ');
     final related=_relatedTitles(t);
     final shownEpisodes = season?.episodes.where((e)=>_episodeVariant.isEmpty||e.streams.any((s)=>_hasVariant(s,_episodeVariant))).toList()??[];
-    final tabs = <int,String>{0:'معرفی و عوامل',1:'پخش و دانلود',if(related.isNotEmpty)2:'عناوین مشابه'};
+    final tabs = <int,String>{0:'معرفی و عوامل',1:'پخش و دانلود',if(related.isNotEmpty)2:'عناوین مشابه',if(!FamilyMode.enabled.value)3:'نظرات'};
     return Scaffold(
       body: ListView(padding:EdgeInsets.zero,children:[
         SizedBox(height:(MediaQuery.sizeOf(context).height*.47).clamp(280.0,430.0).toDouble(),child:Stack(fit:StackFit.expand,children:[
@@ -775,7 +780,7 @@ class _DetailScreenState extends State<DetailScreen> {
           ])),
           const SizedBox(height:20),
           Container(padding:const EdgeInsets.all(4),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(17)),child:Row(children:[
-            for(final tab in tabs.entries) Expanded(child:InkWell(borderRadius:BorderRadius.circular(13),onTap:()=>setState(()=>_section=tab.key),child:Container(padding:const EdgeInsets.symmetric(vertical:13,horizontal:3),decoration:BoxDecoration(color:_section==tab.key?AppColors.primary:Colors.transparent,borderRadius:BorderRadius.circular(13)),child:Text(tab.value,textAlign:TextAlign.center,maxLines:2,style:TextStyle(fontSize:12,fontWeight:FontWeight.bold,color:_section==tab.key?Colors.black:AppColors.muted))))),
+            for(final tab in tabs.entries) Expanded(child:InkWell(borderRadius:BorderRadius.circular(13),onTap:(){setState(()=>_section=tab.key);if(tab.key==3)_reloadComments();},child:Container(padding:const EdgeInsets.symmetric(vertical:13,horizontal:3),decoration:BoxDecoration(color:_section==tab.key?AppColors.primary:Colors.transparent,borderRadius:BorderRadius.circular(13)),child:Text(tab.value,textAlign:TextAlign.center,maxLines:2,style:TextStyle(fontSize:12,fontWeight:FontWeight.bold,color:_section==tab.key?Colors.black:AppColors.muted))))),
           ])),
           if(_section==0)...[
             if(t.overview?.isNotEmpty==true)...[
@@ -811,10 +816,122 @@ class _DetailScreenState extends State<DetailScreen> {
             const SizedBox(height:16),
             _relatedRail(related,tv:false),
           ],
+          if(_section==3 && !FamilyMode.enabled.value)...[
+            const SizedBox(height:16),
+            _commentsSection(t),
+          ],
         ])),
       ]),
     );
   }
+  Future<void> _reloadComments() async {
+    final slug = _title?.slug ?? widget.slug;
+    if (slug == null || slug.isEmpty || TvDevice.active) return;
+    try {
+      final resp = await sl<ApiClient>().getRaw('/titles/${Uri.encodeComponent(slug)}/comments');
+      if (!resp.isSuccessful || !mounted) return;
+      final decoded = _decode(resp.rawBody);
+      if (decoded is! Map) return;
+      final data = decoded['data'] is List ? decoded['data'] : const [];
+      final summary = decoded['summary'] is Map ? Map<String, dynamic>.from(decoded['summary'] as Map) : null;
+      setState(() {
+        _metadata = {..._metadata, 'comments': data, if (summary != null) 'comments_summary': summary};
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _submitComment(MediaTitle t) async {
+    if (_commentBusy || FamilyMode.enabled.value || TvDevice.active) return;
+    final slug = t.slug ?? widget.slug;
+    if (slug == null || slug.isEmpty) return;
+    final name = _commentName.text.trim();
+    final body = _commentBody.text.trim();
+    if (name.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام خود را کامل‌تر بنویسید')));
+      return;
+    }
+    if (body.length < 3) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('متن نظر را کامل‌تر بنویسید')));
+      return;
+    }
+    setState(() => _commentBusy = true);
+    try {
+      final resp = await sl<ApiClient>().postRaw('/titles/${Uri.encodeComponent(slug)}/comments', body: {
+        'author_name': name,
+        'rating': _commentRating,
+        'body': body,
+      });
+      if (!mounted) return;
+      if (resp.isSuccessful) {
+        _commentBody.clear();
+        _commentRating = null;
+        FocusScope.of(context).unfocus();
+        await _reloadComments();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نظر شما ثبت شد')));
+      } else {
+        String error = resp.errorMessage ?? 'ثبت نظر ناموفق بود';
+        final decoded = _decode(resp.rawBody);
+        if (decoded is Map && decoded['message'] != null) error = decoded['message'].toString();
+        if (decoded is Map && decoded['errors'] is Map) {
+          final first = (decoded['errors'] as Map).values.first;
+          if (first is List && first.isNotEmpty) error = first.first.toString();
+        }
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ثبت نظر ناموفق بود')));
+    } finally {
+      if (mounted) setState(() => _commentBusy = false);
+    }
+  }
+
+  Widget _commentsSection(MediaTitle t) {
+    final comments = MediaComment.parse(_metadata['comments']);
+    final summary = _metadata['comments_summary'] is Map ? Map<String, dynamic>.from(_metadata['comments_summary'] as Map) : const <String, dynamic>{};
+    final avg = summary['rating_avg'];
+    final ratingCount = catalogueInt(summary['rating_count']) ?? 0;
+    final count = catalogueInt(summary['count']) ?? comments.length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Expanded(child: Text('نظرات کاربران', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+        if (avg != null && ratingCount > 0) Text('★ ${toPersianDigits(avg.toString())} از ۱۰ (${toPersianDigits(ratingCount)} رأی)', style: const TextStyle(color: AppColors.rating, fontWeight: FontWeight.bold, fontSize: 12)),
+      ]),
+      const SizedBox(height: 10),
+      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('ثبت نظر و امتیاز', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        TextField(controller: _commentName, enabled: !_commentBusy, maxLength: 80, decoration: const InputDecoration(labelText: 'نام شما', counterText: '')),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<int?>(
+          key: ValueKey<int?>(_commentRating),
+          initialValue: _commentRating,
+          decoration: const InputDecoration(labelText: 'امتیاز شما (اختیاری)'),
+          items: [const DropdownMenuItem<int?>(value: null, child: Text('بدون امتیاز')), for (int r = 10; r >= 1; r--) DropdownMenuItem<int?>(value: r, child: Text('${toPersianDigits(r)} از ۱۰'))],
+          onChanged: _commentBusy ? null : (v) => setState(() => _commentRating = v),
+        ),
+        const SizedBox(height: 10),
+        TextField(controller: _commentBody, enabled: !_commentBusy, minLines: 3, maxLines: 6, maxLength: 2000, decoration: const InputDecoration(labelText: 'متن نظر', alignLabelWithHint: true, counterText: '')),
+        const SizedBox(height: 6),
+        FilledButton.icon(onPressed: _commentBusy ? null : () => _submitComment(t), icon: const Icon(Icons.send_outlined, size: 18), label: Text(_commentBusy ? 'در حال ارسال…' : 'ثبت نظر')),
+      ]))),
+      const SizedBox(height: 16),
+      if (comments.isEmpty)
+        const Text('هنوز نظری ثبت نشده است. اولین نفر باشید که دیدگاه خود را می‌نویسد.', style: TextStyle(color: AppColors.muted, height: 1.7))
+      else
+        for (final comment in comments) Padding(padding: const EdgeInsets.only(bottom: 10), child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(comment.authorName, style: const TextStyle(fontWeight: FontWeight.bold))),
+            if (comment.rating != null) Text('★ ${toPersianDigits(comment.rating!)}/۱۰', style: const TextStyle(color: AppColors.rating, fontWeight: FontWeight.bold, fontSize: 12)),
+          ]),
+          if (comment.createdAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(persianDateLabel(comment.createdAt!), style: const TextStyle(color: AppColors.muted, fontSize: 11))),
+          const SizedBox(height: 6),
+          Text(comment.body, style: const TextStyle(height: 1.7)),
+        ]))))),
+      if (count > comments.length) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${toPersianDigits(count)} نظر ثبت شده است.', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
+    ]);
+  }
+
   Future<void> _shareTitle(MediaTitle title) async {
     if(TvDevice.active||FamilyMode.enabled.value)return;
     final text=[
@@ -938,6 +1055,8 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void dispose() {
     _tvScroll.dispose();
+    _commentName.dispose();
+    _commentBody.dispose();
     super.dispose();
   }
 }

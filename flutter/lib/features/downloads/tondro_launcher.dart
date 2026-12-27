@@ -6,16 +6,24 @@ import 'package:url_launcher/url_launcher.dart';
 const String tondroPackage = 'ir.tondro.app';
 const String tondroInstallUrl = 'https://cafebazaar.ir/app/?id=ir.tondro.app';
 
+/// Full Android action names. android_intent_plus keeps unknown short names
+/// unchanged, so `action_send` would be sent as-is and never match Tondro.
+const String tondroViewAction = 'android.intent.action.VIEW';
+const String tondroSendAction = 'android.intent.action.SEND';
+const String tondroExtraText = 'android.intent.extra.TEXT';
+
 enum TondroOpenResult { opened, notInstalled, failed }
 
 /// Opens the movie file link in the Tondro download manager when it is
-/// installed. Returns [TondroOpenResult.notInstalled] so the caller can offer
-/// the install link, and [TondroOpenResult.failed] for other launch errors.
+/// installed. Tondro accepts shared text (ACTION_SEND) and may also accept
+/// direct links (ACTION_VIEW). Returns [TondroOpenResult.notInstalled] so the
+/// caller can offer the install link, and [TondroOpenResult.failed] for other
+/// launch errors.
 Future<TondroOpenResult> openInTondro(String url) async {
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     try {
       final view = AndroidIntent(
-        action: 'action_view',
+        action: tondroViewAction,
         data: url,
         package: tondroPackage,
         flags: const <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
@@ -25,10 +33,10 @@ Future<TondroOpenResult> openInTondro(String url) async {
         return TondroOpenResult.opened;
       }
       final share = AndroidIntent(
-        action: 'action_send',
+        action: tondroSendAction,
         type: 'text/plain',
         package: tondroPackage,
-        arguments: <String, dynamic>{'android.intent.extra.TEXT': url},
+        arguments: <String, dynamic>{tondroExtraText: url},
         flags: const <int>[Flag.FLAG_ACTIVITY_NEW_TASK],
       );
       if (await share.canResolveActivity() == true) {
