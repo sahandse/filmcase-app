@@ -156,6 +156,8 @@ class _ActorsScreenState extends State<ActorsScreen> {
                         );
                       },
                     ),
+        ),
+      ]),
     );
   }
 }
