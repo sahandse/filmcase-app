@@ -97,10 +97,11 @@ class _MainNavigation extends StatelessWidget {
   final String location;
   final Widget child;
   static const paths = ['/home', '/movies', '/series', '/search', '/reels'];
+  static const profilePaths = ['/home', '/movies', '/series', '/search', '/reels', '/profile'];
   @override
   Widget build(BuildContext context) {
     final kids = FamilyMode.enabled.value;
-    final tabs = kids ? paths.take(3).toList() : paths;
+    final tabs = kids ? paths.take(3).toList() : profilePaths;
     final index = tabs.indexOf(location);
     return PopScope(
       canPop: location == '/home',
@@ -112,13 +113,20 @@ class _MainNavigation extends StatelessWidget {
         bottomNavigationBar: NavigationBar(
           selectedIndex: index < 0 ? 0 : index,
           onDestinationSelected: (i) => context.go(tabs[i]),
-          destinations: [
-            const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'خانه'),
-            const NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie_rounded), label: 'فیلم‌ها'),
-            const NavigationDestination(icon: Icon(Icons.tv_outlined), selectedIcon: Icon(Icons.tv_rounded), label: 'سریال‌ها'),
-            const NavigationDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: 'جستجو'),
-            const NavigationDestination(icon: Icon(Icons.slow_motion_video_outlined), selectedIcon: Icon(Icons.slow_motion_video_rounded), label: 'ریلز'),
-          ],
+          destinations: kids
+              ? const [
+                  NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'خانه'),
+                  NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie_rounded), label: 'فیلم‌ها'),
+                  NavigationDestination(icon: Icon(Icons.tv_outlined), selectedIcon: Icon(Icons.tv_rounded), label: 'سریال‌ها'),
+                ]
+              : const [
+                  NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'خانه'),
+                  NavigationDestination(icon: Icon(Icons.movie_outlined), selectedIcon: Icon(Icons.movie_rounded), label: 'فیلم‌ها'),
+                  NavigationDestination(icon: Icon(Icons.tv_outlined), selectedIcon: Icon(Icons.tv_rounded), label: 'سریال‌ها'),
+                  NavigationDestination(icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.search_rounded), label: 'جستجو'),
+                  NavigationDestination(icon: Icon(Icons.slow_motion_video_outlined), selectedIcon: Icon(Icons.slow_motion_video_rounded), label: 'ریلز'),
+                  NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person_rounded), label: 'پروفایل'),
+                ],
         ),
       ),
     );

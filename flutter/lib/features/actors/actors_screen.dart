@@ -9,6 +9,7 @@ import '../../core/api/api_client.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/filmcase_ui.dart';
 
 class ActorsScreen extends StatefulWidget {
   const ActorsScreen({super.key});
@@ -23,6 +24,8 @@ class _ActorsScreenState extends State<ActorsScreen> {
   bool _loading = true;
   bool _failed = false;
   Set<String> _followed = {};
+  final _search = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
@@ -72,21 +75,46 @@ class _ActorsScreenState extends State<ActorsScreen> {
   }
 
   @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> get _visible => _actors.where((a) {
+    final name = (a['name'] ?? '').toString();
+    return _query.trim().isEmpty || name.toLowerCase().contains(_query.trim().toLowerCase());
+  }).toList();
+
+  @override
   Widget build(BuildContext context) {
+    final visible = _visible;
     return Scaffold(
       appBar: AppBar(title: const Text('بازیگران')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: TextField(
+            controller: _search,
+            onChanged: (v) => setState(() => _query = v),
+            decoration: const InputDecoration(
+              hintText: 'جستجوی بازیگر',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        Expanded(child: _loading
+          ? const FilmcaseLoading()
           : _failed
-              ? Center(child: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('تلاش مجدد')))
-              : _actors.isEmpty
-                  ? const Center(child: Text('بازیگری یافت نشد'))
+              ? FilmcaseRetry(onRetry: _load)
+              : visible.isEmpty
+                  ? const FilmcaseEmpty(icon: Icons.person_search_outlined, title: 'بازیگری یافت نشد')
                   : GridView.builder(
                       padding: const EdgeInsets.all(16),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.78, crossAxisSpacing: 12, mainAxisSpacing: 12),
-                      itemCount: _actors.length,
+                      itemCount: visible.length,
                       itemBuilder: (context, i) {
-                        final a = _actors[i];
+                        final a = visible[i];
                         final name = (a['name'] ?? '').toString();
                         final photo = (a['photo_url'] ?? '').toString();
                         final count = a['title_count'] ?? 0;
@@ -180,11 +208,11 @@ class _ActorTitlesScreenState extends State<ActorTitlesScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.actorName)),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const FilmcaseLoading()
           : _failed
-              ? Center(child: TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('تلاش مجدد')))
+              ? FilmcaseRetry(onRetry: _load)
               : _titles.isEmpty
-                  ? const Center(child: Text('عنوانی یافت نشد'))
+                  ? const FilmcaseEmpty(icon: Icons.movie_outlined, title: 'عنوانی یافت نشد')
                   : GridView.builder(
                       padding: const EdgeInsets.all(16),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.54, crossAxisSpacing: 12, mainAxisSpacing: 18),

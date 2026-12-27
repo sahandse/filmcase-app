@@ -30,6 +30,11 @@ class PosterBadges extends StatelessWidget {
   Widget build(BuildContext context) {
     final rating = title.imdbRating ?? title.rating;
     final hasRating = rating != null && rating.isFinite && rating > 0 && rating <= 10;
+    final hasTrailer = (title.trailerUrl ?? '').trim().isNotEmpty;
+    final hasHd = title.streams.any((s) {
+      final q = (s['quality_label'] ?? s['quality'] ?? '').toString().toLowerCase();
+      return q.contains('hd') || q.contains('1080') || q.contains('720') || q.contains('4k') || q.contains('uhd');
+    });
     final isSeries = title.type == 'series' || title.seasons.isNotEmpty;
     final typeLabel = isSeries ? 'سریال' : (title.type == 'movie' ? 'فیلم' : null);
     final dub = title.hasVariant('dub'), sub = title.hasVariant('sub');
@@ -75,6 +80,18 @@ class PosterBadges extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (hasHd || hasTrailer) Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Wrap(
+                    alignment: WrapAlignment.start,
+                    spacing: 3,
+                    runSpacing: 2,
+                    children: [
+                      if (hasHd) _badge('HD', const Color(0xFFD6ECFF), dense: dense),
+                      if (hasTrailer) _badge('تریلر', AppColors.primary, dense: dense),
+                    ],
+                  ),
+                ),
                 if (title.genres.isNotEmpty) Padding(
                   padding: const EdgeInsets.only(top: 3),
                   child: Wrap(

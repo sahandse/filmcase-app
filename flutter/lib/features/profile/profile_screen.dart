@@ -195,6 +195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _menu(Icons.update, 'مرکز بروزرسانی محتوا', '/updates'),
                         _menu(Icons.video_library_outlined, 'کتابخانه شخصی', '/library'),
                         _menu(Icons.history, 'تاریخچه و ادامه تماشا', '/history'),
+                        _menu(Icons.sync, 'همگام‌سازی بین دستگاه‌ها', '/sync'),
                         const Divider(),
                         _menu(Icons.bookmark_outline, 'لیست تماشا', '/watchlist'),
                       ],

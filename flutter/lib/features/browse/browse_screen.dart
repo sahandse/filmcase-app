@@ -33,7 +33,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   List<MediaTitle> _items = [];
   List<Genre> _genres = [];
   Genre? _genre;
-  String _audio = '', _sort = 'updated', _country = '';
+  String _audio = '', _sort = 'updated', _country = '', _language = '';
   Set<String> _saved = {};
   Future<void> _readSaved() async {final prefs=sl<SharedPreferences>();if(mounted)setState(()=>_saved=(prefs.getStringList('filmcase_saved_titles')??[]).toSet());}
   Future<void> _bookmark(MediaTitle title) async {
@@ -174,6 +174,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
       _audio = '';
       _sort = '';
       _country = '';
+      _language = '';
       _minRating = 0;
       _minYear=0;
       _search.clear();
@@ -183,7 +184,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   }
 
   List<MediaTitle> get _visible {
-    final items = _items.where((t) => FamilyMode.allows(t) && (_country.isEmpty || t.countries.contains(_country)) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)&&(_minYear==0||(t.year??0)>=_minYear)&&(_audio.isEmpty||t.hasVariant(_audio))).toList();
+    final items = _items.where((t) => FamilyMode.allows(t) && (_country.isEmpty || t.countries.contains(_country)) && (_language.isEmpty || t.languages.contains(_language)) && (_minRating == 0 || (t.rating ?? 0) >= _minRating)&&(_minYear==0||(t.year??0)>=_minYear)&&(_audio.isEmpty||t.hasVariant(_audio))).toList();
     if(_sort=='updated')return catalogueUpdatedFirst(items);
     if (_sort == 'year') items.sort((a,b) => (b.year ?? 0).compareTo(a.year ?? 0));
     if (_sort == 'title') items.sort((a,b) => a.displayTitle.compareTo(b.displayTitle));
@@ -345,6 +346,10 @@ class _BrowseScreenState extends State<BrowseScreen> {
         if(countries.isNotEmpty) _chips([
           ChoiceChip(label:const Text('همه کشورها'),selected:_country.isEmpty,onSelected:(_)=>setState(()=>_country='')),
           for(final country in countries) ChoiceChip(label:Text(country),selected:_country==country,onSelected:(_)=>setState(()=>_country=country)),
+        ]),
+        if (_items.where(FamilyMode.allows).expand((t)=>t.languages).toSet().isNotEmpty) _chips([
+          ChoiceChip(label:const Text('همه زبان‌ها'),selected:_language.isEmpty,onSelected:(_)=>setState(()=>_language='')),
+          for(final lang in _items.where(FamilyMode.allows).expand((t)=>t.languages).toSet().toList()..sort()) ChoiceChip(label:Text(lang),selected:_language==lang,onSelected:(_)=>setState(()=>_language=lang)),
         ]),
         ],
         if (!_loading) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [

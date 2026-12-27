@@ -189,7 +189,7 @@ class _TvCatalogState extends State<TvCatalog> {
     setState(() { loading = !append; more = append; error = null; if (!append) { next = null; items = []; } });
     try {
       final api = sl<ApiClient>();
-      final response = home ? await api.getRaw('/home') : append ? await api.getRaw(next!) : await api.getRaw('/titles', queryParams: {if (widget.type.isNotEmpty) 'type': widget.type, if (query.trim().isNotEmpty) 'q': query.trim(), if (query.trim().isNotEmpty) 'search': query.trim(), 'sort': sort, if (genre != null) 'genre': genre!.slug ?? genre!.id.toString(), if (variant.isNotEmpty) 'variant': variant});
+      final response = home ? await api.getRaw('/home', queryParams: const {'platform': 'tv'}) : append ? await api.getRaw(next!) : await api.getRaw('/titles', queryParams: {if (widget.type.isNotEmpty) 'type': widget.type, if (query.trim().isNotEmpty) 'q': query.trim(), if (query.trim().isNotEmpty) 'search': query.trim(), 'sort': sort, if (genre != null) 'genre': genre!.slug ?? genre!.id.toString(), if (variant.isNotEmpty) 'variant': variant});
       if (!response.isSuccessful) throw StateError('request');
       final decoded = jsonDecode(response.rawBody);
       if (!mounted || gen != generation) return;
@@ -475,7 +475,7 @@ class _TvCatalogState extends State<TvCatalog> {
                     child: const Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.play_arrow_rounded, color: AppColors.onPrimary, size: 24),
                       SizedBox(width: 8),
-                      Text('مشاهده و دانلود', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text('مشاهده و پخش', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
                     ]),
                   ),
                 ),

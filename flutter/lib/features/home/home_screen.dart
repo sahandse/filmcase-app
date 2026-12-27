@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api/api_constants.dart';
 import '../../core/api/api_client.dart';
@@ -74,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     _loadSiteGenres();
     try {
-      final resp = await _api.getRaw(ApiConstants.endpointHome);
+      final resp = await _api.getRaw(ApiConstants.endpointHome, queryParams: const {'platform': 'app'});
       if (!mounted) return;
       if (!resp.isSuccessful) {
         setState(() {
@@ -146,6 +147,10 @@ class _HomeScreenState extends State<HomeScreen> {
       if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
     }
     final top = ranked.values.toList()..sort((a, b) => b.rating!.compareTo(a.rating!));
+    final heroBanners = (feed?.heroBanners ?? const <HomeHeroBanner>[])
+        .where((b) => (b.imageUrl ?? '').trim().isNotEmpty)
+        .toList();
+    final hasSlider = heroBanners.isNotEmpty || banners.isNotEmpty;
     final screenSize = MediaQuery.sizeOf(context);
     final isWide = screenSize.width >= 720;
     final heroHeight = isWide
@@ -160,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverAppBar(
               pinned: true,
               backgroundColor: AppColors.background,
-              expandedHeight: banners.isEmpty ? 56 : heroHeight,
+              expandedHeight: !hasSlider ? 56 : heroHeight,
               title: Row(children: [
                 Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30, fit: BoxFit.contain),
                 const SizedBox(width: 8),
@@ -171,9 +176,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(icon: const Icon(Icons.person_outline), tooltip: 'پروفایل', onPressed: () => context.push('/profile')),
                 IconButton(icon: const Icon(Icons.refresh), tooltip: 'به‌روزرسانی', onPressed: _load),
               ],
-              flexibleSpace: banners.isEmpty
+              flexibleSpace: !hasSlider
                   ? null
-                  : FlexibleSpaceBar(collapseMode: CollapseMode.pin, background: _BannerRow(items: banners)),
+                  : FlexibleSpaceBar(
+                      collapseMode: CollapseMode.pin,
+                      background: heroBanners.isNotEmpty
+                          ? _HeroBannerRow(items: heroBanners)
+                          : _BannerRow(items: banners),
+                    ),
             ),
             SliverToBoxAdapter(
               child: SizedBox(
@@ -225,6 +235,27 @@ class _HomeScreenState extends State<HomeScreen> {
                         icon: const Icon(Icons.clear),
                       ),
                   ]),
+                ),
+              ),
+            if (_siteGenres.isNotEmpty)
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 44,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _siteGenres.take(10).length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final g = _siteGenres[i];
+                      return ActionChip(
+                        label: Text(g.name),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => GenreArchiveScreen(genre: g, year: _year, variant: _variant),
+                        )),
+                      );
+                    },
+                  ),
                 ),
               ),
             if (FamilyMode.enabled.value)
@@ -400,19 +431,30 @@ class _BannerRowState extends State<_BannerRow> {
             return Stack(
               fit: StackFit.expand,
               children: [
-                ClipRect(
-                  child: Transform.scale(
-                    scale: 0.88,
-                    child: CachedNetworkImage(
+                ColoredBox(
+                  color: AppColors.background,
+                  child: Stack(fit: StackFit.expand, children: [
+                    CachedNetworkImage(
+                      imageUrl: image ?? '',
+                      memCacheWidth: 640,
+                      maxWidthDiskCache: 720,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                      color: Colors.black54,
+                      colorBlendMode: BlendMode.darken,
+                      placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
+                      errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+                    ),
+                    CachedNetworkImage(
                       imageUrl: image ?? '',
                       memCacheWidth: 1600,
                       maxWidthDiskCache: 1920,
-                      fit: BoxFit.cover,
+                      fit: BoxFit.contain,
                       alignment: Alignment.center,
                       placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
                       errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
                     ),
-                  ),
+                  ]),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
@@ -569,6 +611,152 @@ class _BannerRowState extends State<_BannerRow> {
             ),
           ),
         ],
+        Positioned(
+          bottom: 14,
+          left: 0,
+          right: 0,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(
+              items.length,
+              (i) => AnimatedContainer(
+                duration: FilmcaseLayout.motion(context, milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _index ? 22 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: i == _index ? AppColors.primary : Colors.white38,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroBannerRow extends StatefulWidget {
+  const _HeroBannerRow({required this.items});
+  final List<HomeHeroBanner> items;
+  @override
+  State<_HeroBannerRow> createState() => _HeroBannerRowState();
+}
+
+class _HeroBannerRowState extends State<_HeroBannerRow> {
+  int _index = 0;
+  final _pages = PageController();
+  Timer? _timer;
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 7), (_) {
+      if (!mounted || widget.items.length < 2 || !_pages.hasClients || MediaQuery.disableAnimationsOf(context) || ModalRoute.of(context)?.isCurrent != true) return;
+      _pages.animateToPage((_index + 1) % widget.items.length, duration: const Duration(milliseconds: 350), curve: Curves.easeInOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(HomeHeroBanner banner) async {
+    final value = (banner.linkValue ?? '').trim();
+    if (banner.linkType == 'title' && value.isNotEmpty) {
+      context.push('/detail/${Uri.encodeComponent(value)}');
+      return;
+    }
+    if (banner.linkType == 'genre') {
+      context.push('/genres');
+      return;
+    }
+    if (banner.linkType == 'actor') {
+      context.push('/actors');
+      return;
+    }
+    final uri = Uri.tryParse((banner.linkUrl ?? '').trim());
+    if (uri != null && (uri.scheme == 'https' || uri.scheme == 'http')) {
+      try {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (_) {}
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _pages,
+          itemCount: items.length,
+          onPageChanged: (i) => setState(() => _index = i),
+          itemBuilder: (context, i) {
+            final banner = items[i];
+            return Stack(fit: StackFit.expand, children: [
+              ColoredBox(
+                color: AppColors.background,
+                child: Stack(fit: StackFit.expand, children: [
+                  CachedNetworkImage(
+                    imageUrl: banner.imageUrl ?? '',
+                    memCacheWidth: 640,
+                    maxWidthDiskCache: 720,
+                    fit: BoxFit.cover,
+                    color: Colors.black54,
+                    colorBlendMode: BlendMode.darken,
+                    errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+                  ),
+                  CachedNetworkImage(
+                    imageUrl: banner.imageUrl ?? '',
+                    memCacheWidth: 1600,
+                    maxWidthDiskCache: 1920,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.center,
+                    errorWidget: (_, __, ___) => const ColoredBox(color: AppColors.surface),
+                  ),
+                ]),
+              ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xDD000000), Color(0x22000000), Color(0xCC181818), AppColors.background],
+                    stops: [0, .24, .72, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 40,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if ((banner.title ?? '').trim().isNotEmpty)
+                      Text(
+                        banner.title!.trim(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w900, color: Colors.white),
+                      ),
+                    const SizedBox(height: 14),
+                    ElevatedButton.icon(
+                      onPressed: () => _open(banner),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                      label: const Text('مشاهده'),
+                    ),
+                  ],
+                ),
+              ),
+            ]);
+          },
+        ),
         Positioned(
           bottom: 14,
           left: 0,
