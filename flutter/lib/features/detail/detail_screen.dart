@@ -927,7 +927,7 @@ class _DetailScreenState extends State<DetailScreen> {
           if (comment.createdAt != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(persianDateLabel(comment.createdAt!), style: const TextStyle(color: AppColors.muted, fontSize: 11))),
           const SizedBox(height: 6),
           Text(comment.body, style: const TextStyle(height: 1.7)),
-        ]))))),
+        ])))),
       if (count > comments.length) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${toPersianDigits(count)} نظر ثبت شده است.', style: const TextStyle(color: AppColors.muted, fontSize: 12))),
     ]);
   }
