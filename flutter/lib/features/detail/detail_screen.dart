@@ -18,6 +18,7 @@ import '../../core/di/service_locator.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../downloads/download_repository.dart';
+import '../downloads/tondro_launcher.dart';
 import '../settings/release_links.dart';
 import '../tv/tv_catalog.dart';
 import '../watchlist/watchlist_api.dart';
@@ -231,33 +232,9 @@ class _DetailScreenState extends State<DetailScreen> {
     List<Map<String, dynamic>>? streams,
     String? episodeLabel,
   }) async {
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('دانلود'),
-        content: const Text('دانلود داخل برنامه یا با تندرو؟'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, 'app'), child: const Text('دانلود داخل برنامه')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, 'tondro'), child: const Text('دانلود با تندرو (پیشنهادی)')),
-        ],
-      ),
-    );
-    if (choice == 'tondro') {
-      if (!mounted) return;
-      final slug = t.slug ?? widget.slug;
-      final direct = slug == null || slug.isEmpty
-          ? 'https://cafebazaar.ir/app/?id=ir.tondro.app'
-          : '${ApiConstants.baseHost}/title/${Uri.encodeComponent(slug)}';
-      await openReleaseLink(context, direct);
-      return;
-    }
-    if (choice != 'app') return;
-    final sourceStreams = streams ?? t.streams;
     if (FamilyMode.enabled.value || TvDevice.active) return;
-    final hasAnyDownloadable = sourceStreams.any((s) {
-      final url = s['url']?.toString() ?? '';
-      return url.isNotEmpty && s['access_mode'] != 'paid' && s['downloadable'] != false && !isHlsMedia(s)&&!isHlsStreamUrl(url);
-    });
+    final sourceStreams = streams ?? t.streams;
+    final hasAnyDownloadable = sourceStreams.any(_downloadable);
     if (!hasAnyDownloadable) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -266,10 +243,85 @@ class _DetailScreenState extends State<DetailScreen> {
       return;
     }
     final stream = await _pickStream(sourceStreams, forDownload: true);
-    if (stream == null || FamilyMode.enabled.value || TvDevice.active) return;
+    if (stream == null || !mounted || FamilyMode.enabled.value || TvDevice.active) return;
+    await _downloadMain(t, stream, episodeLabel: episodeLabel);
+  }
 
+  /// Shows the main download options: Tondro (opens the movie file link in
+  /// the Tondro app when installed) or the in-app downloader.
+  Future<void> _downloadMain(
+    MediaTitle t,
+    Map<String, dynamic> stream, {
+    String? episodeLabel,
+  }) async {
+    if (FamilyMode.enabled.value || TvDevice.active) return;
     final url = stream['url'].toString();
-    final qualityLabel = (stream['quality_label'] ?? stream['quality'] ?? 'اصلی').toString();
+    final qualityLabel = mediaQualityLabel(stream);
+    final sizeLabel = mediaSizeLabel(stream);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('دانلود اصلی', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text([qualityLabel, if (sizeLabel.isNotEmpty) sizeLabel].join(' • '), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              const SizedBox(height: 14),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: Image.asset('assets/images/tondro_icon.png', width: 42, height: 42),
+                  title: const Text('دانلود با تندرو', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: const Text('باز کردن لینک در تندرو'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.pop(ctx, 'tondro'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  leading: const Icon(Icons.download_for_offline_outlined, color: AppColors.primary, size: 32),
+                  title: const Text('دانلود داخلی', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: const Text('ذخیره در حافظه برنامه'),
+                  trailing: const Icon(Icons.chevron_left),
+                  onTap: () => Navigator.pop(ctx, 'internal'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'tondro') {
+      final result = await openInTondro(url);
+      if (result == TondroOpenResult.opened) return;
+      if (!mounted) return;
+      if (result == TondroOpenResult.failed) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('باز کردن لینک در تندرو ناموفق بود')));
+        return;
+      }
+      final install = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('تندرو نصب نیست'),
+          content: const Text('برای دانلود با تندرو، ابتدا برنامه تندرو را نصب کنید.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('انصراف')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('نصب تندرو')),
+          ],
+        ),
+      );
+      if (install == true && mounted) await openReleaseLink(context, tondroInstallUrl);
+      return;
+    }
+    if (choice != 'internal') return;
     final audioTag = stream['audio_tag']?.toString();
     final subtitleUrl = stream['subtitle_url']?.toString() ?? stream['subtitleUrl']?.toString();
     final prefs = await SharedPreferences.getInstance();
@@ -285,7 +337,7 @@ class _DetailScreenState extends State<DetailScreen> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(entry != null ? 'دانلود شروع شد' : 'دانلود ناموفق')),
+      SnackBar(content: Text(entry != null ? 'دانلود داخلی شروع شد' : 'دانلود ناموفق')),
     );
   }
 
@@ -740,7 +792,7 @@ class _DetailScreenState extends State<DetailScreen> {
             const SizedBox(height:20),
             for(final group in groupMediaSources(t.streams.where((s)=>_tvPlayable(s)||(!FamilyMode.enabled.value&&_downloadable(s))).toList()).entries)...[
               Padding(padding:const EdgeInsets.only(top:12,bottom:8),child:Text(group.key,style:const TextStyle(fontWeight:FontWeight.w800,color:AppColors.primary))),
-              for(final stream in group.value) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text(mediaQualityLabel(stream)),subtitle:Text(isHlsMedia(stream)?'فقط پخش آنلاین':mediaSizeLabel(stream)))))
+              for(final stream in group.value) Padding(padding:const EdgeInsets.only(bottom:8),child:Card(child:ListTile(title:Text(mediaQualityLabel(stream)),subtitle:Text(isHlsMedia(stream)?'فقط پخش آنلاین':mediaSizeLabel(stream)),trailing:!FamilyMode.enabled.value&&_downloadable(stream)?TextButton.icon(onPressed:()=>_downloadMain(t,stream),icon:const Icon(Icons.download,size:18),label:const Text('دانلود اصلی')):null)))
             ],
             if(season!=null)...[
               Text('فصل‌ها و قسمت‌ها',key:_episodesAnchor,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w800)),

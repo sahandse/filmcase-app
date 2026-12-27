@@ -179,8 +179,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(14),
                         leading: const Icon(Icons.tv, color: AppColors.primary, size: 32),
-                        title: const Text('اتصال به تلویزیون', style: TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: const Text('ورود آسان با کد شش‌رقمی'),
+                        title: const Text('ورود آسان به وب و تلویزیون', style: TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: const Text('اسکن QR یا ورود کد شش‌رقمی'),
                         trailing: const Icon(Icons.chevron_left),
                         onTap: () => context.push('/device-link'),
                       ),

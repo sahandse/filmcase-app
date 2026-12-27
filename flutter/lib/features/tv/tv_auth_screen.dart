@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../device_link/device_link_api.dart';
 import 'package:go_router/go_router.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/di/service_locator.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
@@ -169,15 +170,15 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
             const SizedBox(height: 10),
             const Text('فیلم کیس', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            const Text('ورود آسان: در پروفایل موبایل، اتصال به تلویزیون را باز کنید.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
+            const Text('ورود آسان: در اپ اندروید «ورود آسان به وب و تلویزیون» را باز کنید؛ QR را اسکن کنید یا همین کد را وارد کنید.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
             if (_starting) const LinearProgressIndicator(),
             if (_userCode != null) ...[
               const SizedBox(height: 12),
               Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: box.maxWidth<680?28:40, letterSpacing: 5, fontWeight: FontWeight.bold,color:AppColors.primary)),
               const SizedBox(height: 12),
-              Center(child: Image.network('https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + Uri.encodeComponent('https://new.filmcase.ir/login/device?code=' + _userCode!), width: 180, height: 180, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+              Center(child: Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: QrImageView(data: 'https://new.filmcase.ir/login/device?code=' + _userCode!, size: box.maxHeight < 500 ? 120 : 160, backgroundColor: Colors.white, padding: EdgeInsets.zero))),
               const SizedBox(height: 8),
-              const Text('یا کد بالا را در اپ یا سایت وارد کنید', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
+              const Text('QR را با اپ اسکن کنید یا کد بالا را در اپ وارد کنید', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 12)),
               Text('اعتبار: ' + (_expires!.difference(DateTime.now()).inSeconds.clamp(0,300)).toString() + ' ثانیه', textAlign: TextAlign.center),
               const Text('در انتظار تأیید موبایل', textAlign: TextAlign.center),
             ],

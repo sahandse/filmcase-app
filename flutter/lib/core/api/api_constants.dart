@@ -2,7 +2,7 @@ class ApiConstants {
   static const String baseHost = 'https://new.filmcase.ir';
 
   /// Keep in step with pubspec.yaml. The server can require a newer version.
-  static const String appVersion = '3.2.6';
+  static const String appVersion = '3.2.8';
   static const String baseApiUrl = '$baseHost/api/v1';
 
   static const String endpointAppConfig = '/app-config';

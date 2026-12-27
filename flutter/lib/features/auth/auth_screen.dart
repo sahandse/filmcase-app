@@ -149,6 +149,10 @@ class _AuthScreenState extends State<AuthScreen> {
                   ),
                   const SizedBox(height: 22),
                   SegmentedButton<bool>(segments:const [ButtonSegment(value:true,label:Text('ورود')),ButtonSegment(value:false,label:Text('ثبت‌نام'))],selected:{_isLogin},showSelectedIcon:false,onSelectionChanged:_loading?null:(values)=>setState((){_isLogin=values.first;_error=null;_password.clear();_confirm.clear();})),
+                  if (!_isLogin) ...[
+                    const SizedBox(height: 10),
+                    const Text('ثبت‌نام با ایمیل انجام می‌شود و کد تأیید لازم ندارد.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  ],
                   const SizedBox(height:20),
                   if (!_isLogin) ...[
                     TextFormField(controller: _name, enabled: !_loading, autofillHints: const [AutofillHints.name], textInputAction: TextInputAction.next, validator: (v) => (v?.trim().isEmpty ?? true) ? 'نام را وارد کنید' : null, decoration: const InputDecoration(labelText: 'نام', prefixIcon: Icon(Icons.person_outline))),
@@ -192,6 +196,8 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(width: 8),
                     Expanded(child: OutlinedButton.icon(onPressed: _loading ? null : _openWebLogin, icon: const Icon(Icons.send), label: const Text('تلگرام'))),
                   ]),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(onPressed: _loading ? null : () => context.push('/device-link'), icon: const Icon(Icons.qr_code_2), label: const Text('ورود آسان به وب یا تلویزیون')),
                   if (_smsMode) ...[
                     const SizedBox(height: 12),
                     TextFormField(controller: _phone, enabled: !_smsLoading, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره تلفن', prefixIcon: Icon(Icons.phone_outlined))),

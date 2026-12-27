@@ -154,8 +154,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final screenSize = MediaQuery.sizeOf(context);
     final isWide = screenSize.width >= 720;
     final heroHeight = isWide
-        ? (screenSize.height * .88).clamp(520.0, 920.0).toDouble()
-        : (screenSize.height * .82).clamp(540.0, 820.0).toDouble();
+        ? (screenSize.height * .72).clamp(420.0, 680.0).toDouble()
+        : (screenSize.height * .62).clamp(400.0, 620.0).toDouble();
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: _load,
@@ -172,9 +172,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Text('فیلم کیس', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21)),
               ]),
               actions: [
-                IconButton(icon: Icon(FamilyMode.enabled.value ? Icons.lock : Icons.family_restroom), tooltip: 'حالت کودک', onPressed: () => context.push('/family')),
+                IconButton(icon: const Icon(Icons.search), tooltip: 'جستجو', onPressed: () => context.push('/search')),
                 IconButton(icon: const Icon(Icons.person_outline), tooltip: 'پروفایل', onPressed: () => context.push('/profile')),
-                IconButton(icon: const Icon(Icons.refresh), tooltip: 'به‌روزرسانی', onPressed: _load),
               ],
               flexibleSpace: !hasSlider
                   ? null

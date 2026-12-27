@@ -12,6 +12,7 @@ import '../../core/di/service_locator.dart';
 import '../../core/family/family_mode.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
+import '../tv/tv_catalog.dart';
 import '../watchlist/watchlist_api.dart';
 
 /// Instagram-style reels: every published title that has a trailer appears here
@@ -194,7 +195,11 @@ class _ReelsScreenState extends State<ReelsScreen> {
   Widget _reel(MediaTitle title) {
     final key = title.slug ?? '';
     final liked = _liked.contains(key);
-    final image = title.backdropUrl?.isNotEmpty == true ? title.backdropUrl! : (title.posterUrl ?? '');
+    // Mobile app shows the main cover (poster) for trailers; the TV app keeps
+    // the current backdrop image.
+    final image = TvDevice.active
+        ? (title.backdropUrl?.isNotEmpty == true ? title.backdropUrl! : (title.posterUrl ?? ''))
+        : (title.posterUrl?.isNotEmpty == true ? title.posterUrl! : (title.backdropUrl ?? ''));
     final year = title.year?.toString() ?? '';
     final meta = [
       if (title.rating != null) '★ ${title.rating!.toStringAsFixed(1)}',
@@ -234,7 +239,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
                   Text(title.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, height: 1.3)),
                   if (title.overview?.trim().isNotEmpty == true) ...[
                     const SizedBox(height: 6),
-                    Text(title.overview!.trim(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.7)),
+                    Text(title.overview!.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.7)),
                   ],
                   const SizedBox(height: 12),
                   FilledButton.icon(
