@@ -134,6 +134,14 @@ import '../../features/library/presentation/pages/personal_library/controller/cu
     as _i991;
 import '../../features/profile/presentation/pages/profile/controller/cubit/profile_cubit.dart'
     as _i163;
+import '../../features/reels/data/datasources/reels_remote_datasource.dart'
+    as _i876;
+import '../../features/reels/data/repositories/reels_repository_impl.dart'
+    as _i1070;
+import '../../features/reels/domain/repository/reels_repository.dart' as _i68;
+import '../../features/reels/domain/usecases/load_reels_usecase.dart' as _i1056;
+import '../../features/reels/presentation/pages/reels/controller/cubit/reels_cubit.dart'
+    as _i287;
 import '../../features/splash/data/datasources/splash_remote_datasource.dart'
     as _i220;
 import '../../features/splash/data/repositories/splash_repository_impl.dart'
@@ -203,6 +211,8 @@ import '../../features/watchlist/data/repositories/watchlist_repository_impl.dar
     as _i967;
 import '../../features/watchlist/domain/repository/watchlist_repository.dart'
     as _i132;
+import '../../features/watchlist/domain/usecases/add_watchlist_item_usecase.dart'
+    as _i1057;
 import '../../features/watchlist/domain/usecases/load_watchlist_usecase.dart'
     as _i642;
 import '../../features/watchlist/domain/usecases/remove_watchlist_item_usecase.dart'
@@ -333,6 +343,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i759.ReleaseCalendarRemoteDataSource>(
       () => _i759.ReleaseCalendarRemoteDataSource(gh<_i277.ApiClient>()),
     );
+    gh.lazySingleton<_i876.ReelsRemoteDataSource>(
+      () => _i876.ReelsRemoteDataSource(gh<_i277.ApiClient>()),
+    );
     gh.lazySingleton<_i220.SplashRemoteDataSource>(
       () => _i220.SplashRemoteDataSource(gh<_i277.ApiClient>()),
     );
@@ -455,6 +468,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i483.SubmitTitleRequestUseCase>(
       () => _i483.SubmitTitleRequestUseCase(gh<_i762.SupportRepository>()),
     );
+    gh.lazySingleton<_i68.ReelsRepository>(
+      () => _i1070.ReelsRepositoryImpl(gh<_i876.ReelsRemoteDataSource>()),
+    );
     gh.lazySingleton<_i86.ContentUpdatesRepository>(
       () => _i67.ContentUpdatesRepositoryImpl(
         gh<_i185.ContentUpdatesRemoteDataSource>(),
@@ -515,6 +531,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i290.ActorTitlesCubit>(
       () => _i290.ActorTitlesCubit(gh<_i1064.LoadActorTitlesUseCase>()),
     );
+    gh.lazySingleton<_i1057.AddWatchlistItemUseCase>(
+      () => _i1057.AddWatchlistItemUseCase(gh<_i132.WatchlistRepository>()),
+    );
     gh.lazySingleton<_i642.LoadWatchlistUseCase>(
       () => _i642.LoadWatchlistUseCase(gh<_i132.WatchlistRepository>()),
     );
@@ -549,12 +568,23 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i844.ContentUpdatesCubit>(
       () => _i844.ContentUpdatesCubit(gh<_i417.LoadContentUpdatesUseCase>()),
     );
+    gh.lazySingleton<_i1056.LoadReelsUseCase>(
+      () => _i1056.LoadReelsUseCase(gh<_i68.ReelsRepository>()),
+    );
     gh.lazySingleton<_i87.ResolveSplashUseCase>(
       () => _i87.ResolveSplashUseCase(gh<_i682.SplashRepository>()),
     );
     gh.factory<_i492.WatchlistCubit>(
       () => _i492.WatchlistCubit(
         gh<_i642.LoadWatchlistUseCase>(),
+        gh<_i444.RemoveWatchlistItemUseCase>(),
+      ),
+    );
+    gh.factory<_i287.ReelsCubit>(
+      () => _i287.ReelsCubit(
+        gh<_i1056.LoadReelsUseCase>(),
+        gh<_i460.SharedPreferences>(),
+        gh<_i1057.AddWatchlistItemUseCase>(),
         gh<_i444.RemoveWatchlistItemUseCase>(),
       ),
     );
