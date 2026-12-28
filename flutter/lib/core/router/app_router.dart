@@ -16,7 +16,7 @@ import '../../features/family/presentation/pages/family/family_page.dart';
 import '../family/family_mode.dart';
 import '../../features/browse/browse_screen.dart';
 import '../../features/detail/detail_screen.dart';
-import '../../features/downloads/downloads_screen.dart';
+import '../../features/downloads/presentation/pages/downloads/downloads_page.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/history/presentation/pages/history/history_page.dart';
 import '../../features/imdb_hub/imdb_hub_screen.dart';
@@ -56,7 +56,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/genres', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'genre') : const HomeScreen()),
     GoRoute(path: '/countries', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'country') : const HomeScreen()),
     GoRoute(path: '/actors', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'actor') : const HomeScreen()),
-    GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
+    GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsPage()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistPage()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryPage()),
