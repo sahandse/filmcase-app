@@ -48,6 +48,7 @@ class TvCatalogCubit extends Cubit<TvCatalogState> {
   String get sort => _sort;
   void setVariant(String v) => _variant = v;
   String get variant => _variant;
+  void setGenre(Genre? g) => emit(state.copyWith(genre: g, clearGenre: g == null));
 
   Future<void> loadGenres() async {
     final genres = await _loadGenres();
