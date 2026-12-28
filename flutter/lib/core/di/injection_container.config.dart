@@ -152,6 +152,20 @@ import '../../features/reels/domain/repository/reels_repository.dart' as _i68;
 import '../../features/reels/domain/usecases/load_reels_usecase.dart' as _i1056;
 import '../../features/reels/presentation/pages/reels/controller/cubit/reels_cubit.dart'
     as _i287;
+import '../../features/search/data/datasources/search_remote_datasource.dart'
+    as _i879;
+import '../../features/search/data/repositories/search_repository_impl.dart'
+    as _i1017;
+import '../../features/search/domain/repository/search_repository.dart'
+    as _i535;
+import '../../features/search/domain/usecases/fetch_search_page_usecase.dart'
+    as _i704;
+import '../../features/search/domain/usecases/load_search_history_usecase.dart'
+    as _i500;
+import '../../features/search/domain/usecases/save_search_history_usecase.dart'
+    as _i236;
+import '../../features/search/presentation/pages/search/controller/cubit/search_cubit.dart'
+    as _i94;
 import '../../features/settings/domain/usecases/load_release_config_usecase.dart'
     as _i829;
 import '../../features/settings/presentation/pages/settings/controller/cubit/settings_cubit.dart'
@@ -273,6 +287,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i534.LibraryLocalDataSource>(
       () => _i534.LibraryLocalDataSource(gh<_i460.SharedPreferences>()),
     );
+    gh.lazySingleton<_i500.LoadSearchHistoryUseCase>(
+      () => _i500.LoadSearchHistoryUseCase(gh<_i460.SharedPreferences>()),
+    );
+    gh.lazySingleton<_i236.SaveSearchHistoryUseCase>(
+      () => _i236.SaveSearchHistoryUseCase(gh<_i460.SharedPreferences>()),
+    );
     gh.lazySingleton<_i105.WatchlistLocalDataSource>(
       () => _i105.WatchlistLocalDataSource(gh<_i460.SharedPreferences>()),
     );
@@ -380,6 +400,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i876.ReelsRemoteDataSource>(
       () => _i876.ReelsRemoteDataSource(gh<_i277.ApiClient>()),
+    );
+    gh.lazySingleton<_i879.SearchRemoteDataSource>(
+      () => _i879.SearchRemoteDataSource(gh<_i277.ApiClient>()),
     );
     gh.lazySingleton<_i220.SplashRemoteDataSource>(
       () => _i220.SplashRemoteDataSource(gh<_i277.ApiClient>()),
@@ -563,6 +586,9 @@ extension GetItInjectableX on _i174.GetIt {
       () =>
           _i417.LoadContentUpdatesUseCase(gh<_i86.ContentUpdatesRepository>()),
     );
+    gh.lazySingleton<_i535.SearchRepository>(
+      () => _i1017.SearchRepositoryImpl(gh<_i879.SearchRemoteDataSource>()),
+    );
     gh.factory<_i290.ActorTitlesCubit>(
       () => _i290.ActorTitlesCubit(gh<_i1064.LoadActorTitlesUseCase>()),
     );
@@ -583,12 +609,22 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i460.SharedPreferences>(),
       ),
     );
+    gh.lazySingleton<_i704.FetchSearchPageUseCase>(
+      () => _i704.FetchSearchPageUseCase(gh<_i535.SearchRepository>()),
+    );
     gh.factory<_i494.TitleRequestCubit>(
       () => _i494.TitleRequestCubit(gh<_i483.SubmitTitleRequestUseCase>()),
     );
     gh.lazySingleton<_i509.LoadReleaseCalendarUseCase>(
       () => _i509.LoadReleaseCalendarUseCase(
         gh<_i334.ReleaseCalendarRepository>(),
+      ),
+    );
+    gh.factory<_i94.SearchCubit>(
+      () => _i94.SearchCubit(
+        gh<_i704.FetchSearchPageUseCase>(),
+        gh<_i500.LoadSearchHistoryUseCase>(),
+        gh<_i236.SaveSearchHistoryUseCase>(),
       ),
     );
     gh.factory<_i640.TicketThreadCubit>(
