@@ -142,6 +142,10 @@ import '../../features/reels/domain/repository/reels_repository.dart' as _i68;
 import '../../features/reels/domain/usecases/load_reels_usecase.dart' as _i1056;
 import '../../features/reels/presentation/pages/reels/controller/cubit/reels_cubit.dart'
     as _i287;
+import '../../features/settings/domain/usecases/load_release_config_usecase.dart'
+    as _i829;
+import '../../features/settings/presentation/pages/settings/controller/cubit/settings_cubit.dart'
+    as _i691;
 import '../../features/splash/data/datasources/splash_remote_datasource.dart'
     as _i220;
 import '../../features/splash/data/repositories/splash_repository_impl.dart'
@@ -241,6 +245,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i72.ExtractDeviceCodeUseCase>(
       () => const _i72.ExtractDeviceCodeUseCase(),
     );
+    gh.lazySingleton<_i829.LoadReleaseConfigUseCase>(
+      () => const _i829.LoadReleaseConfigUseCase(),
+    );
     gh.lazySingleton<_i342.ActorsLocalDataSource>(
       () => _i342.ActorsLocalDataSource(gh<_i460.SharedPreferences>()),
     );
@@ -258,6 +265,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i583.FamilyLockRepository>(
       () => const _i319.FamilyLockRepositoryImpl(),
+    );
+    gh.factory<_i691.SettingsCubit>(
+      () => _i691.SettingsCubit(
+        gh<_i460.SharedPreferences>(),
+        gh<_i829.LoadReleaseConfigUseCase>(),
+      ),
     );
     gh.factory<_i496.DownloadsCubit>(
       () => _i496.DownloadsCubit(gh<_i378.DownloadRepository>()),
