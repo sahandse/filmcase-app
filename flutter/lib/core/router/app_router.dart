@@ -12,7 +12,7 @@ import '../../features/reels/reels_screen.dart';
 import '../../features/tv/tv_catalog.dart';
 import '../../features/tv/tv_discover.dart';
 import '../../features/tv/tv_auth_screen.dart';
-import '../../features/family/family_screen.dart';
+import '../../features/family/presentation/pages/family/family_page.dart';
 import '../family/family_mode.dart';
 import '../../features/browse/browse_screen.dart';
 import '../../features/detail/detail_screen.dart';
@@ -27,7 +27,7 @@ import '../../features/player/player_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
-import '../../features/splash/splash_screen.dart';
+import '../../features/splash/presentation/pages/splash/splash_page.dart';
 import '../../features/sync/presentation/pages/sync/sync_page.dart';
 import '../../features/watchlist/presentation/pages/watchlist/watchlist_page.dart';
 import '../api/api_constants.dart';
@@ -45,7 +45,7 @@ final GoRouter appRouter = GoRouter(
     return null;
   },
   routes: [
-    GoRoute(path: '/splash', name: NavRoutes.splash, builder: (_, __) => const SplashScreen()),
+    GoRoute(path: '/splash', name: NavRoutes.splash, builder: (_, __) => const SplashPage()),
     ShellRoute(
       builder: (context, state, child) => TvDevice.active ? TvShell(location: state.uri.path, child: child) : _MainNavigation(location: state.uri.path, child: child),
       routes: [
@@ -68,7 +68,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkPage()),
     GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
     GoRoute(path: '/request-title', builder: (_, __) => const TitleRequestScreen()),
-    GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
+    GoRoute(path: '/family', builder: (_, __) => const FamilyPage()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryPage()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
     GoRoute(path: '/updates', builder: (_, __) => const ContentUpdatesPage()),
