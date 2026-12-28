@@ -17,6 +17,16 @@ import 'package:shared_preferences/shared_preferences.dart' as _i460;
 
 import '../../features/auth/auth_repository.dart' as _i4;
 import '../../features/downloads/download_repository.dart' as _i378;
+import '../../features/updates/data/datasources/content_updates_remote_datasource.dart'
+    as _i185;
+import '../../features/updates/data/repositories/content_updates_repository_impl.dart'
+    as _i67;
+import '../../features/updates/domain/repository/content_updates_repository.dart'
+    as _i86;
+import '../../features/updates/domain/usecases/load_content_updates_usecase.dart'
+    as _i417;
+import '../../features/updates/presentation/pages/content_updates/controller/cubit/content_updates_cubit.dart'
+    as _i844;
 import '../../features/watchlist/data/datasources/watchlist_local_datasource.dart'
     as _i105;
 import '../../features/watchlist/data/datasources/watchlist_remote_datasource.dart'
@@ -65,11 +75,23 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i277.ApiClient>(
       () => _i277.ApiClient(authStorage: gh<_i3.AuthStorage>()),
     );
+    gh.lazySingleton<_i185.ContentUpdatesRemoteDataSource>(
+      () => _i185.ContentUpdatesRemoteDataSource(gh<_i277.ApiClient>()),
+    );
     gh.lazySingleton<_i4.AuthRepository>(
       () => _i4.AuthRepository(
         api: gh<_i277.ApiClient>(),
         storage: gh<_i3.AuthStorage>(),
       ),
+    );
+    gh.lazySingleton<_i86.ContentUpdatesRepository>(
+      () => _i67.ContentUpdatesRepositoryImpl(
+        gh<_i185.ContentUpdatesRemoteDataSource>(),
+      ),
+    );
+    gh.lazySingleton<_i417.LoadContentUpdatesUseCase>(
+      () =>
+          _i417.LoadContentUpdatesUseCase(gh<_i86.ContentUpdatesRepository>()),
     );
     gh.lazySingleton<_i205.WatchlistRemoteDataSource>(
       () => _i205.WatchlistRemoteDataSource(
@@ -82,6 +104,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i105.WatchlistLocalDataSource>(),
         gh<_i205.WatchlistRemoteDataSource>(),
       ),
+    );
+    gh.factory<_i844.ContentUpdatesCubit>(
+      () => _i844.ContentUpdatesCubit(gh<_i417.LoadContentUpdatesUseCase>()),
     );
     gh.lazySingleton<_i642.LoadWatchlistUseCase>(
       () => _i642.LoadWatchlistUseCase(gh<_i132.WatchlistRepository>()),

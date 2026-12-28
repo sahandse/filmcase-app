@@ -1,8 +1,11 @@
 import 'dart:convert';
-import '../../core/api/api_client.dart';
-import '../../core/api/api_constants.dart';
-import '../../core/models/filmcase_models.dart';
+import 'package:injectable/injectable.dart';
+import '../../../../core/api/api_client.dart';
+import '../../../../core/api/api_constants.dart';
+import '../../../../core/models/filmcase_models.dart';
 
+/// دسترسی به API ژانرها و صفحات عنوان‌های یک ژانر.
+@lazySingleton
 class GenreCatalogue {
   const GenreCatalogue(this.api);
   final ApiClient api;

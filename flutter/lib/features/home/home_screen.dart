@@ -18,8 +18,8 @@ import '../../core/ui/filmcase_poster.dart';
 import '../../core/ui/filmcase_ui.dart';
 import '../../core/ui/persian_date.dart';
 import '../ads/filmcase_home_ad.dart';
-import '../genres/genre_archive_screen.dart';
-import '../genres/genre_catalogue.dart';
+import '../genres/presentation/pages/genre_archive/genre_archive_page.dart';
+import '../genres/data/datasources/genre_catalogue.dart';
 import '../history/watch_history.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -250,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       return ActionChip(
                         label: Text(g.name),
                         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => GenreArchiveScreen(genre: g, year: _year, variant: _variant),
+                          builder: (_) => GenreArchivePage(genre: g, year: _year, variant: _variant),
                         )),
                       );
                     },
@@ -367,7 +367,7 @@ class _SiteGenreRailState extends State<_SiteGenreRail> {
         .where((t) => FamilyMode.allows(t) && (widget.year == 0 || t.year == widget.year) && (widget.variant.isEmpty || t.hasVariant(widget.variant)))
         .toList();
     void open() => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => GenreArchiveScreen(genre: widget.genre, year: widget.year, variant: widget.variant),
+          builder: (_) => GenreArchivePage(genre: widget.genre, year: widget.year, variant: widget.variant),
         ));
     if (loading) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

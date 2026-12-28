@@ -9,7 +9,7 @@ import '../../core/family/family_mode.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/persian_date.dart';
-import '../genres/genre_catalogue.dart';
+import '../genres/data/datasources/genre_catalogue.dart';
 import 'tv_catalog.dart';
 
 const Map<String, String> tvCountries = {
