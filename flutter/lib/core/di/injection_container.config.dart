@@ -33,7 +33,29 @@ import '../../features/actors/presentation/pages/actor_titles/controller/cubit/a
     as _i290;
 import '../../features/actors/presentation/pages/actors/controller/cubit/actors_cubit.dart'
     as _i891;
-import '../../features/auth/auth_repository.dart' as _i4;
+import '../../features/auth/data/repositories/auth_repository_impl.dart'
+    as _i153;
+import '../../features/auth/domain/repository/auth_repository.dart' as _i961;
+import '../../features/auth/domain/usecases/accept_device_login_usecase.dart'
+    as _i605;
+import '../../features/auth/domain/usecases/is_logged_in_usecase.dart' as _i48;
+import '../../features/auth/domain/usecases/login_usecase.dart' as _i188;
+import '../../features/auth/domain/usecases/login_with_google_usecase.dart'
+    as _i57;
+import '../../features/auth/domain/usecases/login_with_telegram_usecase.dart'
+    as _i639;
+import '../../features/auth/domain/usecases/logout_usecase.dart' as _i48;
+import '../../features/auth/domain/usecases/me_usecase.dart' as _i365;
+import '../../features/auth/domain/usecases/register_usecase.dart' as _i941;
+import '../../features/auth/domain/usecases/save_birthdate_usecase.dart'
+    as _i339;
+import '../../features/auth/domain/usecases/start_sms_usecase.dart' as _i432;
+import '../../features/auth/domain/usecases/token_usecase.dart' as _i677;
+import '../../features/auth/domain/usecases/update_profile_usecase.dart'
+    as _i798;
+import '../../features/auth/domain/usecases/verify_sms_usecase.dart' as _i365;
+import '../../features/auth/presentation/pages/auth/controller/cubit/auth_cubit.dart'
+    as _i126;
 import '../../features/calendar/data/datasources/release_calendar_remote_datasource.dart'
     as _i759;
 import '../../features/calendar/data/repositories/release_calendar_repository_impl.dart'
@@ -281,6 +303,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i1062.GenreCatalogue>(
       () => _i1062.GenreCatalogue(gh<_i277.ApiClient>()),
     );
+    gh.lazySingleton<_i961.AuthRepository>(
+      () => _i153.AuthRepositoryImpl(
+        api: gh<_i277.ApiClient>(),
+        storage: gh<_i3.AuthStorage>(),
+      ),
+    );
     gh.factory<_i328.HistoryCubit>(
       () => _i328.HistoryCubit(
         gh<_i631.LoadWatchHistoryUseCase>(),
@@ -316,10 +344,73 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i342.ActorsLocalDataSource>(),
       ),
     );
-    gh.lazySingleton<_i4.AuthRepository>(
-      () => _i4.AuthRepository(
+    gh.lazySingleton<_i762.SupportRepository>(
+      () => _i387.SupportRepositoryImpl(
+        gh<_i321.SupportRemoteDataSource>(),
+        gh<_i961.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i605.AcceptDeviceLoginUseCase>(
+      () => _i605.AcceptDeviceLoginUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i48.IsLoggedInUseCase>(
+      () => _i48.IsLoggedInUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i188.LoginUseCase>(
+      () => _i188.LoginUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i57.LoginWithGoogleUseCase>(
+      () => _i57.LoginWithGoogleUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i639.LoginWithTelegramUseCase>(
+      () => _i639.LoginWithTelegramUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i48.LogoutUseCase>(
+      () => _i48.LogoutUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i365.MeUseCase>(
+      () => _i365.MeUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i941.RegisterUseCase>(
+      () => _i941.RegisterUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i339.SaveBirthdateUseCase>(
+      () => _i339.SaveBirthdateUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i432.StartSmsUseCase>(
+      () => _i432.StartSmsUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i677.TokenUseCase>(
+      () => _i677.TokenUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i798.UpdateProfileUseCase>(
+      () => _i798.UpdateProfileUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i365.VerifySmsUseCase>(
+      () => _i365.VerifySmsUseCase(gh<_i961.AuthRepository>()),
+    );
+    gh.lazySingleton<_i417.DeviceLinkRemoteDataSource>(
+      () => _i417.DeviceLinkRemoteDataSource(
         api: gh<_i277.ApiClient>(),
-        storage: gh<_i3.AuthStorage>(),
+        auth: gh<_i961.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i445.SyncRemoteDataSource>(
+      () => _i445.SyncRemoteDataSource(
+        api: gh<_i277.ApiClient>(),
+        auth: gh<_i961.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i205.WatchlistRemoteDataSource>(
+      () => _i205.WatchlistRemoteDataSource(
+        api: gh<_i277.ApiClient>(),
+        auth: gh<_i961.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i132.WatchlistRepository>(
+      () => _i967.WatchlistRepositoryImpl(
+        gh<_i105.WatchlistLocalDataSource>(),
+        gh<_i205.WatchlistRemoteDataSource>(),
       ),
     );
     gh.lazySingleton<_i1064.LoadActorTitlesUseCase>(
@@ -330,76 +421,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i720.ToggleFollowedActorUseCase>(
       () => _i720.ToggleFollowedActorUseCase(gh<_i635.ActorsRepository>()),
-    );
-    gh.lazySingleton<_i86.ContentUpdatesRepository>(
-      () => _i67.ContentUpdatesRepositoryImpl(
-        gh<_i185.ContentUpdatesRemoteDataSource>(),
-      ),
-    );
-    gh.factory<_i891.ActorsCubit>(
-      () => _i891.ActorsCubit(
-        gh<_i906.LoadActorsUseCase>(),
-        gh<_i720.ToggleFollowedActorUseCase>(),
-      ),
-    );
-    gh.factory<_i768.GenreArchiveCubit>(
-      () => _i768.GenreArchiveCubit(gh<_i260.LoadGenreArchiveUseCase>()),
-    );
-    gh.lazySingleton<_i762.SupportRepository>(
-      () => _i387.SupportRepositoryImpl(
-        gh<_i321.SupportRemoteDataSource>(),
-        gh<_i4.AuthRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i682.SplashRepository>(
-      () => _i554.SplashRepositoryImpl(gh<_i220.SplashRemoteDataSource>()),
-    );
-    gh.lazySingleton<_i334.ReleaseCalendarRepository>(
-      () => _i364.ReleaseCalendarRepositoryImpl(
-        gh<_i759.ReleaseCalendarRemoteDataSource>(),
-      ),
-    );
-    gh.lazySingleton<_i417.LoadContentUpdatesUseCase>(
-      () =>
-          _i417.LoadContentUpdatesUseCase(gh<_i86.ContentUpdatesRepository>()),
-    );
-    gh.factory<_i290.ActorTitlesCubit>(
-      () => _i290.ActorTitlesCubit(gh<_i1064.LoadActorTitlesUseCase>()),
-    );
-    gh.lazySingleton<_i417.DeviceLinkRemoteDataSource>(
-      () => _i417.DeviceLinkRemoteDataSource(
-        api: gh<_i277.ApiClient>(),
-        auth: gh<_i4.AuthRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i445.SyncRemoteDataSource>(
-      () => _i445.SyncRemoteDataSource(
-        api: gh<_i277.ApiClient>(),
-        auth: gh<_i4.AuthRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i205.WatchlistRemoteDataSource>(
-      () => _i205.WatchlistRemoteDataSource(
-        api: gh<_i277.ApiClient>(),
-        auth: gh<_i4.AuthRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i509.LoadReleaseCalendarUseCase>(
-      () => _i509.LoadReleaseCalendarUseCase(
-        gh<_i334.ReleaseCalendarRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i132.WatchlistRepository>(
-      () => _i967.WatchlistRepositoryImpl(
-        gh<_i105.WatchlistLocalDataSource>(),
-        gh<_i205.WatchlistRemoteDataSource>(),
-      ),
-    );
-    gh.factory<_i844.ContentUpdatesCubit>(
-      () => _i844.ContentUpdatesCubit(gh<_i417.LoadContentUpdatesUseCase>()),
-    );
-    gh.lazySingleton<_i87.ResolveSplashUseCase>(
-      () => _i87.ResolveSplashUseCase(gh<_i682.SplashRepository>()),
     );
     gh.lazySingleton<_i379.CreateSupportTicketUseCase>(
       () => _i379.CreateSupportTicketUseCase(gh<_i762.SupportRepository>()),
@@ -419,6 +440,17 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i483.SubmitTitleRequestUseCase>(
       () => _i483.SubmitTitleRequestUseCase(gh<_i762.SupportRepository>()),
     );
+    gh.lazySingleton<_i86.ContentUpdatesRepository>(
+      () => _i67.ContentUpdatesRepositoryImpl(
+        gh<_i185.ContentUpdatesRemoteDataSource>(),
+      ),
+    );
+    gh.factory<_i891.ActorsCubit>(
+      () => _i891.ActorsCubit(
+        gh<_i906.LoadActorsUseCase>(),
+        gh<_i720.ToggleFollowedActorUseCase>(),
+      ),
+    );
     gh.factory<_i878.SupportCubit>(
       () => _i878.SupportCubit(
         gh<_i716.IsSupportLoggedInUseCase>(),
@@ -429,6 +461,12 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i241.DeviceLinkRepositoryImpl(
         gh<_i417.DeviceLinkRemoteDataSource>(),
       ),
+    );
+    gh.factory<_i768.GenreArchiveCubit>(
+      () => _i768.GenreArchiveCubit(gh<_i260.LoadGenreArchiveUseCase>()),
+    );
+    gh.lazySingleton<_i682.SplashRepository>(
+      () => _i554.SplashRepositoryImpl(gh<_i220.SplashRemoteDataSource>()),
     );
     gh.lazySingleton<_i689.ApproveDeviceLoginUseCase>(
       () => _i689.ApproveDeviceLoginUseCase(gh<_i689.DeviceLinkRepository>()),
@@ -442,11 +480,25 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i689.ApproveDeviceLoginUseCase>(),
       ),
     );
-    gh.factory<_i105.SplashCubit>(
-      () => _i105.SplashCubit(gh<_i87.ResolveSplashUseCase>()),
+    gh.lazySingleton<_i334.ReleaseCalendarRepository>(
+      () => _i364.ReleaseCalendarRepositoryImpl(
+        gh<_i759.ReleaseCalendarRemoteDataSource>(),
+      ),
     );
-    gh.factory<_i406.ReleaseCalendarCubit>(
-      () => _i406.ReleaseCalendarCubit(gh<_i509.LoadReleaseCalendarUseCase>()),
+    gh.factory<_i126.AuthCubit>(
+      () => _i126.AuthCubit(
+        gh<_i188.LoginUseCase>(),
+        gh<_i941.RegisterUseCase>(),
+        gh<_i432.StartSmsUseCase>(),
+        gh<_i365.VerifySmsUseCase>(),
+      ),
+    );
+    gh.lazySingleton<_i417.LoadContentUpdatesUseCase>(
+      () =>
+          _i417.LoadContentUpdatesUseCase(gh<_i86.ContentUpdatesRepository>()),
+    );
+    gh.factory<_i290.ActorTitlesCubit>(
+      () => _i290.ActorTitlesCubit(gh<_i1064.LoadActorTitlesUseCase>()),
     );
     gh.lazySingleton<_i642.LoadWatchlistUseCase>(
       () => _i642.LoadWatchlistUseCase(gh<_i132.WatchlistRepository>()),
@@ -465,6 +517,11 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i494.TitleRequestCubit>(
       () => _i494.TitleRequestCubit(gh<_i483.SubmitTitleRequestUseCase>()),
     );
+    gh.lazySingleton<_i509.LoadReleaseCalendarUseCase>(
+      () => _i509.LoadReleaseCalendarUseCase(
+        gh<_i334.ReleaseCalendarRepository>(),
+      ),
+    );
     gh.factory<_i640.TicketThreadCubit>(
       () => _i640.TicketThreadCubit(
         gh<_i173.LoadTicketThreadUseCase>(),
@@ -473,6 +530,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.factory<_i506.NewTicketCubit>(
       () => _i506.NewTicketCubit(gh<_i379.CreateSupportTicketUseCase>()),
+    );
+    gh.factory<_i844.ContentUpdatesCubit>(
+      () => _i844.ContentUpdatesCubit(gh<_i417.LoadContentUpdatesUseCase>()),
+    );
+    gh.lazySingleton<_i87.ResolveSplashUseCase>(
+      () => _i87.ResolveSplashUseCase(gh<_i682.SplashRepository>()),
     );
     gh.factory<_i492.WatchlistCubit>(
       () => _i492.WatchlistCubit(
@@ -492,12 +555,18 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i121.SyncWatchlistUseCase>(
       () => _i121.SyncWatchlistUseCase(gh<_i133.SyncRepository>()),
     );
+    gh.factory<_i105.SplashCubit>(
+      () => _i105.SplashCubit(gh<_i87.ResolveSplashUseCase>()),
+    );
     gh.factory<_i421.SyncCubit>(
       () => _i421.SyncCubit(
         gh<_i424.LoadLocalSavedCountUseCase>(),
         gh<_i121.SyncWatchlistUseCase>(),
         gh<_i181.SyncProgressUseCase>(),
       ),
+    );
+    gh.factory<_i406.ReleaseCalendarCubit>(
+      () => _i406.ReleaseCalendarCubit(gh<_i509.LoadReleaseCalendarUseCase>()),
     );
     return this;
   }
