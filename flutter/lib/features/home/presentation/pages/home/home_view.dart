@@ -3,319 +3,250 @@ import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/api/api_constants.dart';
-import '../../core/api/api_client.dart';
-import '../../core/di/injection_container.dart';
-import '../../core/family/family_mode.dart';
-import '../../core/models/filmcase_models.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/ui/cinema_skeleton.dart';
-import '../../core/ui/filmcase_poster.dart';
-import '../../core/ui/filmcase_ui.dart';
-import '../../core/ui/persian_date.dart';
-import '../ads/filmcase_home_ad.dart';
-import '../genres/presentation/pages/genre_archive/genre_archive_page.dart';
-import '../genres/data/datasources/genre_catalogue.dart';
-import '../history/watch_history.dart';
+import 'package:filmcase/core/api/api_client.dart';
+import 'package:filmcase/core/api/api_constants.dart';
+import 'package:filmcase/core/di/injection_container.dart';
+import 'package:filmcase/core/family/family_mode.dart';
+import 'package:filmcase/core/models/filmcase_models.dart';
+import 'package:filmcase/core/theme/app_theme.dart';
+import 'package:filmcase/core/ui/cinema_skeleton.dart';
+import 'package:filmcase/core/ui/filmcase_poster.dart';
+import 'package:filmcase/core/ui/filmcase_ui.dart';
+import 'package:filmcase/core/ui/persian_date.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
+import 'package:filmcase/features/ads/filmcase_home_ad.dart';
+import 'package:filmcase/features/genres/presentation/pages/genre_archive/genre_archive_page.dart';
+import 'package:filmcase/features/genres/data/datasources/genre_catalogue.dart';
+import 'package:filmcase/features/history/watch_history.dart';
 
-class _HomeScreenState extends State<HomeScreen> {
-  late final ApiClient _api = sl<ApiClient>();
-  HomeFeed? _feed;
-  List<Genre> _siteGenres = [];
-  bool _genreError = false;
-  int _genreGeneration = 0;
+import 'controller/cubit/home_cubit.dart';
+import 'controller/cubit/home_state.dart';
 
-  Future<void> _loadSiteGenres() async {
-    final gen = ++_genreGeneration;
-    try {
-      final genres = await GenreCatalogue(_api).genres();
-      if (mounted && gen == _genreGeneration) {
-        setState(() {
-          _siteGenres = genres;
-          _genreError = false;
-        });
-      }
-    } catch (_) {
-      if (mounted && gen == _genreGeneration) setState(() => _genreError = true);
-    }
-  }
-
-  String? _error;
-  bool _loading = true;
-  String _variant = '';
-  int _year = 0;
-
-  bool _matches(MediaTitle t) {
-    if (!FamilyMode.allows(t)) return false;
-    if (_year > 0 && t.year != _year) return false;
-    if (_variant.isEmpty) return true;
-    return t.hasVariant(_variant);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    _loadSiteGenres();
-    try {
-      final resp = await _api.getRaw(ApiConstants.endpointHome, queryParams: const {'platform': 'app'});
-      if (!mounted) return;
-      if (!resp.isSuccessful) {
-        setState(() {
-          _error = resp.errorMessage;
-          _loading = false;
-        });
-        return;
-      }
-      final decoded = resp.rawBody.isEmpty ? null : _safeDecode(resp.rawBody);
-      setState(() {
-        _feed = HomeFeed.fromJson(decoded);
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  dynamic _safeDecode(String s) {
-    try {
-      s = s.trim();
-      if (s.startsWith('{') || s.startsWith('[')) return jsonDecode(s);
-      return null;
-    } catch (_) {
-      return null;
-    }
-  }
+class HomeView extends StatelessWidget {
+  const HomeView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: CinemaSkeleton());
-    if (_error != null) {
-      return Scaffold(
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('دریافت اطلاعات ناموفق بود', textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: _load, child: const Text('تلاش مجدد')),
-          ]),
-        ),
-      );
-    }
-    final feed = _feed;
-    final available = [
-      ...(feed?.banners ?? const <MediaTitle>[]),
-      ...((feed?.sections ?? const <HomeSection>[]).expand((s) => s.items)),
-    ].where(FamilyMode.allows).toList();
-    final genreSections = _siteGenres;
-    final years = available.map((t) => t.year).whereType<int>().toSet().toList()..sort((a, b) => b.compareTo(a));
-    final updated = recentlyUpdatedTitles(available.where(_matches));
-    final banners = (feed?.banners ?? const <MediaTitle>[])
-        .where(FamilyMode.allows)
-        .where((t) => t.slug != null && t.posterUrl?.isNotEmpty == true)
-        .toList();
-    final sections = (feed?.sections ?? const <HomeSection>[])
-        .map((s) => HomeSection(
-              title: s.title,
-              type: s.type,
-              items: catalogueUpdatedFirst(s.items.where(_matches)),
-            ))
-        .where((s) => s.items.isNotEmpty)
-        .toList();
-    final ranked = <String, MediaTitle>{};
-    for (final item in [...banners, ...sections.expand((s) => s.items)]) {
-      if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
-    }
-    final top = ranked.values.toList()..sort((a, b) => b.rating!.compareTo(a.rating!));
-    final heroBanners = (feed?.heroBanners ?? const <HomeHeroBanner>[])
-        .where((b) => (b.imageUrl ?? '').trim().isNotEmpty)
-        .toList();
-    final hasSlider = heroBanners.isNotEmpty || banners.isNotEmpty;
-    final screenSize = MediaQuery.sizeOf(context);
-    final isWide = screenSize.width >= 720;
-    final heroHeight = isWide
-        ? (screenSize.height * .72).clamp(420.0, 680.0).toDouble()
-        : (screenSize.height * .62).clamp(400.0, 620.0).toDouble();
-    return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              backgroundColor: AppColors.background,
-              expandedHeight: !hasSlider ? 56 : heroHeight,
-              title: Row(children: [
-                Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30, fit: BoxFit.contain),
-                const SizedBox(width: 8),
-                const Text('فیلم کیس', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21)),
+    return BlocBuilder<HomeCubit, HomeState>(
+      builder: (context, state) {
+        final cubit = context.read<HomeCubit>();
+        if (state.loading) return const Scaffold(body: CinemaSkeleton());
+        if (state.error != null) {
+          return Scaffold(
+            body: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('دریافت اطلاعات ناموفق بود', textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                ElevatedButton(onPressed: () => cubit.load(), child: const Text('تلاش مجدد')),
               ]),
-              actions: [
-                IconButton(icon: const Icon(Icons.search), tooltip: 'جستجو', onPressed: () => context.push('/search')),
-                IconButton(icon: const Icon(Icons.person_outline), tooltip: 'پروفایل', onPressed: () => context.push('/profile')),
-              ],
-              flexibleSpace: !hasSlider
-                  ? null
-                  : FlexibleSpaceBar(
-                      collapseMode: CollapseMode.pin,
-                      background: heroBanners.isNotEmpty
-                          ? _HeroBannerRow(items: heroBanners)
-                          : _BannerRow(items: banners),
-                    ),
             ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 56,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  children: [
-                    for (final entry in const {'': 'همه آثار', 'dub': 'دوبله فارسی', 'sub': 'زیرنویس فارسی'}.entries)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: ChoiceChip(
-                          label: Text(entry.value),
-                          selected: _variant == entry.key,
-                          onSelected: (_) => setState(() => _variant = entry.key),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            if (years.isNotEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Row(children: [
-                    const Icon(Icons.calendar_today_outlined, size: 17, color: AppColors.primary),
+          );
+        }
+        final feed = state.feed;
+        final available = [
+          ...(feed?.banners ?? const <MediaTitle>[]),
+          ...((feed?.sections ?? const <HomeSection>[]).expand((s) => s.items)),
+        ].where(FamilyMode.allows).toList();
+        final genreSections = state.siteGenres;
+        final years = available.map((t) => t.year).whereType<int>().toSet().toList()..sort((a, b) => b.compareTo(a));
+        final matches = (MediaTitle t) {
+          if (!FamilyMode.allows(t)) return false;
+          if (state.year > 0 && t.year != state.year) return false;
+          if (state.variant.isEmpty) return true;
+          return t.hasVariant(state.variant);
+        };
+        final updated = recentlyUpdatedTitles(available.where(matches));
+        final banners = (feed?.banners ?? const <MediaTitle>[])
+            .where(FamilyMode.allows)
+            .where((t) => t.slug != null && t.posterUrl?.isNotEmpty == true)
+            .toList();
+        final sections = (feed?.sections ?? const <HomeSection>[])
+            .map((s) => HomeSection(
+                  title: s.title,
+                  type: s.type,
+                  items: catalogueUpdatedFirst(s.items.where(matches)),
+                ))
+            .where((s) => s.items.isNotEmpty)
+            .toList();
+        final ranked = <String, MediaTitle>{};
+        for (final item in [...banners, ...sections.expand((s) => s.items)]) {
+          if (item.slug != null && item.rating != null) ranked[item.slug!] = item;
+        }
+        final top = ranked.values.toList()..sort((a, b) => b.rating!.compareTo(a.rating!));
+        final heroBanners = (feed?.heroBanners ?? const <HomeHeroBanner>[])
+            .where((b) => (b.imageUrl ?? '').trim().isNotEmpty)
+            .toList();
+        final hasSlider = heroBanners.isNotEmpty || banners.isNotEmpty;
+        final screenSize = MediaQuery.sizeOf(context);
+        final isWide = screenSize.width >= 720;
+        final heroHeight = isWide
+            ? (screenSize.height * .72).clamp(420.0, 680.0).toDouble()
+            : (screenSize.height * .62).clamp(400.0, 620.0).toDouble();
+        return Scaffold(
+          body: RefreshIndicator(
+            onRefresh: () => cubit.load(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverAppBar(
+                  pinned: true,
+                  backgroundColor: AppColors.background,
+                  expandedHeight: !hasSlider ? 56 : heroHeight,
+                  title: Row(children: [
+                    Image.asset('assets/images/filmcase_logo.png', width: 30, height: 30, fit: BoxFit.contain),
                     const SizedBox(width: 8),
-                    const Text('سال انتشار', style: TextStyle(fontWeight: FontWeight.w600)),
-                    const Spacer(),
-                    DropdownButtonHideUnderline(
-                      child: DropdownButton<int>(
-                        value: years.contains(_year) ? _year : 0,
-                        dropdownColor: AppColors.surface,
-                        items: [
-                          const DropdownMenuItem(value: 0, child: Text('همه سال‌ها')),
-                          for (final y in years) DropdownMenuItem(value: y, child: Text(toPersianDigits(y))),
-                        ],
-                        onChanged: (v) => setState(() => _year = v ?? 0),
+                    const Text('فیلم کیس', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21)),
+                  ]),
+                  actions: [
+                    IconButton(icon: const Icon(Icons.search), tooltip: 'جستجو', onPressed: () => context.push('/search')),
+                    IconButton(icon: const Icon(Icons.person_outline), tooltip: 'پروفایل', onPressed: () => context.push('/profile')),
+                  ],
+                  flexibleSpace: !hasSlider
+                      ? null
+                      : FlexibleSpaceBar(
+                          collapseMode: CollapseMode.pin,
+                          background: heroBanners.isNotEmpty
+                              ? _HeroBannerRow(items: heroBanners)
+                              : _BannerRow(items: banners),
+                        ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 56,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                      children: [
+                        for (final entry in const {'': 'همه آثار', 'dub': 'دوبله فارسی', 'sub': 'زیرنویس فارسی'}.entries)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 8),
+                            child: ChoiceChip(
+                              label: Text(entry.value),
+                              selected: state.variant == entry.key,
+                              onSelected: (_) => cubit.setVariant(entry.key),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (years.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      child: Row(children: [
+                        const Icon(Icons.calendar_today_outlined, size: 17, color: AppColors.primary),
+                        const SizedBox(width: 8),
+                        const Text('سال انتشار', style: TextStyle(fontWeight: FontWeight.w600)),
+                        const Spacer(),
+                        DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            value: years.contains(state.year) ? state.year : 0,
+                            dropdownColor: AppColors.surface,
+                            items: [
+                              const DropdownMenuItem(value: 0, child: Text('همه سال‌ها')),
+                              for (final y in years) DropdownMenuItem(value: y, child: Text(toPersianDigits(y))),
+                            ],
+                            onChanged: (v) => cubit.setYear(v ?? 0),
+                          ),
+                        ),
+                        if (state.year > 0 || state.variant.isNotEmpty)
+                          IconButton(
+                            tooltip: 'پاک کردن فیلترها',
+                            onPressed: () => cubit.clearFilters(),
+                            icon: const Icon(Icons.clear),
+                          ),
+                      ]),
+                    ),
+                  ),
+                if (state.siteGenres.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 44,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: state.siteGenres.take(10).length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) {
+                          final g = state.siteGenres[i];
+                          return ActionChip(
+                            label: Text(g.name),
+                            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => GenreArchivePage(genre: g, year: state.year, variant: state.variant),
+                            )),
+                          );
+                        },
                       ),
                     ),
-                    if (_year > 0 || _variant.isNotEmpty)
-                      IconButton(
-                        tooltip: 'پاک کردن فیلترها',
-                        onPressed: () => setState(() {
-                          _year = 0;
-                          _variant = '';
-                        }),
-                        icon: const Icon(Icons.clear),
+                  ),
+                if (FamilyMode.enabled.value)
+                  const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 4), child: _KidsGreeting())),
+                if (!FamilyMode.enabled.value) const SliverToBoxAdapter(child: _ContinueWatching()),
+                if (updated.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: _Section(title: 'آخرین بروزرسانی‌ها', items: updated, onMore: () => context.go('/movies')),
+                  ),
+                for (final section in sections) ...[
+                  SliverToBoxAdapter(
+                    child: _Section(
+                      title: section.title,
+                      items: section.items,
+                      onMore: () => context.go(section.type == 'series' ? '/series' : '/movies'),
+                    ),
+                  ),
+                  if (section == sections.first) const SliverToBoxAdapter(child: FilmcaseHomeAd()),
+                ],
+                for (final genre in genreSections)
+                  SliverToBoxAdapter(
+                    child: _SiteGenreRail(
+                      key: ValueKey('${GenreCatalogue.key(genre)}:${state.genreGeneration}'),
+                      genre: genre,
+                      year: state.year,
+                      variant: state.variant,
+                    ),
+                  ),
+                if (state.genreError)
+                  SliverToBoxAdapter(
+                    child: Center(
+                      child: TextButton.icon(
+                        onPressed: () => cubit.loadSiteGenres(),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('دریافت دوباره ژانرهای سایت'),
                       ),
-                  ]),
-                ),
-              ),
-            if (_siteGenres.isNotEmpty)
-              SliverToBoxAdapter(
-                child: SizedBox(
-                  height: 44,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _siteGenres.take(10).length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, i) {
-                      final g = _siteGenres[i];
-                      return ActionChip(
-                        label: Text(g.name),
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => GenreArchivePage(genre: g, year: _year, variant: _variant),
-                        )),
-                      );
-                    },
+                    ),
                   ),
-                ),
-              ),
-            if (FamilyMode.enabled.value)
-              const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 4), child: _KidsGreeting())),
-            if (!FamilyMode.enabled.value) const SliverToBoxAdapter(child: _ContinueWatching()),
-            if (updated.isNotEmpty)
-              SliverToBoxAdapter(
-                child: _Section(title: 'آخرین بروزرسانی‌ها', items: updated, onMore: () => context.go('/movies')),
-              ),
-            for (final section in sections) ...[
-              SliverToBoxAdapter(
-                child: _Section(
-                  title: section.title,
-                  items: section.items,
-                  onMore: () => context.go(section.type == 'series' ? '/series' : '/movies'),
-                ),
-              ),
-              if (section == sections.first) const SliverToBoxAdapter(child: FilmcaseHomeAd()),
-            ],
-            for (final genre in genreSections)
-              SliverToBoxAdapter(
-                child: _SiteGenreRail(
-                  key: ValueKey('${GenreCatalogue.key(genre)}:$_genreGeneration'),
-                  genre: genre,
-                  year: _year,
-                  variant: _variant,
-                ),
-              ),
-            if (_genreError)
-              SliverToBoxAdapter(
-                child: Center(
-                  child: TextButton.icon(
-                    onPressed: _loadSiteGenres,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('دریافت دوباره ژانرهای سایت'),
+                for (final type in const ['movie', 'series'])
+                  if (top.any((t) => t.type == type))
+                    SliverToBoxAdapter(child: _Section(
+                      title: type == 'movie' ? 'فیلم‌های با امتیاز بالا در صفحه اصلی' : 'سریال‌های با امتیاز بالا در صفحه اصلی',
+                      items: top.where((t) => t.type == type).take(10).toList(),
+                      onMore: () => context.go(type == 'movie' ? '/movies' : '/series'),
+                    )),
+                if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: _CinemaHub()),
+                if (sections.isEmpty && genreSections.isEmpty && updated.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: FilmcaseEmpty(icon: Icons.movie_outlined, title: 'عنوانی در دسترس نیست'),
+                    ),
                   ),
-                ),
-              ),
-            for (final type in const ['movie','series'])
-              if (top.any((t)=>t.type==type))
-                SliverToBoxAdapter(child:_Section(
-                  title:type=='movie'?'فیلم‌های با امتیاز بالا در صفحه اصلی':'سریال‌های با امتیاز بالا در صفحه اصلی',
-                  items:top.where((t)=>t.type==type).take(10).toList(),
-                  onMore:()=>context.go(type=='movie'?'/movies':'/series'),
-                )),
-            if (!FamilyMode.enabled.value) SliverToBoxAdapter(child: _CinemaHub()),
-            if (sections.isEmpty && genreSections.isEmpty && updated.isEmpty)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: FilmcaseEmpty(icon: Icons.movie_outlined, title: 'عنوانی در دسترس نیست'),
-                ),
-              ),
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
-          ],
-        ),
-      ),
+                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
+// helper private widgets copied from original home_screen.dart
 class _SiteGenreRail extends StatefulWidget {
   const _SiteGenreRail({super.key, required this.genre, required this.year, required this.variant});
   final Genre genre;
@@ -346,7 +277,7 @@ class _SiteGenreRailState extends State<_SiteGenreRail> {
       if (mounted) {
         setState(() {
           items = catalogueUpdatedFirst(unique.values);
-          total=page.total??widget.genre.total;
+          total = page.total ?? widget.genre.total;
           loading = false;
           failed = false;
         });
@@ -378,9 +309,9 @@ class _SiteGenreRailState extends State<_SiteGenreRail> {
     if (failed) {
       return Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerRight, child: TextButton(onPressed: load, child: const Text('تلاش مجدد'))));
     }
-    final count=!FamilyMode.enabled.value&&widget.year==0&&widget.variant.isEmpty?total:null;
-    final label=count==null?widget.genre.name:'${widget.genre.name} ($count)';
-    if (visible.isEmpty) return TextButton(onPressed:open,child:Text('مشاهده آرشیو $label'));
+    final count = !FamilyMode.enabled.value && widget.year == 0 && widget.variant.isEmpty ? total : null;
+    final label = count == null ? widget.genre.name : '${widget.genre.name} ($count)';
+    if (visible.isEmpty) return TextButton(onPressed: open, child: Text('مشاهده آرشیو $label'));
     return _Section(title: label, items: visible, onMore: open);
   }
 }
@@ -964,7 +895,6 @@ class _CinemaHub extends StatelessWidget {
         ]),
       );
 }
-
 
 class _KidsGreeting extends StatelessWidget {
   const _KidsGreeting();
