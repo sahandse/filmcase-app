@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:filmcase/core/api/api_client.dart';
-import 'package:filmcase/features/auth/auth_repository.dart';
+import 'package:filmcase/features/auth/domain/repository/auth_repository.dart';
 import 'package:injectable/injectable.dart';
 
 /// ارتباط با سرویس اتصال دستگاه در API.

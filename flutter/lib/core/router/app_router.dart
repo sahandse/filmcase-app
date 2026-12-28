@@ -2,7 +2,7 @@ import '../ui/cinema_transition.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
-import '../../features/auth/auth_screen.dart';
+import '../../features/auth/presentation/pages/auth/auth_page.dart';
 import '../../features/device_link/presentation/pages/device_link/device_link_page.dart';
 import '../../features/support/presentation/pages/support/support_page.dart';
 import '../../features/support/presentation/pages/title_request/title_request_page.dart';
@@ -75,7 +75,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/calendar', builder: (_, __) => const ReleaseCalendarPage()),
     GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, state) => ImdbHubScreen(initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
     GoRoute(path: '/sync', name: NavRoutes.sync, builder: (_, __) => const SyncPage()),
-    GoRoute(path: '/auth', name: 'auth', builder: (_, __) => TvDevice.active ? const TvAuthScreen() : const AuthScreen()),
+    GoRoute(path: '/auth', name: 'auth', builder: (_, __) => TvDevice.active ? const TvAuthScreen() : const AuthPage()),
     GoRoute(
       path: '/detail/:slug',
       name: NavRoutes.detail,

@@ -10,7 +10,7 @@ import '../../core/models/download_models.dart';
 import '../../core/di/injection_container.dart';
 import '../../core/storage/auth_storage.dart';
 import '../../core/theme/app_theme.dart';
-import '../auth/auth_repository.dart';
+import '../auth/domain/repository/auth_repository.dart';
 import '../tv/tv_catalog.dart';
 
 class ProfileScreen extends StatefulWidget {

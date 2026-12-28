@@ -1,7 +1,7 @@
 import 'package:filmcase/core/api/api_client.dart';
 import 'package:filmcase/core/di/injection_container.dart';
 import 'package:filmcase/core/storage/auth_storage.dart';
-import 'package:filmcase/features/auth/auth_repository.dart';
+import 'package:filmcase/features/auth/domain/repository/auth_repository.dart';
 import 'package:filmcase/features/downloads/download_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

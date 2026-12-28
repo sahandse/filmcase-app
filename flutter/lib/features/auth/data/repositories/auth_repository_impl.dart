@@ -4,37 +4,26 @@ import 'package:injectable/injectable.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/storage/auth_storage.dart';
+import '../../domain/entities/auth_user.dart';
+import '../../domain/repository/auth_repository.dart';
 
-class AuthUser {
-  AuthUser({required this.id, required this.name, required this.email, this.birthdate});
-  final int id;
-  final String name;
-  final String email;
-
-  /// ISO date (yyyy-MM-dd). The server uses it to allow ads for adults.
-  final String? birthdate;
-
-  factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
-        id: int.tryParse(json['id']?.toString() ?? '') ?? 0,
-        name: (json['name'] ?? '').toString(),
-        email: (json['email'] ?? '').toString(),
-        birthdate: json['birthdate']?.toString(),
-      );
-}
-
-/// Account authentication and profile operations.
-@lazySingleton
-class AuthRepository {
-  AuthRepository({required ApiClient api, required AuthStorage storage})
+/// پیاده‌سازی احراز هویت و مدیریت حساب کاربری.
+@LazySingleton(as: AuthRepository)
+class AuthRepositoryImpl implements AuthRepository {
+  AuthRepositoryImpl({required ApiClient api, required AuthStorage storage})
       : _api = api,
         _storage = storage;
 
   final ApiClient _api;
   final AuthStorage _storage;
 
+  @override
   Future<String?> token() => _storage.readToken();
+
+  @override
   Future<bool> isLoggedIn() async => (await token())?.isNotEmpty == true;
 
+  @override
   Future<AuthUser> login(String email, String password) async {
     final resp = await _api.postRaw('/auth/login', body: {
       'email': email,
@@ -46,18 +35,21 @@ class AuthRepository {
     return _handleAuthResponse(resp.rawBody);
   }
 
+  @override
   Future<AuthUser> loginWithGoogle(String idToken) async {
     final resp = await _api.postRaw('/auth/google', body: {'id_token': idToken});
     if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'ورود گوگل ناموفق بود');
     return _handleAuthResponse(resp.rawBody);
   }
 
+  @override
   Future<AuthUser> loginWithTelegram(Map<String, dynamic> data) async {
     final resp = await _api.postRaw('/auth/telegram', body: data);
     if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'ورود تلگرام ناموفق بود');
     return _handleAuthResponse(resp.rawBody);
   }
 
+  @override
   Future<String> startSms(String phone) async {
     final resp = await _api.postRaw('/auth/sms/start', body: {'phone': phone});
     if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'ارسال کد ناموفق بود');
@@ -67,12 +59,14 @@ class AuthRepository {
     return (data['fallback_code'] ?? '').toString();
   }
 
+  @override
   Future<AuthUser> verifySms(String phone, String code) async {
     final resp = await _api.postRaw('/auth/sms/verify', body: {'phone': phone, 'code': code});
     if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'کد ورود نامعتبر است');
     return _handleAuthResponse(resp.rawBody);
   }
 
+  @override
   Future<AuthUser> register(String name, String email, String password, {String? birthdate}) async {
     final resp = await _api.postRaw('/auth/register', body: {
       'name': name,
@@ -87,6 +81,7 @@ class AuthRepository {
     return _handleAuthResponse(resp.rawBody);
   }
 
+  @override
   Future<AuthUser> acceptDeviceLogin(String raw) async {
     final decoded = jsonDecode(raw);
     if (decoded is! Map || decoded['data'] is! Map || decoded['data']['user'] is! Map) throw Exception('اطلاعات حساب معتبر نیست');
@@ -108,7 +103,7 @@ class AuthRepository {
     return user;
   }
 
-  /// Saves the account profile (name and/or birthdate).
+  @override
   Future<AuthUser> updateProfile({String? name, String? birthdate, bool clearBirthdate = false}) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
@@ -130,11 +125,12 @@ class AuthRepository {
     return AuthUser(id: 0, name: name ?? '', email: '');
   }
 
-  /// Saves the birthdate on the account (ISO yyyy-MM-dd), or clears it.
+  @override
   Future<void> saveBirthdate(String? isoDate) async {
     await updateProfile(birthdate: isoDate);
   }
 
+  @override
   Future<void> logout() async {
     final t = await token();
     if (t != null && t.isNotEmpty) {
@@ -145,6 +141,7 @@ class AuthRepository {
     await _storage.clearToken();
   }
 
+  @override
   Future<AuthUser?> me() async {
     final t = await token();
     if (t == null || t.isEmpty) return null;

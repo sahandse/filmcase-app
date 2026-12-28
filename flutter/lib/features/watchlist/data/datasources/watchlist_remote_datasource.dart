@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:injectable/injectable.dart';
 
 import '../../../../core/api/api_client.dart';
-import '../../../auth/auth_repository.dart';
+import '../../../auth/domain/repository/auth_repository.dart';
 
 /// ارتباط با API لیست علاقه‌مندی حساب کاربری.
 @lazySingleton
