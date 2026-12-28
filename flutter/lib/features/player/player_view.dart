@@ -14,12 +14,13 @@ import 'playback_engine.dart';
 import '../settings/release_links.dart';
 import '../history/watch_history.dart';
 import '../sync/domain/usecases/save_progress_usecase.dart';
-import '../../core/di/injection_container.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'presentation/pages/player/controller/cubit/player_cubit.dart';
 import '../tv/tv_catalog.dart';
 import '../../core/family/family_mode.dart';
 import '../../core/theme/app_theme.dart';
 
-class PlayerScreen extends StatefulWidget {
+class PlayerView extends StatefulWidget {
   const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster,this.nextAvailable=false});
   final String? url;
   final String? title;
@@ -29,10 +30,10 @@ class PlayerScreen extends StatefulWidget {
   final bool nextAvailable;
   final List<Map<String, dynamic>> sources;
   @override
-  State<PlayerScreen> createState() => _PlayerScreenState();
+  State<PlayerView> createState() => _PlayerViewState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
+class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
   FilmcasePlaybackEngine? _vp;
   final _remoteFocus = FocusNode(debugLabel: 'TV player');
   final _playFocus = FocusNode(debugLabel: 'TV play');
@@ -320,7 +321,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final streamUrl = safeUri!=null && safeUri.scheme=='https' && safeUri.host.isNotEmpty && !safeUri.hasQuery && !safeUri.hasFragment && safeUri.userInfo.isEmpty ? _activeUrl : null;
       unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': streamUrl}));
       // Signed-in users continue from the same place on other devices.
-      unawaited(sl<SaveProgressUseCase>()(titleKey: widget.mediaKey!, streamUrl: streamUrl, positionMs: pos, durationMs: duration));
+      unawaited(context.read<PlayerCubit>().saveProgress(titleKey: widget.mediaKey!, streamUrl: streamUrl, positionMs: pos, durationMs: duration));
     }
   }
 

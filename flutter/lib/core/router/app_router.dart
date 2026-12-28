@@ -24,7 +24,7 @@ import '../../features/imdb_hub/presentation/pages/imdb_hub/imdb_hub_page.dart';
 import '../../features/calendar/presentation/pages/release_calendar/release_calendar_page.dart';
 import '../../features/updates/presentation/pages/content_updates/content_updates_page.dart';
 import '../../features/library/presentation/pages/personal_library/personal_library_page.dart';
-import '../../features/player/player_screen.dart';
+import '../../features/player/presentation/pages/player/player_page.dart';
 import '../../features/profile/presentation/pages/profile/profile_page.dart';
 import '../../features/search/presentation/pages/search/search_page.dart';
 import '../../features/settings/presentation/pages/settings/settings_page.dart';
@@ -89,7 +89,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/player',
       name: NavRoutes.player,
-      builder: (_, state) => PlayerScreen(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title'], slug: state.uri.queryParameters['slug'], mediaKey: state.uri.queryParameters['mediaKey'], poster: state.uri.queryParameters['poster'], sources: state.extra is List<Map<String, dynamic>> ? state.extra as List<Map<String, dynamic>> : state.extra is Map && (state.extra as Map)['sources'] is List<Map<String,dynamic>> ? (state.extra as Map)['sources'] as List<Map<String,dynamic>> : const [], nextAvailable: state.extra is Map && (state.extra as Map)['next_available']==true),
+      builder: (_, state) => PlayerPage(url: state.uri.queryParameters['url'], title: state.uri.queryParameters['title'], slug: state.uri.queryParameters['slug'], mediaKey: state.uri.queryParameters['mediaKey'], poster: state.uri.queryParameters['poster'], sources: state.extra is List<Map<String, dynamic>> ? state.extra as List<Map<String, dynamic>> : state.extra is Map && (state.extra as Map)['sources'] is List<Map<String,dynamic>> ? (state.extra as Map)['sources'] as List<Map<String,dynamic>> : const [], nextAvailable: state.extra is Map && (state.extra as Map)['next_available']==true),
     ),
   ],
 );
