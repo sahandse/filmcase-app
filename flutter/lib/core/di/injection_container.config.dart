@@ -59,6 +59,18 @@ import '../../features/device_link/domain/usecases/extract_device_code_usecase.d
 import '../../features/device_link/presentation/pages/device_link/controller/cubit/device_link_cubit.dart'
     as _i461;
 import '../../features/downloads/download_repository.dart' as _i378;
+import '../../features/family/data/repositories/family_lock_repository_impl.dart'
+    as _i319;
+import '../../features/family/domain/repository/family_lock_repository.dart'
+    as _i583;
+import '../../features/family/domain/usecases/activate_family_mode_usecase.dart'
+    as _i608;
+import '../../features/family/domain/usecases/deactivate_family_mode_usecase.dart'
+    as _i74;
+import '../../features/family/domain/usecases/is_family_mode_enabled_usecase.dart'
+    as _i606;
+import '../../features/family/presentation/pages/family/controller/cubit/family_cubit.dart'
+    as _i779;
 import '../../features/genres/data/datasources/genre_catalogue.dart' as _i1062;
 import '../../features/genres/data/repositories/genre_archive_repository_impl.dart'
     as _i79;
@@ -96,6 +108,42 @@ import '../../features/library/domain/usecases/watch_library_changes_usecase.dar
     as _i753;
 import '../../features/library/presentation/pages/personal_library/controller/cubit/personal_library_cubit.dart'
     as _i991;
+import '../../features/splash/data/datasources/splash_remote_datasource.dart'
+    as _i220;
+import '../../features/splash/data/repositories/splash_repository_impl.dart'
+    as _i554;
+import '../../features/splash/domain/repository/splash_repository.dart'
+    as _i682;
+import '../../features/splash/domain/usecases/resolve_splash_usecase.dart'
+    as _i87;
+import '../../features/splash/presentation/pages/splash/controller/cubit/splash_cubit.dart'
+    as _i105;
+import '../../features/support/data/datasources/support_remote_datasource.dart'
+    as _i321;
+import '../../features/support/data/repositories/support_repository_impl.dart'
+    as _i387;
+import '../../features/support/domain/repository/support_repository.dart'
+    as _i762;
+import '../../features/support/domain/usecases/create_support_ticket_usecase.dart'
+    as _i379;
+import '../../features/support/domain/usecases/is_support_logged_in_usecase.dart'
+    as _i716;
+import '../../features/support/domain/usecases/load_support_tickets_usecase.dart'
+    as _i104;
+import '../../features/support/domain/usecases/load_ticket_thread_usecase.dart'
+    as _i173;
+import '../../features/support/domain/usecases/send_ticket_message_usecase.dart'
+    as _i612;
+import '../../features/support/domain/usecases/submit_title_request_usecase.dart'
+    as _i483;
+import '../../features/support/presentation/pages/new_ticket/controller/cubit/new_ticket_cubit.dart'
+    as _i506;
+import '../../features/support/presentation/pages/support/controller/cubit/support_cubit.dart'
+    as _i878;
+import '../../features/support/presentation/pages/ticket_thread/controller/cubit/ticket_thread_cubit.dart'
+    as _i640;
+import '../../features/support/presentation/pages/title_request/controller/cubit/title_request_cubit.dart'
+    as _i494;
 import '../../features/sync/data/datasources/sync_remote_datasource.dart'
     as _i445;
 import '../../features/sync/data/repositories/sync_repository_impl.dart'
@@ -172,17 +220,36 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i105.WatchlistLocalDataSource>(
       () => _i105.WatchlistLocalDataSource(gh<_i460.SharedPreferences>()),
     );
+    gh.lazySingleton<_i583.FamilyLockRepository>(
+      () => const _i319.FamilyLockRepositoryImpl(),
+    );
     gh.lazySingleton<_i3.AuthStorage>(
       () => _i3.AuthStorage(
         gh<_i460.SharedPreferences>(),
         gh<_i558.FlutterSecureStorage>(),
       ),
     );
+    gh.lazySingleton<_i608.ActivateFamilyModeUseCase>(
+      () => _i608.ActivateFamilyModeUseCase(gh<_i583.FamilyLockRepository>()),
+    );
+    gh.lazySingleton<_i74.DeactivateFamilyModeUseCase>(
+      () => _i74.DeactivateFamilyModeUseCase(gh<_i583.FamilyLockRepository>()),
+    );
+    gh.lazySingleton<_i606.IsFamilyModeEnabledUseCase>(
+      () => _i606.IsFamilyModeEnabledUseCase(gh<_i583.FamilyLockRepository>()),
+    );
     gh.lazySingleton<_i757.HistoryRepository>(
       () => _i751.HistoryRepositoryImpl(gh<_i665.HistoryLocalDataSource>()),
     );
     gh.lazySingleton<_i401.LibraryRepository>(
       () => _i912.LibraryRepositoryImpl(gh<_i534.LibraryLocalDataSource>()),
+    );
+    gh.factory<_i779.FamilyCubit>(
+      () => _i779.FamilyCubit(
+        gh<_i606.IsFamilyModeEnabledUseCase>(),
+        gh<_i608.ActivateFamilyModeUseCase>(),
+        gh<_i74.DeactivateFamilyModeUseCase>(),
+      ),
     );
     gh.lazySingleton<_i108.LoadPersonalLibraryUseCase>(
       () => _i108.LoadPersonalLibraryUseCase(gh<_i401.LibraryRepository>()),
@@ -231,6 +298,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i759.ReleaseCalendarRemoteDataSource>(
       () => _i759.ReleaseCalendarRemoteDataSource(gh<_i277.ApiClient>()),
     );
+    gh.lazySingleton<_i220.SplashRemoteDataSource>(
+      () => _i220.SplashRemoteDataSource(gh<_i277.ApiClient>()),
+    );
+    gh.lazySingleton<_i321.SupportRemoteDataSource>(
+      () => _i321.SupportRemoteDataSource(gh<_i277.ApiClient>()),
+    );
     gh.lazySingleton<_i185.ContentUpdatesRemoteDataSource>(
       () => _i185.ContentUpdatesRemoteDataSource(gh<_i277.ApiClient>()),
     );
@@ -271,6 +344,15 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.factory<_i768.GenreArchiveCubit>(
       () => _i768.GenreArchiveCubit(gh<_i260.LoadGenreArchiveUseCase>()),
+    );
+    gh.lazySingleton<_i762.SupportRepository>(
+      () => _i387.SupportRepositoryImpl(
+        gh<_i321.SupportRemoteDataSource>(),
+        gh<_i4.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i682.SplashRepository>(
+      () => _i554.SplashRepositoryImpl(gh<_i220.SplashRemoteDataSource>()),
     );
     gh.lazySingleton<_i334.ReleaseCalendarRepository>(
       () => _i364.ReleaseCalendarRepositoryImpl(
@@ -316,6 +398,33 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i844.ContentUpdatesCubit>(
       () => _i844.ContentUpdatesCubit(gh<_i417.LoadContentUpdatesUseCase>()),
     );
+    gh.lazySingleton<_i87.ResolveSplashUseCase>(
+      () => _i87.ResolveSplashUseCase(gh<_i682.SplashRepository>()),
+    );
+    gh.lazySingleton<_i379.CreateSupportTicketUseCase>(
+      () => _i379.CreateSupportTicketUseCase(gh<_i762.SupportRepository>()),
+    );
+    gh.lazySingleton<_i716.IsSupportLoggedInUseCase>(
+      () => _i716.IsSupportLoggedInUseCase(gh<_i762.SupportRepository>()),
+    );
+    gh.lazySingleton<_i104.LoadSupportTicketsUseCase>(
+      () => _i104.LoadSupportTicketsUseCase(gh<_i762.SupportRepository>()),
+    );
+    gh.lazySingleton<_i173.LoadTicketThreadUseCase>(
+      () => _i173.LoadTicketThreadUseCase(gh<_i762.SupportRepository>()),
+    );
+    gh.lazySingleton<_i612.SendTicketMessageUseCase>(
+      () => _i612.SendTicketMessageUseCase(gh<_i762.SupportRepository>()),
+    );
+    gh.lazySingleton<_i483.SubmitTitleRequestUseCase>(
+      () => _i483.SubmitTitleRequestUseCase(gh<_i762.SupportRepository>()),
+    );
+    gh.factory<_i878.SupportCubit>(
+      () => _i878.SupportCubit(
+        gh<_i716.IsSupportLoggedInUseCase>(),
+        gh<_i104.LoadSupportTicketsUseCase>(),
+      ),
+    );
     gh.lazySingleton<_i689.DeviceLinkRepository>(
       () => _i241.DeviceLinkRepositoryImpl(
         gh<_i417.DeviceLinkRemoteDataSource>(),
@@ -333,6 +442,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i689.ApproveDeviceLoginUseCase>(),
       ),
     );
+    gh.factory<_i105.SplashCubit>(
+      () => _i105.SplashCubit(gh<_i87.ResolveSplashUseCase>()),
+    );
     gh.factory<_i406.ReleaseCalendarCubit>(
       () => _i406.ReleaseCalendarCubit(gh<_i509.LoadReleaseCalendarUseCase>()),
     );
@@ -349,6 +461,18 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i665.HistoryLocalDataSource>(),
         gh<_i460.SharedPreferences>(),
       ),
+    );
+    gh.factory<_i494.TitleRequestCubit>(
+      () => _i494.TitleRequestCubit(gh<_i483.SubmitTitleRequestUseCase>()),
+    );
+    gh.factory<_i640.TicketThreadCubit>(
+      () => _i640.TicketThreadCubit(
+        gh<_i173.LoadTicketThreadUseCase>(),
+        gh<_i612.SendTicketMessageUseCase>(),
+      ),
+    );
+    gh.factory<_i506.NewTicketCubit>(
+      () => _i506.NewTicketCubit(gh<_i379.CreateSupportTicketUseCase>()),
     );
     gh.factory<_i492.WatchlistCubit>(
       () => _i492.WatchlistCubit(
