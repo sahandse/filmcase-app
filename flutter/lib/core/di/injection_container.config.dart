@@ -15,6 +15,24 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:shared_preferences/shared_preferences.dart' as _i460;
 
+import '../../features/actors/data/datasources/actors_local_datasource.dart'
+    as _i342;
+import '../../features/actors/data/datasources/actors_remote_datasource.dart'
+    as _i1002;
+import '../../features/actors/data/repositories/actors_repository_impl.dart'
+    as _i927;
+import '../../features/actors/domain/repository/actors_repository.dart'
+    as _i635;
+import '../../features/actors/domain/usecases/load_actor_titles_usecase.dart'
+    as _i1064;
+import '../../features/actors/domain/usecases/load_actors_usecase.dart'
+    as _i906;
+import '../../features/actors/domain/usecases/toggle_followed_actor_usecase.dart'
+    as _i720;
+import '../../features/actors/presentation/pages/actor_titles/controller/cubit/actor_titles_cubit.dart'
+    as _i290;
+import '../../features/actors/presentation/pages/actors/controller/cubit/actors_cubit.dart'
+    as _i891;
 import '../../features/auth/auth_repository.dart' as _i4;
 import '../../features/calendar/data/datasources/release_calendar_remote_datasource.dart'
     as _i759;
@@ -78,6 +96,21 @@ import '../../features/library/domain/usecases/watch_library_changes_usecase.dar
     as _i753;
 import '../../features/library/presentation/pages/personal_library/controller/cubit/personal_library_cubit.dart'
     as _i991;
+import '../../features/sync/data/datasources/sync_remote_datasource.dart'
+    as _i445;
+import '../../features/sync/data/repositories/sync_repository_impl.dart'
+    as _i91;
+import '../../features/sync/domain/repository/sync_repository.dart' as _i133;
+import '../../features/sync/domain/usecases/load_local_saved_count_usecase.dart'
+    as _i424;
+import '../../features/sync/domain/usecases/save_progress_usecase.dart'
+    as _i645;
+import '../../features/sync/domain/usecases/sync_progress_usecase.dart'
+    as _i181;
+import '../../features/sync/domain/usecases/sync_watchlist_usecase.dart'
+    as _i121;
+import '../../features/sync/presentation/pages/sync/controller/cubit/sync_cubit.dart'
+    as _i421;
 import '../../features/updates/data/datasources/content_updates_remote_datasource.dart'
     as _i185;
 import '../../features/updates/data/repositories/content_updates_repository_impl.dart'
@@ -123,6 +156,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i72.ExtractDeviceCodeUseCase>(
       () => const _i72.ExtractDeviceCodeUseCase(),
+    );
+    gh.lazySingleton<_i342.ActorsLocalDataSource>(
+      () => _i342.ActorsLocalDataSource(gh<_i460.SharedPreferences>()),
     );
     gh.lazySingleton<_i378.DownloadRepository>(
       () => _i378.DownloadRepository(gh<_i460.SharedPreferences>()),
@@ -189,6 +225,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i380.GenreArchiveRepository>(
       () => _i79.GenreArchiveRepositoryImpl(gh<_i1062.GenreCatalogue>()),
     );
+    gh.lazySingleton<_i1002.ActorsRemoteDataSource>(
+      () => _i1002.ActorsRemoteDataSource(gh<_i277.ApiClient>()),
+    );
     gh.lazySingleton<_i759.ReleaseCalendarRemoteDataSource>(
       () => _i759.ReleaseCalendarRemoteDataSource(gh<_i277.ApiClient>()),
     );
@@ -198,15 +237,36 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i260.LoadGenreArchiveUseCase>(
       () => _i260.LoadGenreArchiveUseCase(gh<_i380.GenreArchiveRepository>()),
     );
+    gh.lazySingleton<_i635.ActorsRepository>(
+      () => _i927.ActorsRepositoryImpl(
+        gh<_i1002.ActorsRemoteDataSource>(),
+        gh<_i342.ActorsLocalDataSource>(),
+      ),
+    );
     gh.lazySingleton<_i4.AuthRepository>(
       () => _i4.AuthRepository(
         api: gh<_i277.ApiClient>(),
         storage: gh<_i3.AuthStorage>(),
       ),
     );
+    gh.lazySingleton<_i1064.LoadActorTitlesUseCase>(
+      () => _i1064.LoadActorTitlesUseCase(gh<_i635.ActorsRepository>()),
+    );
+    gh.lazySingleton<_i906.LoadActorsUseCase>(
+      () => _i906.LoadActorsUseCase(gh<_i635.ActorsRepository>()),
+    );
+    gh.lazySingleton<_i720.ToggleFollowedActorUseCase>(
+      () => _i720.ToggleFollowedActorUseCase(gh<_i635.ActorsRepository>()),
+    );
     gh.lazySingleton<_i86.ContentUpdatesRepository>(
       () => _i67.ContentUpdatesRepositoryImpl(
         gh<_i185.ContentUpdatesRemoteDataSource>(),
+      ),
+    );
+    gh.factory<_i891.ActorsCubit>(
+      () => _i891.ActorsCubit(
+        gh<_i906.LoadActorsUseCase>(),
+        gh<_i720.ToggleFollowedActorUseCase>(),
       ),
     );
     gh.factory<_i768.GenreArchiveCubit>(
@@ -221,8 +281,17 @@ extension GetItInjectableX on _i174.GetIt {
       () =>
           _i417.LoadContentUpdatesUseCase(gh<_i86.ContentUpdatesRepository>()),
     );
+    gh.factory<_i290.ActorTitlesCubit>(
+      () => _i290.ActorTitlesCubit(gh<_i1064.LoadActorTitlesUseCase>()),
+    );
     gh.lazySingleton<_i417.DeviceLinkRemoteDataSource>(
       () => _i417.DeviceLinkRemoteDataSource(
+        api: gh<_i277.ApiClient>(),
+        auth: gh<_i4.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i445.SyncRemoteDataSource>(
+      () => _i445.SyncRemoteDataSource(
         api: gh<_i277.ApiClient>(),
         auth: gh<_i4.AuthRepository>(),
       ),
@@ -273,10 +342,37 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i444.RemoveWatchlistItemUseCase>(
       () => _i444.RemoveWatchlistItemUseCase(gh<_i132.WatchlistRepository>()),
     );
+    gh.lazySingleton<_i133.SyncRepository>(
+      () => _i91.SyncRepositoryImpl(
+        gh<_i445.SyncRemoteDataSource>(),
+        gh<_i105.WatchlistLocalDataSource>(),
+        gh<_i665.HistoryLocalDataSource>(),
+        gh<_i460.SharedPreferences>(),
+      ),
+    );
     gh.factory<_i492.WatchlistCubit>(
       () => _i492.WatchlistCubit(
         gh<_i642.LoadWatchlistUseCase>(),
         gh<_i444.RemoveWatchlistItemUseCase>(),
+      ),
+    );
+    gh.lazySingleton<_i424.LoadLocalSavedCountUseCase>(
+      () => _i424.LoadLocalSavedCountUseCase(gh<_i133.SyncRepository>()),
+    );
+    gh.lazySingleton<_i645.SaveProgressUseCase>(
+      () => _i645.SaveProgressUseCase(gh<_i133.SyncRepository>()),
+    );
+    gh.lazySingleton<_i181.SyncProgressUseCase>(
+      () => _i181.SyncProgressUseCase(gh<_i133.SyncRepository>()),
+    );
+    gh.lazySingleton<_i121.SyncWatchlistUseCase>(
+      () => _i121.SyncWatchlistUseCase(gh<_i133.SyncRepository>()),
+    );
+    gh.factory<_i421.SyncCubit>(
+      () => _i421.SyncCubit(
+        gh<_i424.LoadLocalSavedCountUseCase>(),
+        gh<_i121.SyncWatchlistUseCase>(),
+        gh<_i181.SyncProgressUseCase>(),
       ),
     );
     return this;
