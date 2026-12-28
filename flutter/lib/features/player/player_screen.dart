@@ -13,7 +13,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'playback_engine.dart';
 import '../settings/release_links.dart';
 import '../history/watch_history.dart';
-import '../sync/progress_api.dart';
+import '../sync/domain/usecases/save_progress_usecase.dart';
+import '../../core/di/injection_container.dart';
 import '../tv/tv_catalog.dart';
 import '../../core/family/family_mode.dart';
 import '../../core/theme/app_theme.dart';
@@ -319,7 +320,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final streamUrl = safeUri!=null && safeUri.scheme=='https' && safeUri.host.isNotEmpty && !safeUri.hasQuery && !safeUri.hasFragment && safeUri.userInfo.isEmpty ? _activeUrl : null;
       unawaited(WatchHistory.record(prefs, {'key': widget.mediaKey, 'slug': widget.slug, 'title': widget.title, 'poster': widget.poster, 'position': pos, 'duration': duration, 'completed': pos >= duration - 5000, 'stream_url': streamUrl}));
       // Signed-in users continue from the same place on other devices.
-      unawaited(ProgressApi().save(titleKey: widget.mediaKey!, streamUrl: streamUrl, positionMs: pos, durationMs: duration));
+      unawaited(sl<SaveProgressUseCase>()(titleKey: widget.mediaKey!, streamUrl: streamUrl, positionMs: pos, durationMs: duration));
     }
   }
 

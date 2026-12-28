@@ -6,7 +6,8 @@ import '../../features/auth/auth_screen.dart';
 import '../../features/device_link/presentation/pages/device_link/device_link_page.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/support/request_screen.dart';
-import '../../features/actors/actors_screen.dart';
+import '../../features/actors/presentation/pages/actors/actors_page.dart';
+import '../../features/actors/presentation/pages/actor_titles/actor_titles_page.dart';
 import '../../features/reels/reels_screen.dart';
 import '../../features/tv/tv_catalog.dart';
 import '../../features/tv/tv_discover.dart';
@@ -27,7 +28,7 @@ import '../../features/profile/profile_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/splash/splash_screen.dart';
-import '../../features/sync/sync_screen.dart';
+import '../../features/sync/presentation/pages/sync/sync_page.dart';
 import '../../features/watchlist/presentation/pages/watchlist/watchlist_page.dart';
 import '../api/api_constants.dart';
 
@@ -60,8 +61,8 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryPage()),
     GoRoute(path: '/reels', builder: (_, __) => const ReelsScreen()),
-    GoRoute(path: '/actors', builder: (_, __) => const ActorsScreen()),
-    GoRoute(path: '/actors/:name', builder: (_, state) => ActorTitlesScreen(actorName: Uri.decodeComponent(state.pathParameters['name'] ?? ''))),
+    GoRoute(path: '/actors', builder: (_, __) => const ActorsPage()),
+    GoRoute(path: '/actors/:name', builder: (_, state) => ActorTitlesPage(actorName: Uri.decodeComponent(state.pathParameters['name'] ?? ''))),
       ],
     ),
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkPage()),
@@ -73,7 +74,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/updates', builder: (_, __) => const ContentUpdatesPage()),
     GoRoute(path: '/calendar', builder: (_, __) => const ReleaseCalendarPage()),
     GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, state) => ImdbHubScreen(initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
-    GoRoute(path: '/sync', name: NavRoutes.sync, builder: (_, __) => const SyncScreen()),
+    GoRoute(path: '/sync', name: NavRoutes.sync, builder: (_, __) => const SyncPage()),
     GoRoute(path: '/auth', name: 'auth', builder: (_, __) => TvDevice.active ? const TvAuthScreen() : const AuthScreen()),
     GoRoute(
       path: '/detail/:slug',
