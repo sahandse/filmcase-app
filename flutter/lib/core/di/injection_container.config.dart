@@ -254,6 +254,18 @@ import '../../features/sync/domain/usecases/sync_watchlist_usecase.dart'
     as _i121;
 import '../../features/sync/presentation/pages/sync/controller/cubit/sync_cubit.dart'
     as _i421;
+import '../../features/tv/data/datasources/tv_catalog_remote_datasource.dart'
+    as _i974;
+import '../../features/tv/data/repositories/tv_catalog_repository_impl.dart'
+    as _i606;
+import '../../features/tv/domain/repository/tv_catalog_repository.dart'
+    as _i1023;
+import '../../features/tv/domain/usecases/fetch_tv_home_usecase.dart' as _i623;
+import '../../features/tv/domain/usecases/fetch_tv_titles_usecase.dart'
+    as _i942;
+import '../../features/tv/domain/usecases/load_tv_genres_usecase.dart' as _i664;
+import '../../features/tv/presentation/pages/tv_catalog/controller/cubit/tv_catalog_cubit.dart'
+    as _i759;
 import '../../features/updates/data/datasources/content_updates_remote_datasource.dart'
     as _i185;
 import '../../features/updates/data/repositories/content_updates_repository_impl.dart'
@@ -452,6 +464,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i321.SupportRemoteDataSource>(
       () => _i321.SupportRemoteDataSource(gh<_i277.ApiClient>()),
     );
+    gh.lazySingleton<_i974.TvCatalogRemoteDataSource>(
+      () => _i974.TvCatalogRemoteDataSource(gh<_i277.ApiClient>()),
+    );
     gh.lazySingleton<_i185.ContentUpdatesRemoteDataSource>(
       () => _i185.ContentUpdatesRemoteDataSource(gh<_i277.ApiClient>()),
     );
@@ -535,6 +550,10 @@ extension GetItInjectableX on _i174.GetIt {
         auth: gh<_i961.AuthRepository>(),
       ),
     );
+    gh.lazySingleton<_i1023.TvCatalogRepository>(
+      () =>
+          _i606.TvCatalogRepositoryImpl(gh<_i974.TvCatalogRemoteDataSource>()),
+    );
     gh.lazySingleton<_i541.HomeRepository>(
       () => _i76.HomeRepositoryImpl(
         gh<_i278.HomeRemoteDataSource>(),
@@ -597,6 +616,15 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i866.LoadSiteGenresUseCase>(
       () => _i866.LoadSiteGenresUseCase(gh<_i541.HomeRepository>()),
     );
+    gh.lazySingleton<_i623.FetchTvHomeUseCase>(
+      () => _i623.FetchTvHomeUseCase(gh<_i1023.TvCatalogRepository>()),
+    );
+    gh.lazySingleton<_i942.FetchTvTitlesUseCase>(
+      () => _i942.FetchTvTitlesUseCase(gh<_i1023.TvCatalogRepository>()),
+    );
+    gh.lazySingleton<_i664.LoadTvGenresUseCase>(
+      () => _i664.LoadTvGenresUseCase(gh<_i1023.TvCatalogRepository>()),
+    );
     gh.factory<_i878.SupportCubit>(
       () => _i878.SupportCubit(
         gh<_i716.IsSupportLoggedInUseCase>(),
@@ -640,6 +668,14 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i941.RegisterUseCase>(),
         gh<_i432.StartSmsUseCase>(),
         gh<_i365.VerifySmsUseCase>(),
+      ),
+    );
+    gh.factory<_i759.TvCatalogCubit>(
+      () => _i759.TvCatalogCubit(
+        gh<_i623.FetchTvHomeUseCase>(),
+        gh<_i942.FetchTvTitlesUseCase>(),
+        gh<_i664.LoadTvGenresUseCase>(),
+        gh<_i460.SharedPreferences>(),
       ),
     );
     gh.lazySingleton<_i417.LoadContentUpdatesUseCase>(
