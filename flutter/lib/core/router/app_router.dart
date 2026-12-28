@@ -26,7 +26,7 @@ import '../../features/library/presentation/pages/personal_library/personal_libr
 import '../../features/player/player_screen.dart';
 import '../../features/profile/presentation/pages/profile/profile_page.dart';
 import '../../features/search/search_screen.dart';
-import '../../features/settings/settings_screen.dart';
+import '../../features/settings/presentation/pages/settings/settings_page.dart';
 import '../../features/splash/presentation/pages/splash/splash_page.dart';
 import '../../features/sync/presentation/pages/sync/sync_page.dart';
 import '../../features/watchlist/presentation/pages/watchlist/watchlist_page.dart';
@@ -70,7 +70,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/request-title', builder: (_, __) => const TitleRequestPage()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyPage()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryPage()),
-    GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
+    GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsPage()),
     GoRoute(path: '/updates', builder: (_, __) => const ContentUpdatesPage()),
     GoRoute(path: '/calendar', builder: (_, __) => const ReleaseCalendarPage()),
     GoRoute(path: '/imdb', name: NavRoutes.imdbHub, builder: (_, state) => ImdbHubScreen(initialTab: int.tryParse(state.uri.queryParameters['tab'] ?? '') ?? 0)),
