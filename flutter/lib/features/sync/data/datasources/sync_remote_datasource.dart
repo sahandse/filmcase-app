@@ -1,4 +1,5 @@
 import 'package:filmcase/core/api/api_client.dart';
+import 'package:filmcase/core/models/filmcase_models.dart';
 import 'package:filmcase/features/auth/auth_repository.dart';
 import 'package:injectable/injectable.dart';
 
