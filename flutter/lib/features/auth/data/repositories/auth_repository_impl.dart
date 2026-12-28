@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:injectable/injectable.dart';
 
-import '../../../core/api/api_client.dart';
-import '../../../core/storage/auth_storage.dart';
+import 'package:filmcase/core/api/api_client.dart';
+import 'package:filmcase/core/storage/auth_storage.dart';
 import '../../domain/entities/auth_user.dart';
 import '../../domain/repository/auth_repository.dart';
 
