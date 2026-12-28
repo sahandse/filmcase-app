@@ -175,6 +175,8 @@ import '../../features/library/domain/usecases/watch_library_changes_usecase.dar
     as _i753;
 import '../../features/library/presentation/pages/personal_library/controller/cubit/personal_library_cubit.dart'
     as _i991;
+import '../../features/player/presentation/pages/player/controller/cubit/player_cubit.dart'
+    as _i968;
 import '../../features/profile/presentation/pages/profile/controller/cubit/profile_cubit.dart'
     as _i163;
 import '../../features/reels/data/datasources/reels_remote_datasource.dart'
@@ -781,6 +783,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i121.SyncWatchlistUseCase>(
       () => _i121.SyncWatchlistUseCase(gh<_i133.SyncRepository>()),
+    );
+    gh.factory<_i968.PlayerCubit>(
+      () => _i968.PlayerCubit(gh<_i645.SaveProgressUseCase>()),
     );
     gh.factory<_i105.SplashCubit>(
       () => _i105.SplashCubit(gh<_i87.ResolveSplashUseCase>()),
