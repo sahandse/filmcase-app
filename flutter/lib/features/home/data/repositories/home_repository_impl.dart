@@ -1,3 +1,4 @@
+import 'package:filmcase/core/models/filmcase_models.dart';
 import 'package:filmcase/features/genres/data/datasources/genre_catalogue.dart';
 import 'package:injectable/injectable.dart';
 
