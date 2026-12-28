@@ -56,6 +56,18 @@ import '../../features/auth/domain/usecases/update_profile_usecase.dart'
 import '../../features/auth/domain/usecases/verify_sms_usecase.dart' as _i365;
 import '../../features/auth/presentation/pages/auth/controller/cubit/auth_cubit.dart'
     as _i126;
+import '../../features/browse/data/datasources/browse_remote_datasource.dart'
+    as _i454;
+import '../../features/browse/data/repositories/browse_repository_impl.dart'
+    as _i791;
+import '../../features/browse/domain/repository/browse_repository.dart'
+    as _i767;
+import '../../features/browse/domain/usecases/fetch_browse_page_usecase.dart'
+    as _i718;
+import '../../features/browse/domain/usecases/load_browse_genres_usecase.dart'
+    as _i144;
+import '../../features/browse/presentation/pages/browse/controller/cubit/browse_cubit.dart'
+    as _i321;
 import '../../features/calendar/data/datasources/release_calendar_remote_datasource.dart'
     as _i759;
 import '../../features/calendar/data/repositories/release_calendar_repository_impl.dart'
@@ -395,6 +407,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i1002.ActorsRemoteDataSource>(
       () => _i1002.ActorsRemoteDataSource(gh<_i277.ApiClient>()),
     );
+    gh.lazySingleton<_i454.BrowseRemoteDataSource>(
+      () => _i454.BrowseRemoteDataSource(gh<_i277.ApiClient>()),
+    );
     gh.lazySingleton<_i759.ReleaseCalendarRemoteDataSource>(
       () => _i759.ReleaseCalendarRemoteDataSource(gh<_i277.ApiClient>()),
     );
@@ -507,6 +522,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i720.ToggleFollowedActorUseCase>(
       () => _i720.ToggleFollowedActorUseCase(gh<_i635.ActorsRepository>()),
+    );
+    gh.lazySingleton<_i767.BrowseRepository>(
+      () => _i791.BrowseRepositoryImpl(gh<_i454.BrowseRemoteDataSource>()),
     );
     gh.lazySingleton<_i379.CreateSupportTicketUseCase>(
       () => _i379.CreateSupportTicketUseCase(gh<_i762.SupportRepository>()),
@@ -639,6 +657,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i844.ContentUpdatesCubit>(
       () => _i844.ContentUpdatesCubit(gh<_i417.LoadContentUpdatesUseCase>()),
     );
+    gh.lazySingleton<_i718.FetchBrowsePageUseCase>(
+      () => _i718.FetchBrowsePageUseCase(gh<_i767.BrowseRepository>()),
+    );
+    gh.lazySingleton<_i144.LoadBrowseGenresUseCase>(
+      () => _i144.LoadBrowseGenresUseCase(gh<_i767.BrowseRepository>()),
+    );
     gh.lazySingleton<_i1056.LoadReelsUseCase>(
       () => _i1056.LoadReelsUseCase(gh<_i68.ReelsRepository>()),
     );
@@ -679,6 +703,15 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i424.LoadLocalSavedCountUseCase>(),
         gh<_i121.SyncWatchlistUseCase>(),
         gh<_i181.SyncProgressUseCase>(),
+      ),
+    );
+    gh.factory<_i321.BrowseCubit>(
+      () => _i321.BrowseCubit(
+        gh<_i718.FetchBrowsePageUseCase>(),
+        gh<_i144.LoadBrowseGenresUseCase>(),
+        gh<_i460.SharedPreferences>(),
+        gh<_i1057.AddWatchlistItemUseCase>(),
+        gh<_i444.RemoveWatchlistItemUseCase>(),
       ),
     );
     gh.factory<_i406.ReleaseCalendarCubit>(
