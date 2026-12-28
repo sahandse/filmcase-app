@@ -54,6 +54,18 @@ class WatchlistRepositoryImpl implements WatchlistRepository {
   }
 
   @override
+  Future<void> add(String key) async {
+    final keys = _local.readKeys();
+    if (!keys.contains(key)) {
+      keys.add(key);
+      await _local.writeKeys(keys);
+    }
+    try {
+      await _remote.add(key);
+    } catch (_) {}
+  }
+
+  @override
   Future<void> remove(String key) async {
     final keys = _local.readKeys()..remove(key);
     await _local.writeKeys(keys);

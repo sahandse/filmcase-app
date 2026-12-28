@@ -2,7 +2,8 @@ import 'package:filmcase/core/api/api_client.dart';
 
 import 'package:filmcase/features/reels/presentation/pages/reels/controller/cubit/reels_cubit.dart';
 import 'package:filmcase/features/reels/presentation/pages/reels/controller/cubit/reels_state.dart';
-import 'package:filmcase/features/watchlist/data/datasources/watchlist_remote_datasource.dart';
+import 'package:filmcase/features/watchlist/domain/usecases/add_watchlist_item_usecase.dart';
+import 'package:filmcase/features/watchlist/domain/usecases/remove_watchlist_item_usecase.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,20 +12,26 @@ class MockApiClient extends Mock implements ApiClient {}
 
 class MockSharedPreferences extends Mock implements SharedPreferences {}
 
-class MockWatchlistRemoteDataSource extends Mock implements WatchlistRemoteDataSource {}
+class MockAddWatchlistItemUseCase extends Mock implements AddWatchlistItemUseCase {}
+
+class MockRemoveWatchlistItemUseCase extends Mock implements RemoveWatchlistItemUseCase {}
 
 void main() {
   late MockApiClient api;
   late MockSharedPreferences prefs;
-  late MockWatchlistRemoteDataSource watchlist;
+  late MockAddWatchlistItemUseCase add;
+  late MockRemoveWatchlistItemUseCase remove;
   late ReelsCubit cubit;
 
   setUp(() {
     api = MockApiClient();
     prefs = MockSharedPreferences();
-    watchlist = MockWatchlistRemoteDataSource();
+    add = MockAddWatchlistItemUseCase();
+    remove = MockRemoveWatchlistItemUseCase();
     when(() => prefs.getStringList('filmcase_saved_titles')).thenReturn(const <String>[]);
-    cubit = ReelsCubit(api, prefs, watchlist);
+    when(() => add.call(any())).thenAnswer((_) async {});
+    when(() => remove.call(any())).thenAnswer((_) async {});
+    cubit = ReelsCubit(api, prefs, add, remove);
   });
 
   tearDown(() async {

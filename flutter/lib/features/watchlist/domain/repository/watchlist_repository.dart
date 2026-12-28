@@ -4,5 +4,7 @@ import '../entities/watchlist_snapshot.dart';
 abstract class WatchlistRepository {
   Future<WatchlistSnapshot> load();
 
+  Future<void> add(String key);
+
   Future<void> remove(String key);
 }

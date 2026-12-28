@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:filmcase/core/api/api_client.dart';
 import 'package:filmcase/core/family/family_mode.dart';
 import 'package:filmcase/core/models/filmcase_models.dart';
-import 'package:filmcase/features/watchlist/data/datasources/watchlist_remote_datasource.dart';
+import 'package:filmcase/features/watchlist/domain/usecases/add_watchlist_item_usecase.dart';
+import 'package:filmcase/features/watchlist/domain/usecases/remove_watchlist_item_usecase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,11 +13,12 @@ import 'reels_state.dart';
 
 @injectable
 class ReelsCubit extends Cubit<ReelsState> {
-  ReelsCubit(this._api, this._prefs, this._watchlist) : super(const ReelsState());
+  ReelsCubit(this._api, this._prefs, this._add, this._remove) : super(const ReelsState());
 
   final ApiClient _api;
   final SharedPreferences _prefs;
-  final WatchlistRemoteDataSource _watchlist;
+  final AddWatchlistItemUseCase _add;
+  final RemoveWatchlistItemUseCase _remove;
 
   Future<void> load() async {
     emit(state.copyWith(loading: true, failed: false));
@@ -58,9 +60,9 @@ class ReelsCubit extends Cubit<ReelsState> {
     await _prefs.setStringList('filmcase_saved_titles', saved);
     try {
       if (added) {
-        await _watchlist.add(key);
+        await _add(key);
       } else {
-        await _watchlist.remove(key);
+        await _remove(key);
       }
     } catch (_) {}
     emit(state.copyWith(liked: saved.toSet()));
