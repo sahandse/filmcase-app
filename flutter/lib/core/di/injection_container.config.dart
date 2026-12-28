@@ -33,6 +33,16 @@ import '../../features/actors/presentation/pages/actor_titles/controller/cubit/a
     as _i290;
 import '../../features/actors/presentation/pages/actors/controller/cubit/actors_cubit.dart'
     as _i891;
+import '../../features/ads/ads_config_module.dart' as _i312;
+import '../../features/ads/ads_config_service.dart' as _i305;
+import '../../features/ads/data/datasources/ads_config_remote_datasource.dart'
+    as _i841;
+import '../../features/ads/data/repositories/ads_config_repository_impl.dart'
+    as _i760;
+import '../../features/ads/domain/repository/ads_config_repository.dart'
+    as _i585;
+import '../../features/ads/domain/usecases/load_ads_config_usecase.dart'
+    as _i705;
 import '../../features/auth/data/repositories/auth_repository_impl.dart'
     as _i153;
 import '../../features/auth/domain/repository/auth_repository.dart' as _i961;
@@ -306,6 +316,7 @@ extension GetItInjectableX on _i174.GetIt {
   }) async {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
     final registerModule = _$RegisterModule();
+    final adsConfigModule = _$AdsConfigModule();
     await gh.factoryAsync<_i460.SharedPreferences>(
       () => registerModule.prefs,
       preResolve: true,
@@ -441,6 +452,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i1002.ActorsRemoteDataSource>(
       () => _i1002.ActorsRemoteDataSource(gh<_i277.ApiClient>()),
+    );
+    gh.lazySingleton<_i841.AdsConfigRemoteDataSource>(
+      () => _i841.AdsConfigRemoteDataSource(gh<_i277.ApiClient>()),
     );
     gh.lazySingleton<_i454.BrowseRemoteDataSource>(
       () => _i454.BrowseRemoteDataSource(gh<_i277.ApiClient>()),
@@ -659,6 +673,10 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i689.ApproveDeviceLoginUseCase>(),
       ),
     );
+    gh.lazySingleton<_i585.AdsConfigRepository>(
+      () =>
+          _i760.AdsConfigRepositoryImpl(gh<_i841.AdsConfigRemoteDataSource>()),
+    );
     gh.lazySingleton<_i334.ReleaseCalendarRepository>(
       () => _i364.ReleaseCalendarRepositoryImpl(
         gh<_i759.ReleaseCalendarRemoteDataSource>(),
@@ -761,6 +779,16 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i444.RemoveWatchlistItemUseCase>(),
       ),
     );
+    gh.lazySingleton<_i705.LoadAdsConfigUseCase>(
+      () => _i705.LoadAdsConfigUseCase(gh<_i585.AdsConfigRepository>()),
+    );
+    gh.lazySingleton<_i305.AdsConfigService>(
+      () => adsConfigModule.adsConfigService(
+        gh<_i705.LoadAdsConfigUseCase>(),
+        gh<_i3.AuthStorage>(),
+        gh<_i460.SharedPreferences>(),
+      ),
+    );
     gh.factory<_i287.ReelsCubit>(
       () => _i287.ReelsCubit(
         gh<_i1056.LoadReelsUseCase>(),
@@ -823,3 +851,5 @@ extension GetItInjectableX on _i174.GetIt {
 }
 
 class _$RegisterModule extends _i291.RegisterModule {}
+
+class _$AdsConfigModule extends _i312.AdsConfigModule {}
