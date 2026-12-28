@@ -21,7 +21,7 @@ import '../../core/family/family_mode.dart';
 import '../../core/theme/app_theme.dart';
 
 class PlayerView extends StatefulWidget {
-  const PlayerScreen({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster,this.nextAvailable=false});
+  const PlayerView({super.key, this.url, this.title, this.sources = const [], this.mediaKey, this.slug, this.poster,this.nextAvailable=false});
   final String? url;
   final String? title;
   final String? mediaKey;
