@@ -17,11 +17,11 @@ flutter pub get                          # install deps
 flutter analyze                          # static analysis
 flutter test                             # run all tests
 flutter test test/core/di/injection_container_test.dart  # run one test file
-dart run tool/arch_check.dart            # architecture violation counts
+dart run flutter/tool/arch_check.dart            # architecture violation counts
 dart run build_runner build --delete-conflicting-outputs  # regenerate injectable DI config
 ```
 
-**Verification runs only through GitHub Actions.** There is no local Flutter/Dart SDK on the development machine. Push the commit and check the `Flutter build` workflow (`.github/workflows/flutter-build.yml`): it runs `build_runner`, `tool/arch_check.dart`, `flutter analyze`, `flutter test` and the debug APK build. Report the real workflow result.
+**Verification runs only through GitHub Actions.** There is no local Flutter/Dart SDK on the development machine. Push the commit and check the `Flutter build` workflow (`.github/workflows/flutter-build.yml`): it runs `build_runner`, `flutter/tool/arch_check.dart`, `flutter analyze`, `flutter test` and the debug APK build. Report the real workflow result.
 
 ## Task completion workflow
 
@@ -124,7 +124,7 @@ Append to `doc/YYYY-MM-DD.md` for every task: what was done, why, and verificati
 
 ## Architecture metrics
 
-`dart run tool/arch_check.dart` prints one row per area (`core` plus every `lib/features/<feature>`) with the columns `files, lines, setState, stateful, relImp, ctrl, unAnnot, fsNum, presData, domImpure, svcCall, mpvApi`. New code keeps `relImp`, `unAnnot`, `domImpure`, `svcCall` at zero in changed areas.
+`dart run flutter/tool/arch_check.dart` prints one row per area (`core` plus every `lib/features/<feature>`) with the columns `files, lines, setState, stateful, relImp, ctrl, unAnnot, fsNum, presData, domImpure, svcCall, mpvApi`. New code keeps `relImp`, `unAnnot`, `domImpure`, `svcCall` at zero in changed areas.
 
 ## Style
 
