@@ -120,6 +120,16 @@ import '../../features/history/domain/usecases/watch_history_changes_usecase.dar
     as _i834;
 import '../../features/history/presentation/pages/history/controller/cubit/history_cubit.dart'
     as _i328;
+import '../../features/imdb_hub/data/datasources/imdb_hub_remote_datasource.dart'
+    as _i618;
+import '../../features/imdb_hub/data/repositories/imdb_hub_repository_impl.dart'
+    as _i135;
+import '../../features/imdb_hub/domain/repository/imdb_hub_repository.dart'
+    as _i939;
+import '../../features/imdb_hub/domain/usecases/load_imdb_hub_usecase.dart'
+    as _i682;
+import '../../features/imdb_hub/presentation/pages/imdb_hub/controller/cubit/imdb_hub_cubit.dart'
+    as _i565;
 import '../../features/library/data/datasources/library_local_datasource.dart'
     as _i534;
 import '../../features/library/data/repositories/library_repository_impl.dart'
@@ -257,6 +267,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i665.HistoryLocalDataSource>(
       () => _i665.HistoryLocalDataSource(gh<_i460.SharedPreferences>()),
     );
+    gh.lazySingleton<_i618.ImdbHubRemoteDataSource>(
+      () => _i618.ImdbHubRemoteDataSource(gh<_i460.SharedPreferences>()),
+    );
     gh.lazySingleton<_i534.LibraryLocalDataSource>(
       () => _i534.LibraryLocalDataSource(gh<_i460.SharedPreferences>()),
     );
@@ -303,6 +316,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i74.DeactivateFamilyModeUseCase>(),
       ),
     );
+    gh.lazySingleton<_i939.ImdbHubRepository>(
+      () => _i135.ImdbHubRepositoryImpl(gh<_i618.ImdbHubRemoteDataSource>()),
+    );
     gh.lazySingleton<_i108.LoadPersonalLibraryUseCase>(
       () => _i108.LoadPersonalLibraryUseCase(gh<_i401.LibraryRepository>()),
     );
@@ -338,6 +354,12 @@ extension GetItInjectableX on _i174.GetIt {
         api: gh<_i277.ApiClient>(),
         storage: gh<_i3.AuthStorage>(),
       ),
+    );
+    gh.lazySingleton<_i682.LoadImdbHubUseCase>(
+      () => _i682.LoadImdbHubUseCase(gh<_i939.ImdbHubRepository>()),
+    );
+    gh.factory<_i565.ImdbHubCubit>(
+      () => _i565.ImdbHubCubit(gh<_i682.LoadImdbHubUseCase>()),
     );
     gh.factory<_i328.HistoryCubit>(
       () => _i328.HistoryCubit(
