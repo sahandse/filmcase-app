@@ -25,7 +25,7 @@ import '../watchlist/data/datasources/watchlist_remote_datasource.dart';
 import 'presentation/pages/detail/controller/cubit/detail_cubit.dart';
 
 class DetailView extends StatefulWidget {
-  const DetailScreen({super.key, this.slug,this.resumeKey,this.openPlayback=false});
+  const DetailView({super.key, this.slug,this.resumeKey,this.openPlayback=false});
   final bool openPlayback;
   final String? resumeKey;
   final String? slug;
