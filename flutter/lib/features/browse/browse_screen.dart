@@ -1,7 +1,7 @@
 import '../../core/ui/filmcase_poster.dart';
 import '../../core/ui/filmcase_ui.dart';
 import '../../core/ui/poster_badges.dart';
-import '../watchlist/watchlist_api.dart';
+import '../watchlist/data/datasources/watchlist_remote_datasource.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -43,7 +43,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     final added = !items.remove(key);
     if(added)items.add(key);
     await prefs.setStringList('filmcase_saved_titles',items.toList());if(mounted)setState(()=>_saved=items);
-    final api = WatchlistApi();
+    final api = sl<WatchlistRemoteDataSource>();
     unawaited((added ? api.add(key) : api.remove(key)).catchError((_) {}));
   }
   String? _next, _error, _moreError;

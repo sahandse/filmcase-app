@@ -22,7 +22,7 @@ import '../downloads/download_repository.dart';
 import '../downloads/tondro_launcher.dart';
 import '../settings/release_links.dart';
 import '../tv/tv_catalog.dart';
-import '../watchlist/watchlist_api.dart';
+import '../watchlist/data/datasources/watchlist_remote_datasource.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, this.slug,this.resumeKey,this.openPlayback=false});
@@ -361,7 +361,7 @@ class _DetailScreenState extends State<DetailScreen> {
     await prefs.setStringList('filmcase_saved_titles', items);
     // Signed-in users also get the change on their other devices.
     // Do not wait: a slow network must not delay the button.
-    final api = WatchlistApi();
+    final api = sl<WatchlistRemoteDataSource>();
     unawaited((saved ? api.add(key) : api.remove(key)).catchError((_) {}));
     if (!mounted) return;
     setState(() => _saved = saved);

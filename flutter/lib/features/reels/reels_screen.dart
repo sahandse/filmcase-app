@@ -13,7 +13,7 @@ import '../../core/family/family_mode.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../tv/tv_catalog.dart';
-import '../watchlist/watchlist_api.dart';
+import '../watchlist/data/datasources/watchlist_remote_datasource.dart';
 
 /// Instagram-style reels: every published title that has a trailer appears here
 /// in random order. Users can like (watchlist), share and open the title.
@@ -88,7 +88,7 @@ class _ReelsScreenState extends State<ReelsScreen> {
     if (key.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();
     final saved = List<String>.from(prefs.getStringList('filmcase_saved_titles') ?? const []);
-    final api = WatchlistApi();
+    final api = sl<WatchlistRemoteDataSource>();
     if (saved.contains(key)) {
       saved.remove(key);
       await prefs.setStringList('filmcase_saved_titles', saved);

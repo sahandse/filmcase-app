@@ -28,7 +28,7 @@ import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/sync/sync_screen.dart';
-import '../../features/watchlist/watchlist_screen.dart';
+import '../../features/watchlist/presentation/pages/watchlist/watchlist_page.dart';
 import '../api/api_constants.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -56,7 +56,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/countries', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'country') : const HomeScreen()),
     GoRoute(path: '/actors', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'actor') : const HomeScreen()),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
-    GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistScreen()),
+    GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistPage()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
     GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryScreen()),
     GoRoute(path: '/reels', builder: (_, __) => const ReelsScreen()),
