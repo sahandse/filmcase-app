@@ -14,6 +14,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/di/injection_container.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'presentation/pages/tv_catalog/controller/cubit/tv_catalog_cubit.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/family/family_mode.dart';
 import '../../core/theme/app_theme.dart';
@@ -186,39 +188,30 @@ class _TvCatalogState extends State<TvCatalog> {
   Future<void> load({bool append = false}) async {
     if (append && (loading || more || next == null)) return;
     final gen = ++generation;
+    final cubit = context.read<TvCatalogCubit>();
+    cubit.setQuery(query);
+    cubit.setSort(sort);
+    cubit.setVariant(variant);
+    if (genre != null) cubit.setGenre(genre);
     setState(() { loading = !append; more = append; error = null; if (!append) { next = null; items = []; } });
-    try {
-      final api = sl<ApiClient>();
-      final response = home ? await api.getRaw('/home', queryParams: const {'platform': 'tv'}) : append ? await api.getRaw(next!) : await api.getRaw('/titles', queryParams: {if (widget.type.isNotEmpty) 'type': widget.type, if (query.trim().isNotEmpty) 'q': query.trim(), if (query.trim().isNotEmpty) 'search': query.trim(), 'sort': sort, if (genre != null) 'genre': genre!.slug ?? genre!.id.toString(), if (variant.isNotEmpty) 'variant': variant});
-      if (!response.isSuccessful) throw StateError('request');
-      final decoded = jsonDecode(response.rawBody);
-      if (!mounted || gen != generation) return;
-      if (home) {
-        final feed = HomeFeed.fromJson(decoded);
-        featured=feed.banners.where(FamilyMode.allows).where((t)=>t.slug!=null&&t.posterUrl?.isNotEmpty==true).toList();
-        featuredIndex=0;
-        final groups = feed.sections;
-        sections = groups.map((s) => HomeSection(title: s.title, items: s.items.where(FamilyMode.allows).toList())).where((s) => s.items.isNotEmpty).toList();
-        items = [...featured,...sections.expand((s) => s.items)];
-        final seenSlides=<String>{};
-        slides=[for(final t in items) if(t.slug!=null&&FamilyMode.allows(t)&&t.backdropUrl?.isNotEmpty==true&&seenSlides.add(t.slug!))t].take(5).toList();
-        if(slides.isEmpty)slides=featured.where((t)=>t.slug!=null).toList();
-        heroBanners=FamilyMode.enabled.value?[]:feed.heroBanners;
-      } else {
-        final page = PaginatedTitles.fromJson(decoded);
-        final unique = <String,MediaTitle>{if (append) for (final t in items) (t.slug ?? t.displayTitle): t, for (final t in page.items.where(FamilyMode.allows)) (t.slug ?? t.displayTitle): t};
-        items = unique.values.toList();
-        final raw = page.nextPageUrl;
-        final uri = raw == null ? null : Uri.parse(ApiConstants.baseApiUrl+'/titles').resolve(raw);
-        final candidate = uri != null && uri.origin == Uri.parse(ApiConstants.baseApiUrl).origin ? uri.toString() : null;
-        next = (candidate == next && append) ? null : candidate;
-      }
-      setState(() { selected = append && selected != null ? selected : items.isEmpty ? null : items.first; loading = false; more = false; });
-      if (home) _restartHeroTimer();
-      if (widget.search && !keyboard && !append) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) {if(visible.isNotEmpty) firstResultFocus.requestFocus(); else queryFocus.requestFocus();} });
-    } catch (_) {
-      if (mounted && gen == generation) setState(() { loading = false; more = false; error = 'دریافت اطلاعات ناموفق بود'; });
-    }
+    await cubit.load(append: append);
+    if (!mounted || gen != generation) return;
+    final s = cubit.state;
+    setState(() {
+      items = s.items;
+      sections = s.sections;
+      featured = s.featured;
+      slides = s.slides;
+      heroBanners = s.heroBanners;
+      genres = s.genres;
+      next = s.next;
+      loading = s.loading;
+      more = s.more;
+      error = s.error;
+      selected = append && selected != null ? selected : (s.items.isEmpty ? null : s.items.first);
+    });
+    if (home) _restartHeroTimer();
+    if (widget.search && !keyboard && !append) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) {if(visible.isNotEmpty) firstResultFocus.requestFocus(); else queryFocus.requestFocus();} });
   }
   Future<void> open(MediaTitle t, {bool play = false}) async {
     if(t.slug==null||!FamilyMode.allows(t))return;
@@ -233,7 +226,7 @@ class _TvCatalogState extends State<TvCatalog> {
   Widget continueRail(){
     if(FamilyMode.enabled.value)return const SizedBox.shrink();
     return ValueListenableBuilder<int>(valueListenable:WatchHistory.revision,builder:(context,_,__){
-      final entries=WatchHistory.read(sl<SharedPreferences>()).where((e)=>e['completed']!=true&&e['slug'] is String&&(e['slug'] as String).isNotEmpty).take(10).toList();
+      final entries=WatchHistory.read(context.read<TvCatalogCubit>().prefs).where((e)=>e['completed']!=true&&e['slug'] is String&&(e['slug'] as String).isNotEmpty).take(10).toList();
       if(entries.isEmpty)return const SizedBox.shrink();
       return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Padding(padding:EdgeInsets.symmetric(horizontal:20,vertical:8),child:Text('ادامه تماشا',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
@@ -257,7 +250,7 @@ class _TvCatalogState extends State<TvCatalog> {
   }
   Future<void> quickMenu(MediaTitle t)async{
     if(t.slug==null||!FamilyMode.allows(t))return;
-    final prefs=sl<SharedPreferences>();
+    final prefs=context.read<TvCatalogCubit>().prefs;
     final saved=(prefs.getStringList('filmcase_saved_titles')??[]).contains(t.slug);
     final action=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:Text(t.displayTitle),content:SizedBox(width:360,child:Column(mainAxisSize:MainAxisSize.min,children:[
       for(final entry in {'detail':'جزئیات عنوان','play':'انتخاب لینک پخش',if(!FamilyMode.enabled.value)'save':saved?'حذف از لیست تماشا':'افزودن به لیست تماشا'}.entries)
@@ -501,20 +494,10 @@ class _TvCatalogState extends State<TvCatalog> {
   }
   Future<void> loadGenres() async {
     try {
-      final result = await sl<ApiClient>().getRaw('/genres');
-      if (!result.isSuccessful) return;
-      dynamic data = jsonDecode(result.rawBody);
-      if (data is Map) data = data['data'] ?? data['genres'] ?? data['items'];
-      if (data is Map) data = data['genres'] ?? data['items'];
-      if (data is! List || !mounted) return;
-      final found = <Genre>[];
-      for (final item in data) {
-        if (item is Map) {
-          final name = (item['name'] ?? item['title'] ?? '').toString();
-          if (name.isNotEmpty) found.add(Genre(id: int.tryParse(item['id'].toString()) ?? 0, name: name, slug: (item['slug'] ?? item['id'])?.toString()));
-        }
-      }
-      setState(() => genres = found);
+      final cubit = context.read<TvCatalogCubit>();
+      await cubit.loadGenres();
+      if (!mounted) return;
+      setState(() => genres = cubit.state.genres);
     } catch (_) {}
   }
 

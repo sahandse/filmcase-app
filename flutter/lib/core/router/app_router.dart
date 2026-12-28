@@ -10,6 +10,7 @@ import '../../features/actors/presentation/pages/actors/actors_page.dart';
 import '../../features/actors/presentation/pages/actor_titles/actor_titles_page.dart';
 import '../../features/reels/presentation/pages/reels/reels_page.dart';
 import '../../features/tv/tv_catalog.dart';
+import '../../features/tv/presentation/pages/tv_catalog/tv_catalog_page.dart';
 import '../../features/tv/tv_discover.dart';
 import '../../features/tv/tv_auth_screen.dart';
 import '../../features/family/presentation/pages/family/family_page.dart';
@@ -49,10 +50,10 @@ final GoRouter appRouter = GoRouter(
     ShellRoute(
       builder: (context, state, child) => TvDevice.active ? TvShell(location: state.uri.path, child: child) : _MainNavigation(location: state.uri.path, child: child),
       routes: [
-    GoRoute(path: '/home', name: NavRoutes.home, builder: (_, __) => TvDevice.active ? const TvCatalog() : const HomePage()),
-    GoRoute(path: '/movies', name: NavRoutes.movies, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('movie'), type: 'movie') : const BrowsePage(type: 'movie')),
-    GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => TvDevice.active ? const TvCatalog(key: ValueKey('series'), type: 'series') : const BrowsePage(type: 'series')),
-    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => TvDevice.active ? TvCatalog(key: ValueKey(state.uri.queryParameters['q']), search: true, initialQuery: state.uri.queryParameters['q'] ?? '') : SearchPage(initialQuery: state.uri.queryParameters['q'])),
+    GoRoute(path: '/home', name: NavRoutes.home, builder: (_, __) => TvDevice.active ? const TvCatalogPage() : const HomePage()),
+    GoRoute(path: '/movies', name: NavRoutes.movies, builder: (_, __) => TvDevice.active ? const TvCatalogPage(key: ValueKey('movie'), type: 'movie') : const BrowsePage(type: 'movie')),
+    GoRoute(path: '/series', name: NavRoutes.series, builder: (_, __) => TvDevice.active ? const TvCatalogPage(key: ValueKey('series'), type: 'series') : const BrowsePage(type: 'series')),
+    GoRoute(path: '/search', name: NavRoutes.search, builder: (_, state) => TvDevice.active ? TvCatalogPage(key: ValueKey(state.uri.queryParameters['q']), search: true, initialQuery: state.uri.queryParameters['q'] ?? '') : SearchPage(initialQuery: state.uri.queryParameters['q'])),
     GoRoute(path: '/genres', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'genre') : const HomePage()),
     GoRoute(path: '/countries', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'country') : const HomePage()),
     GoRoute(path: '/actors', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'actor') : const HomePage()),
