@@ -1,4 +1,3 @@
-import 'package:filmcase/core/di/injection_container.dart';
 import 'package:filmcase/core/theme/app_theme.dart';
 import 'package:filmcase/features/device_link/domain/usecases/extract_device_code_usecase.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +13,9 @@ import 'widgets/device_link_scanner_sheet.dart';
 
 /// نمای صفحه ورود آسان.
 class DeviceLinkView extends StatelessWidget {
-  const DeviceLinkView({super.key});
+  const DeviceLinkView({super.key, required this.extract});
+
+  final ExtractDeviceCodeUseCase extract;
 
   Future<void> _loginFirst(BuildContext context) async {
     final cubit = context.read<DeviceLinkCubit>();
@@ -24,7 +25,6 @@ class DeviceLinkView extends StatelessWidget {
   }
 
   Future<String?> _openScanner(BuildContext context) async {
-    final extract = sl<ExtractDeviceCodeUseCase>();
     String? detected;
     return showModalBottomSheet<String>(
       context: context,
@@ -48,7 +48,7 @@ class DeviceLinkView extends StatelessWidget {
       cubit.showMessage('ابتدا وارد حساب خود شوید');
       return;
     }
-    final code = sl<ExtractDeviceCodeUseCase>().normalize(rawCode);
+    final code = extract.normalize(rawCode);
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       cubit.showMessage('کد شش‌رقمی وارد کنید');
       return;

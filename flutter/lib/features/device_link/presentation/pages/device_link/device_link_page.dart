@@ -1,4 +1,5 @@
 import 'package:filmcase/core/di/injection_container.dart';
+import 'package:filmcase/features/device_link/domain/usecases/extract_device_code_usecase.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -13,7 +14,7 @@ class DeviceLinkPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) => sl<DeviceLinkCubit>()..checkLogin(),
-      child: const DeviceLinkView(),
+      child: DeviceLinkView(extract: sl<ExtractDeviceCodeUseCase>()),
     );
   }
 }

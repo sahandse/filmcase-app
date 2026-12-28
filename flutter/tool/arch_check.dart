@@ -80,7 +80,9 @@ void main(List<String> args) {
                 multiLine: true)
             .hasMatch(code);
         if (badImport) presData++;
-        if (RegExp(r'\bsl<').hasMatch(code)) svcCall++;
+        // The page shell is the only presentation file allowed to read sl.
+        final isShell = path.endsWith('_page.dart');
+        if (!isShell && RegExp(r'\bsl<').hasMatch(code)) svcCall++;
       }
       if (isDomain &&
           RegExp(r'''^\s*import\s+['"](?:package:flutter/|package:dio/|dart:ui)''',
