@@ -1,7 +1,5 @@
-import 'dart:convert';
-
-import 'package:filmcase/core/api/api_client.dart';
 import 'package:filmcase/core/family/family_mode.dart';
+import 'package:filmcase/features/reels/domain/usecases/load_reels_usecase.dart';
 import 'package:filmcase/core/models/filmcase_models.dart';
 import 'package:filmcase/features/watchlist/domain/usecases/add_watchlist_item_usecase.dart';
 import 'package:filmcase/features/watchlist/domain/usecases/remove_watchlist_item_usecase.dart';
@@ -13,9 +11,9 @@ import 'reels_state.dart';
 
 @injectable
 class ReelsCubit extends Cubit<ReelsState> {
-  ReelsCubit(this._api, this._prefs, this._add, this._remove) : super(const ReelsState());
+  ReelsCubit(this._loadReels, this._prefs, this._add, this._remove) : super(const ReelsState());
 
-  final ApiClient _api;
+  final LoadReelsUseCase _loadReels;
   final SharedPreferences _prefs;
   final AddWatchlistItemUseCase _add;
   final RemoveWatchlistItemUseCase _remove;
@@ -23,13 +21,8 @@ class ReelsCubit extends Cubit<ReelsState> {
   Future<void> load() async {
     emit(state.copyWith(loading: true, failed: false));
     try {
-      final resp = await _api.getRaw('/reels', queryParams: {'limit': '15'});
-      if (!resp.isSuccessful) throw StateError('reels');
-      final decoded = jsonDecode(resp.rawBody);
-      final raw = decoded is Map && decoded['data'] is List ? decoded['data'] as List : const [];
+      final raw = await _loadReels();
       final items = raw
-          .whereType<Map>()
-          .map((e) => MediaTitle.fromJson(Map<String, dynamic>.from(e)))
           .where((t) => t.slug != null && t.slug!.isNotEmpty && FamilyMode.allows(t) && (t.trailerUrl ?? '').trim().isNotEmpty)
           .toList();
       items.shuffle();
