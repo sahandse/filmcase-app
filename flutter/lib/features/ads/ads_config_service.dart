@@ -150,5 +150,3 @@ class AdsConfigService with WidgetsBindingObserver {
     });
   }
 }
-EOF
-echo done
