@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_screen.dart';
 import '../../features/device_link/presentation/pages/device_link/device_link_page.dart';
-import '../../features/support/support_screen.dart';
-import '../../features/support/request_screen.dart';
+import '../../features/support/presentation/pages/support/support_page.dart';
+import '../../features/support/presentation/pages/title_request/title_request_page.dart';
 import '../../features/actors/presentation/pages/actors/actors_page.dart';
 import '../../features/actors/presentation/pages/actor_titles/actor_titles_page.dart';
 import '../../features/reels/reels_screen.dart';
@@ -66,8 +66,8 @@ final GoRouter appRouter = GoRouter(
       ],
     ),
     GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkPage()),
-    GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
-    GoRoute(path: '/request-title', builder: (_, __) => const TitleRequestScreen()),
+    GoRoute(path: '/support', builder: (_, __) => const SupportPage()),
+    GoRoute(path: '/request-title', builder: (_, __) => const TitleRequestPage()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyPage()),
     GoRoute(path: '/history', builder: (_, __) => const HistoryPage()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
