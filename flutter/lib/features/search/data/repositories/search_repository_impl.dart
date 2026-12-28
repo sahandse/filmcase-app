@@ -1,5 +1,7 @@
 import 'package:injectable/injectable.dart';
 
+import 'package:filmcase/core/models/filmcase_models.dart';
+
 import '../../domain/repository/search_repository.dart';
 import '../datasources/search_remote_datasource.dart';
 
