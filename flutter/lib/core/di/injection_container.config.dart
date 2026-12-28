@@ -17,6 +17,15 @@ import 'package:shared_preferences/shared_preferences.dart' as _i460;
 
 import '../../features/auth/auth_repository.dart' as _i4;
 import '../../features/downloads/download_repository.dart' as _i378;
+import '../../features/genres/data/datasources/genre_catalogue.dart' as _i1062;
+import '../../features/genres/data/repositories/genre_archive_repository_impl.dart'
+    as _i79;
+import '../../features/genres/domain/repository/genre_archive_repository.dart'
+    as _i380;
+import '../../features/genres/domain/usecases/load_genre_archive_usecase.dart'
+    as _i260;
+import '../../features/genres/presentation/pages/genre_archive/controller/cubit/genre_archive_cubit.dart'
+    as _i768;
 import '../../features/updates/data/datasources/content_updates_remote_datasource.dart'
     as _i185;
 import '../../features/updates/data/repositories/content_updates_repository_impl.dart'
@@ -75,8 +84,17 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i277.ApiClient>(
       () => _i277.ApiClient(authStorage: gh<_i3.AuthStorage>()),
     );
+    gh.lazySingleton<_i1062.GenreCatalogue>(
+      () => _i1062.GenreCatalogue(gh<_i277.ApiClient>()),
+    );
+    gh.lazySingleton<_i380.GenreArchiveRepository>(
+      () => _i79.GenreArchiveRepositoryImpl(gh<_i1062.GenreCatalogue>()),
+    );
     gh.lazySingleton<_i185.ContentUpdatesRemoteDataSource>(
       () => _i185.ContentUpdatesRemoteDataSource(gh<_i277.ApiClient>()),
+    );
+    gh.lazySingleton<_i260.LoadGenreArchiveUseCase>(
+      () => _i260.LoadGenreArchiveUseCase(gh<_i380.GenreArchiveRepository>()),
     );
     gh.lazySingleton<_i4.AuthRepository>(
       () => _i4.AuthRepository(
@@ -88,6 +106,9 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i67.ContentUpdatesRepositoryImpl(
         gh<_i185.ContentUpdatesRemoteDataSource>(),
       ),
+    );
+    gh.factory<_i768.GenreArchiveCubit>(
+      () => _i768.GenreArchiveCubit(gh<_i260.LoadGenreArchiveUseCase>()),
     );
     gh.lazySingleton<_i417.LoadContentUpdatesUseCase>(
       () =>
