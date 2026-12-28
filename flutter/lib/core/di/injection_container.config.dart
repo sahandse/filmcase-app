@@ -17,6 +17,20 @@ import 'package:shared_preferences/shared_preferences.dart' as _i460;
 
 import '../../features/auth/auth_repository.dart' as _i4;
 import '../../features/downloads/download_repository.dart' as _i378;
+import '../../features/watchlist/data/datasources/watchlist_local_datasource.dart'
+    as _i105;
+import '../../features/watchlist/data/datasources/watchlist_remote_datasource.dart'
+    as _i205;
+import '../../features/watchlist/data/repositories/watchlist_repository_impl.dart'
+    as _i967;
+import '../../features/watchlist/domain/repository/watchlist_repository.dart'
+    as _i132;
+import '../../features/watchlist/domain/usecases/load_watchlist_usecase.dart'
+    as _i642;
+import '../../features/watchlist/domain/usecases/remove_watchlist_item_usecase.dart'
+    as _i444;
+import '../../features/watchlist/presentation/pages/watchlist/controller/cubit/watchlist_cubit.dart'
+    as _i492;
 import '../api/api_client.dart' as _i277;
 import '../storage/auth_storage.dart' as _i3;
 import 'register_module.dart' as _i291;
@@ -39,6 +53,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i378.DownloadRepository>(
       () => _i378.DownloadRepository(gh<_i460.SharedPreferences>()),
     );
+    gh.lazySingleton<_i105.WatchlistLocalDataSource>(
+      () => _i105.WatchlistLocalDataSource(gh<_i460.SharedPreferences>()),
+    );
     gh.lazySingleton<_i3.AuthStorage>(
       () => _i3.AuthStorage(
         gh<_i460.SharedPreferences>(),
@@ -52,6 +69,30 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i4.AuthRepository(
         api: gh<_i277.ApiClient>(),
         storage: gh<_i3.AuthStorage>(),
+      ),
+    );
+    gh.lazySingleton<_i205.WatchlistRemoteDataSource>(
+      () => _i205.WatchlistRemoteDataSource(
+        api: gh<_i277.ApiClient>(),
+        auth: gh<_i4.AuthRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i132.WatchlistRepository>(
+      () => _i967.WatchlistRepositoryImpl(
+        gh<_i105.WatchlistLocalDataSource>(),
+        gh<_i205.WatchlistRemoteDataSource>(),
+      ),
+    );
+    gh.lazySingleton<_i642.LoadWatchlistUseCase>(
+      () => _i642.LoadWatchlistUseCase(gh<_i132.WatchlistRepository>()),
+    );
+    gh.lazySingleton<_i444.RemoveWatchlistItemUseCase>(
+      () => _i444.RemoveWatchlistItemUseCase(gh<_i132.WatchlistRepository>()),
+    );
+    gh.factory<_i492.WatchlistCubit>(
+      () => _i492.WatchlistCubit(
+        gh<_i642.LoadWatchlistUseCase>(),
+        gh<_i444.RemoveWatchlistItemUseCase>(),
       ),
     );
     return this;
