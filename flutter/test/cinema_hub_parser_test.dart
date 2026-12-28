@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:filmcase/features/imdb_hub/imdb_hub_screen.dart';
+import 'package:filmcase/features/imdb_hub/data/datasources/imdb_hub_remote_datasource.dart';
 
 void main() {
   test('weekend index links are read newest first', () {
