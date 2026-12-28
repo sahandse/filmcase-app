@@ -29,8 +29,6 @@ class BrowseCubit extends Cubit<BrowseState> {
   final AddWatchlistItemUseCase _add;
   final RemoveWatchlistItemUseCase _remove;
 
-  final String type;
-
   // type is passed via init since cubit is created without params
   String _type = '';
 
@@ -130,9 +128,12 @@ class BrowseCubit extends Cubit<BrowseState> {
     final added = !items.remove(key);
     if (added) items.add(key);
     emit(state.copyWith(saved: items));
-    final api = added ? _add : _remove;
     try {
-      await api(key);
+      if (added) {
+        await _add(key);
+      } else {
+        await _remove(key);
+      }
     } catch (_) {}
   }
 

@@ -1,3 +1,4 @@
+import 'package:filmcase/core/models/filmcase_models.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../domain/repository/browse_repository.dart';
