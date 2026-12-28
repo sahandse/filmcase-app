@@ -6,15 +6,14 @@ import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
 import '../../core/family/family_mode.dart';
-import '../../core/di/injection_container.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/models/title_comment.dart';
 import '../../core/theme/app_theme.dart';
@@ -23,19 +22,19 @@ import '../downloads/tondro_launcher.dart';
 import '../settings/release_links.dart';
 import '../tv/tv_catalog.dart';
 import '../watchlist/data/datasources/watchlist_remote_datasource.dart';
+import 'presentation/pages/detail/controller/cubit/detail_cubit.dart';
 
-class DetailScreen extends StatefulWidget {
+class DetailView extends StatefulWidget {
   const DetailScreen({super.key, this.slug,this.resumeKey,this.openPlayback=false});
   final bool openPlayback;
   final String? resumeKey;
   final String? slug;
   @override
-  State<DetailScreen> createState() => _DetailScreenState();
+  State<DetailView> createState() => _DetailViewState();
 }
 
-class _DetailScreenState extends State<DetailScreen> {
-  late final ApiClient _api = sl<ApiClient>();
-  late final DownloadRepository _downloads = sl<DownloadRepository>();
+class _DetailViewState extends State<DetailView> {
+  // api/downloads/watchlist are provided by DetailCubit.
   MediaTitle? _title;
   Map<String, dynamic> _metadata = {};
   bool _expandedOverview = false;
@@ -62,53 +61,27 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   Future<void> _load() async {
+    final cubit = context.read<DetailCubit>();
+    await cubit.load(widget.slug ?? '');
+    if (!mounted) return;
+    final s = cubit.state;
     setState(() {
-      _loading = true;
-      _error = null;
+      _title = s.title;
+      _metadata = s.metadata;
+      _loading = s.loading;
+      _error = s.error;
+      _saved = s.saved;
+      _seasonIndex = s.seasonIndex;
     });
-    try {
-      final slug = widget.slug ?? '';
-      final resp = await _api.getRaw('/titles/${Uri.encodeComponent(slug)}');
-      if (!mounted) return;
-      if (!resp.isSuccessful) {
-        setState(() {
-          _error = resp.errorMessage;
-          _loading = false;
-        });
-        return;
-      }
-      final decoded = resp.rawBody.isEmpty ? null : _decode(resp.rawBody);
-      MediaTitle? t;
-      if (decoded is Map) {
-        final map = Map<String, dynamic>.from(decoded);
-        final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
-        final item = data['title'] is Map ? Map<String, dynamic>.from(data['title'] as Map) : data;
-        _metadata = item;
-        t = MediaTitle.fromJson(item);
-      }
-      final prefs = await SharedPreferences.getInstance();
-      if (!mounted) return;
-      setState(() {
-        _saved = (prefs.getStringList('filmcase_saved_titles') ?? []).contains(widget.slug);
-        _seasonIndex = 0;
-        _title = t;
-        _loading = false;
-      });
-      if(!_resumeHandled&&widget.openPlayback&&t!=null&&FamilyMode.allows(t)){
-        _resumeHandled=true;
-        final loaded=t;
-        WidgetsBinding.instance.addPostFrameCallback((_) {if(!mounted||!FamilyMode.allows(loaded))return;if(loaded.seasons.isNotEmpty){if(TvDevice.active){_tvEpisodes(loaded);}else{_showEpisodes();}}else{_startPlay(loaded);}});
-      }else if(!_resumeHandled&&widget.resumeKey!=null&&t!=null&&!FamilyMode.enabled.value){
-        _resumeHandled=true;
-        final loaded=t;
-        WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_resumeFromHistory(loaded);});
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
+    final t = _title;
+    if(!_resumeHandled&&widget.openPlayback&&t!=null&&FamilyMode.allows(t)){
+      _resumeHandled=true;
+      final loaded=t;
+      WidgetsBinding.instance.addPostFrameCallback((_) {if(!mounted||!FamilyMode.allows(loaded))return;if(loaded.seasons.isNotEmpty){if(TvDevice.active){_tvEpisodes(loaded);}else{_showEpisodes();}}else{_startPlay(loaded);}});
+    }else if(!_resumeHandled&&widget.resumeKey!=null&&t!=null&&!FamilyMode.enabled.value){
+      _resumeHandled=true;
+      final loaded=t;
+      WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_resumeFromHistory(loaded);});
     }
   }
 
@@ -330,7 +303,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final audioTag = stream['audio_tag']?.toString();
     final subtitleUrl = stream['subtitle_url']?.toString() ?? stream['subtitleUrl']?.toString();
     final prefs = await SharedPreferences.getInstance();
-    final entry = await _downloads.enqueueDownload(
+    final entry = await context.read<DetailCubit>().downloads.enqueueDownload(
       wifiOnly: prefs.getBool('filmcase_wifi_only') ?? false,
       title: episodeLabel != null ? '${t.displayTitle} - $episodeLabel' : t.displayTitle,
       subtitle: t.year?.toString(),
@@ -350,21 +323,9 @@ class _DetailScreenState extends State<DetailScreen> {
     if(FamilyMode.enabled.value)return;
     final key = widget.slug;
     if (key == null || key.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    final items = prefs.getStringList('filmcase_saved_titles') ?? [];
-    final saved = !items.contains(key);
-    if (saved) {
-      items.add(key);
-    } else {
-      items.remove(key);
-    }
-    await prefs.setStringList('filmcase_saved_titles', items);
-    // Signed-in users also get the change on their other devices.
-    // Do not wait: a slow network must not delay the button.
-    final api = sl<WatchlistRemoteDataSource>();
-    unawaited((saved ? api.add(key) : api.remove(key)).catchError((_) {}));
+    await context.read<DetailCubit>().toggleSaved();
     if (!mounted) return;
-    setState(() => _saved = saved);
+    setState(() => _saved = context.read<DetailCubit>().state.saved);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved ? 'به لیست تماشا اضافه شد' : 'از لیست تماشا حذف شد')));
   }
 
@@ -828,7 +789,7 @@ class _DetailScreenState extends State<DetailScreen> {
     final slug = _title?.slug ?? widget.slug;
     if (slug == null || slug.isEmpty || TvDevice.active) return;
     try {
-      final resp = await sl<ApiClient>().getRaw('/titles/${Uri.encodeComponent(slug)}/comments');
+      final resp = await context.read<DetailCubit>().api.getRaw('/titles/${Uri.encodeComponent(slug)}/comments');
       if (!resp.isSuccessful || !mounted) return;
       final decoded = _decode(resp.rawBody);
       if (decoded is! Map) return;
@@ -856,7 +817,7 @@ class _DetailScreenState extends State<DetailScreen> {
     }
     setState(() => _commentBusy = true);
     try {
-      final resp = await sl<ApiClient>().postRaw('/titles/${Uri.encodeComponent(slug)}/comments', body: {
+      final resp = await context.read<DetailCubit>().api.postRaw('/titles/${Uri.encodeComponent(slug)}/comments', body: {
         'author_name': name,
         'rating': _commentRating,
         'body': body,
@@ -1014,7 +975,7 @@ class _DetailScreenState extends State<DetailScreen> {
       for(final entry in options[chosen]!.entries){
         if(!mounted||FamilyMode.enabled.value)break;
         final s=entry.value,ep=entry.key;
-        final result=await _downloads.enqueueDownload(title:t.displayTitle+' - '+season.displayName+' - '+ep.displayLabel,subtitle:t.year?.toString(),posterUrl:t.posterUrl,qualityLabel:(s['quality_label']??s['quality']??'اصلی').toString(),audioTag:s['audio_tag']?.toString(),sourceUrl:s['url'].toString(),subtitleUrl:(s['subtitle_url']??s['subtitleUrl'])?.toString(),wifiOnly:prefs.getBool('filmcase_wifi_only')??false);
+        final result=await context.read<DetailCubit>().downloads.enqueueDownload(title:t.displayTitle+' - '+season.displayName+' - '+ep.displayLabel,subtitle:t.year?.toString(),posterUrl:t.posterUrl,qualityLabel:(s['quality_label']??s['quality']??'اصلی').toString(),audioTag:s['audio_tag']?.toString(),sourceUrl:s['url'].toString(),subtitleUrl:(s['subtitle_url']??s['subtitleUrl'])?.toString(),wifiOnly:prefs.getBool('filmcase_wifi_only')??false);
         if(result!=null)count++;
       }
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(count.toString()+' قسمت در صف دانلود یا دانلودهای موجود قرار دارد')));

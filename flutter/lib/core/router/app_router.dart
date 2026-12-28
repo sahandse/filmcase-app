@@ -15,7 +15,7 @@ import '../../features/tv/tv_auth_screen.dart';
 import '../../features/family/presentation/pages/family/family_page.dart';
 import '../family/family_mode.dart';
 import '../../features/browse/presentation/pages/browse/browse_page.dart';
-import '../../features/detail/detail_screen.dart';
+import '../../features/detail/presentation/pages/detail/detail_page.dart';
 import '../../features/downloads/presentation/pages/downloads/downloads_page.dart';
 import '../../features/home/presentation/pages/home/home_page.dart';
 import '../../features/history/presentation/pages/history/history_page.dart';
@@ -80,7 +80,7 @@ final GoRouter appRouter = GoRouter(
       path: '/detail/:slug',
       name: NavRoutes.detail,
       pageBuilder: (context,state) {
-        final child=DetailScreen(slug:state.pathParameters['slug'],resumeKey:state.uri.queryParameters['resume'],openPlayback:state.uri.queryParameters['play']=='1');
+        final child=DetailPage(slug:state.pathParameters['slug'],resumeKey:state.uri.queryParameters['resume'],openPlayback:state.uri.queryParameters['play']=='1');
         if(TvDevice.active||MediaQuery.disableAnimationsOf(context))return NoTransitionPage(key:state.pageKey,child:child);
         return CustomTransitionPage(key:state.pageKey,child:child,transitionDuration:const Duration(milliseconds:200),reverseTransitionDuration:const Duration(milliseconds:150),transitionsBuilder:(context,animation,secondaryAnimation,child)=>CinemaTransition(animation:animation,child:child));
       },
