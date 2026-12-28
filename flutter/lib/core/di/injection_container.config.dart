@@ -81,6 +81,8 @@ import '../../features/device_link/domain/usecases/extract_device_code_usecase.d
 import '../../features/device_link/presentation/pages/device_link/controller/cubit/device_link_cubit.dart'
     as _i461;
 import '../../features/downloads/download_repository.dart' as _i378;
+import '../../features/downloads/presentation/pages/downloads/controller/cubit/downloads_cubit.dart'
+    as _i496;
 import '../../features/family/data/repositories/family_lock_repository_impl.dart'
     as _i319;
 import '../../features/family/domain/repository/family_lock_repository.dart'
@@ -244,6 +246,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i583.FamilyLockRepository>(
       () => const _i319.FamilyLockRepositoryImpl(),
+    );
+    gh.factory<_i496.DownloadsCubit>(
+      () => _i496.DownloadsCubit(gh<_i378.DownloadRepository>()),
     );
     gh.lazySingleton<_i3.AuthStorage>(
       () => _i3.AuthStorage(
