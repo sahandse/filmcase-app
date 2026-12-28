@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import '../../core/api/api_client.dart';
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../auth/auth_repository.dart';
 
 /// Server side of the watchlist.

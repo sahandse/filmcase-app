@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../core/api/api_client.dart';
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/theme/app_theme.dart';
 
 /// In-app form for asking the panel to add a movie or series.

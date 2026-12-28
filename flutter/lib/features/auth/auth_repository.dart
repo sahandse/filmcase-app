@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:injectable/injectable.dart';
+
 import '../../core/api/api_client.dart';
 import '../../core/storage/auth_storage.dart';
 
@@ -20,6 +22,8 @@ class AuthUser {
       );
 }
 
+/// Account authentication and profile operations.
+@lazySingleton
 class AuthRepository {
   AuthRepository({required ApiClient api, required AuthStorage storage})
       : _api = api,

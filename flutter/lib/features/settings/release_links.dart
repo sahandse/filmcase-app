@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_constants.dart';
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/models/filmcase_models.dart';
 
 Future<AppConfig> loadReleaseConfig() async {

@@ -1,5 +1,5 @@
 import '../../core/api/api_client.dart';
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../auth/auth_repository.dart';
 
 /// Sends the playback position to the account.

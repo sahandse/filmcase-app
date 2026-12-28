@@ -1,6 +1,6 @@
 import '../../features/history/watch_history.dart';
 import '../family/family_mode.dart';
-import '../di/service_locator.dart';
+import '../di/injection_container.dart';
 import '../theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';

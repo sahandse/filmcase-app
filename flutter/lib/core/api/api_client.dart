@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:injectable/injectable.dart';
 
 import '../models/filmcase_models.dart';
 import '../storage/auth_storage.dart';
 import 'api_constants.dart';
 
+/// HTTP client for the Filmcase API with auth token injection.
+@lazySingleton
 class ApiClient {
   ApiClient({required AuthStorage authStorage})
       : _authStorage = authStorage,

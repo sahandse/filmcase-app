@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../downloads/download_repository.dart';
 import '../../core/models/download_models.dart';
 
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/storage/auth_storage.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';

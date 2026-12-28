@@ -1,0 +1,5 @@
+#!/bin/sh
+# Keeps graphify-out/ current after each commit when graphify is installed.
+if command -v graphify >/dev/null 2>&1; then
+  graphify update . >/dev/null 2>&1 || true
+fi

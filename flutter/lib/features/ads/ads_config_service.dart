@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/api/api_constants.dart';
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/storage/auth_storage.dart';
 import '../../core/family/family_mode.dart';
 import 'ads_config.dart';

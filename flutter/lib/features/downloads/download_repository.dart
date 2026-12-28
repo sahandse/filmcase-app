@@ -4,11 +4,14 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:injectable/injectable.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/models/download_models.dart';
 
+/// Local offline download storage, queue and status sync.
+@lazySingleton
 class DownloadRepository {
   DownloadRepository(this._prefs);
 

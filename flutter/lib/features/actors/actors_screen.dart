@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/api_client.dart';
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/models/filmcase_models.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/filmcase_ui.dart';

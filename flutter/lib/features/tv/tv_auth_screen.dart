@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../device_link/device_link_api.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
 import 'tv_catalog.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../di/service_locator.dart';
+import '../di/injection_container.dart';
 import '../models/filmcase_models.dart';
 import '../notifications/new_episodes_notifier.dart';
 

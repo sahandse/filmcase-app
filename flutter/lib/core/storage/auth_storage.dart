@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Token storage. Improves on Kotlin (which used plain SharedPreferences)
 /// by using flutter_secure_storage for the bearer token.
+@lazySingleton
 class AuthStorage {
   AuthStorage(this._prefs, this._secure);
   final SharedPreferences _prefs;

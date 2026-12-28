@@ -3,7 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/di/service_locator.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/models/download_models.dart';
 import '../../core/theme/app_theme.dart';
 import 'download_repository.dart';
