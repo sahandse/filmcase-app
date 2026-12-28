@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import '../device_link/device_link_api.dart';
+import '../device_link/data/datasources/device_link_remote_datasource.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/di/injection_container.dart';
@@ -25,7 +25,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
   int field = 0;
   bool keyboard = true, numeric = false, shift = false, busy = false;
   String? error;
-  final _link = DeviceLinkApi();
+  final _link = sl<DeviceLinkRemoteDataSource>();
   Timer? _timer;
   String? _userCode, _secret, _linkError;
   DateTime? _expires;

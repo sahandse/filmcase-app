@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/auth/auth_screen.dart';
-import '../../features/device_link/device_link_screen.dart';
+import '../../features/device_link/presentation/pages/device_link/device_link_page.dart';
 import '../../features/support/support_screen.dart';
 import '../../features/support/request_screen.dart';
 import '../../features/actors/actors_screen.dart';
@@ -64,7 +64,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/actors/:name', builder: (_, state) => ActorTitlesScreen(actorName: Uri.decodeComponent(state.pathParameters['name'] ?? ''))),
       ],
     ),
-    GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkScreen()),
+    GoRoute(path: '/device-link', builder: (_, __) => const DeviceLinkPage()),
     GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
     GoRoute(path: '/request-title', builder: (_, __) => const TitleRequestScreen()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
