@@ -132,6 +132,8 @@ import '../../features/library/domain/usecases/watch_library_changes_usecase.dar
     as _i753;
 import '../../features/library/presentation/pages/personal_library/controller/cubit/personal_library_cubit.dart'
     as _i991;
+import '../../features/profile/presentation/pages/profile/controller/cubit/profile_cubit.dart'
+    as _i163;
 import '../../features/splash/data/datasources/splash_remote_datasource.dart'
     as _i220;
 import '../../features/splash/data/repositories/splash_repository_impl.dart'
@@ -353,6 +355,14 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i387.SupportRepositoryImpl(
         gh<_i321.SupportRemoteDataSource>(),
         gh<_i961.AuthRepository>(),
+      ),
+    );
+    gh.factory<_i163.ProfileCubit>(
+      () => _i163.ProfileCubit(
+        gh<_i961.AuthRepository>(),
+        gh<_i3.AuthStorage>(),
+        gh<_i460.SharedPreferences>(),
+        gh<_i378.DownloadRepository>(),
       ),
     );
     gh.lazySingleton<_i605.AcceptDeviceLoginUseCase>(
