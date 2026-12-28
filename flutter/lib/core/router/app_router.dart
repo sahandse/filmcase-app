@@ -8,7 +8,7 @@ import '../../features/support/presentation/pages/support/support_page.dart';
 import '../../features/support/presentation/pages/title_request/title_request_page.dart';
 import '../../features/actors/presentation/pages/actors/actors_page.dart';
 import '../../features/actors/presentation/pages/actor_titles/actor_titles_page.dart';
-import '../../features/reels/reels_screen.dart';
+import '../../features/reels/presentation/pages/reels/reels_page.dart';
 import '../../features/tv/tv_catalog.dart';
 import '../../features/tv/tv_discover.dart';
 import '../../features/tv/tv_auth_screen.dart';
@@ -60,7 +60,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistPage()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfilePage()),
     GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryPage()),
-    GoRoute(path: '/reels', builder: (_, __) => const ReelsScreen()),
+    GoRoute(path: '/reels', builder: (_, __) => const ReelsPage()),
     GoRoute(path: '/actors', builder: (_, __) => const ActorsPage()),
     GoRoute(path: '/actors/:name', builder: (_, state) => ActorTitlesPage(actorName: Uri.decodeComponent(state.pathParameters['name'] ?? ''))),
       ],
