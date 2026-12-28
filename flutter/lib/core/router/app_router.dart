@@ -17,11 +17,11 @@ import '../../features/browse/browse_screen.dart';
 import '../../features/detail/detail_screen.dart';
 import '../../features/downloads/downloads_screen.dart';
 import '../../features/home/home_screen.dart';
-import '../../features/history/history_screen.dart';
+import '../../features/history/presentation/pages/history/history_page.dart';
 import '../../features/imdb_hub/imdb_hub_screen.dart';
 import '../../features/calendar/release_calendar_screen.dart';
 import '../../features/updates/presentation/pages/content_updates/content_updates_page.dart';
-import '../../features/library/personal_library_screen.dart';
+import '../../features/library/presentation/pages/personal_library/personal_library_page.dart';
 import '../../features/player/player_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/search/search_screen.dart';
@@ -58,7 +58,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsScreen()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistPage()),
     GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
-    GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryScreen()),
+    GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryPage()),
     GoRoute(path: '/reels', builder: (_, __) => const ReelsScreen()),
     GoRoute(path: '/actors', builder: (_, __) => const ActorsScreen()),
     GoRoute(path: '/actors/:name', builder: (_, state) => ActorTitlesScreen(actorName: Uri.decodeComponent(state.pathParameters['name'] ?? ''))),
@@ -68,7 +68,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
     GoRoute(path: '/request-title', builder: (_, __) => const TitleRequestScreen()),
     GoRoute(path: '/family', builder: (_, __) => const FamilyScreen()),
-    GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
+    GoRoute(path: '/history', builder: (_, __) => const HistoryPage()),
     GoRoute(path: '/settings', name: NavRoutes.settings, builder: (_, __) => const SettingsScreen()),
     GoRoute(path: '/updates', builder: (_, __) => const ContentUpdatesPage()),
     GoRoute(path: '/calendar', builder: (_, __) => const ReleaseCalendarScreen()),
