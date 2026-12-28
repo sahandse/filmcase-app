@@ -325,7 +325,8 @@ class _DetailViewState extends State<DetailView> {
     if (key == null || key.isEmpty) return;
     await context.read<DetailCubit>().toggleSaved();
     if (!mounted) return;
-    setState(() => _saved = context.read<DetailCubit>().state.saved);
+    final saved = context.read<DetailCubit>().state.saved;
+    setState(() => _saved = saved);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(saved ? 'به لیست تماشا اضافه شد' : 'از لیست تماشا حذف شد')));
   }
 
@@ -579,7 +580,7 @@ class _DetailViewState extends State<DetailView> {
     if(!FamilyMode.allows(t)||t.seasons.isEmpty)return;
     int selected=0;
     int? recentSeason,recentEpisode;
-    final history=FamilyMode.enabled.value?const <Map<String,dynamic>>[]:WatchHistory.read(sl<SharedPreferences>());
+    final history=FamilyMode.enabled.value?const <Map<String,dynamic>>[]:WatchHistory.read(context.read<DetailCubit>().prefs);
     final slug=t.slug??widget.slug??'';
     for(final item in history){
       if(item['slug']!=slug||item['completed']==true)continue;
@@ -971,7 +972,7 @@ class _DetailViewState extends State<DetailView> {
     setState(()=>_batchBusy=true);
     int count=0;
     try{
-      final prefs=sl<SharedPreferences>();
+      final prefs=context.read<DetailCubit>().prefs;
       for(final entry in options[chosen]!.entries){
         if(!mounted||FamilyMode.enabled.value)break;
         final s=entry.value,ep=entry.key;
@@ -991,7 +992,7 @@ class _DetailViewState extends State<DetailView> {
     final dub=streams.any((s)=>_hasVariant(s,'dub')),sub=streams.any((s)=>_hasVariant(s,'sub'));
     final key='${season.id}:${season.number}:${ep.id}:${ep.number}';
     final label='${season.displayName} - ${ep.displayLabel}';
-    final history=FamilyMode.enabled.value?const <Map<String,dynamic>>[]:WatchHistory.read(sl<SharedPreferences>());
+    final history=FamilyMode.enabled.value?const <Map<String,dynamic>>[]:WatchHistory.read(context.read<DetailCubit>().prefs);
     final matches=history.where((e)=>e['key']=='${t.slug??widget.slug??''}:$key');
     final watched=matches.isEmpty?0.0:WatchHistory.progress(matches.first);
     return Padding(padding:const EdgeInsets.only(top:10),child:Card(child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[

@@ -29,6 +29,7 @@ class DetailCubit extends Cubit<DetailState> {
   DownloadRepository get downloads => _downloads;
   WatchlistRemoteDataSource get watchlist => _watchlist;
   ApiClient get api => _api;
+  SharedPreferences get prefs => _prefs;
 
   Future<void> load(String slug) async {
     emit(state.copyWith(slug: slug, loading: true, clearError: true));
