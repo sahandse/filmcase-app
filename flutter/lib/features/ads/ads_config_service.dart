@@ -9,7 +9,6 @@ import '../../core/family/family_mode.dart';
 import 'ads_config.dart';
 import 'domain/usecases/load_ads_config_usecase.dart';
 
-@lazySingleton
 class AdsConfigService with WidgetsBindingObserver {
   AdsConfigService(this._usecase, this._auth, this._prefs);
 
