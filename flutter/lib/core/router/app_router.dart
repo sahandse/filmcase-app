@@ -24,7 +24,7 @@ import '../../features/calendar/presentation/pages/release_calendar/release_cale
 import '../../features/updates/presentation/pages/content_updates/content_updates_page.dart';
 import '../../features/library/presentation/pages/personal_library/personal_library_page.dart';
 import '../../features/player/player_screen.dart';
-import '../../features/profile/profile_screen.dart';
+import '../../features/profile/presentation/pages/profile/profile_page.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/splash/presentation/pages/splash/splash_page.dart';
@@ -58,7 +58,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/actors', builder: (_, __) => TvDevice.active ? const TvDiscoverScreen(kind: 'actor') : const HomeScreen()),
     GoRoute(path: '/downloads', name: NavRoutes.downloads, builder: (_, __) => const DownloadsPage()),
     GoRoute(path: '/watchlist', name: NavRoutes.watchlist, builder: (_, __) => const WatchlistPage()),
-    GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfileScreen()),
+    GoRoute(path: '/profile', name: NavRoutes.profile, builder: (_, __) => const ProfilePage()),
     GoRoute(path: '/library', builder: (_, __) => const PersonalLibraryPage()),
     GoRoute(path: '/reels', builder: (_, __) => const ReelsScreen()),
     GoRoute(path: '/actors', builder: (_, __) => const ActorsPage()),
