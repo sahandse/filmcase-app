@@ -1,7 +1,7 @@
 name: filmcase
 description: FilmCase — Persian movie and series app for Android and Android TV.
 publish_to: 'none'
-version: 3.2.8+30209
+version: 3.2.9+30210
 
 environment:
   sdk: '>=3.7.0 <4.0.0'
