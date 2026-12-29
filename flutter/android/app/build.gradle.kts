@@ -75,6 +75,7 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.tvprovider:tvprovider:1.0.0")
 }
 
 val brandSource = rootProject.file("../assets/images/filmcase_logo.png")

@@ -1,6 +1,7 @@
 import 'package:filmcase/core/api/api_constants.dart';
 import 'package:filmcase/core/family/family_mode.dart';
 import 'package:filmcase/core/models/filmcase_models.dart';
+import 'package:filmcase/core/tv/tv_channels_bridge.dart';
 import 'package:filmcase/features/tv/domain/usecases/fetch_tv_home_usecase.dart';
 import 'package:filmcase/features/tv/domain/usecases/fetch_tv_titles_usecase.dart';
 import 'package:filmcase/features/tv/domain/usecases/load_tv_genres_usecase.dart';
@@ -69,6 +70,7 @@ class TvCatalogCubit extends Cubit<TvCatalogState> {
         final seenSlides = <String>{};
         final slides = <MediaTitle>[for (final t in items) if (t.slug != null && FamilyMode.allows(t) && t.backdropUrl?.isNotEmpty == true && seenSlides.add(t.slug!)) t].take(5).toList();
         final heroBanners = FamilyMode.enabled.value ? const <HomeHeroBanner>[] : feed.heroBanners;
+        TvChannelsBridge.sync(featured: featured, sections: sections);
         emit(state.copyWith(items: items, sections: sections, featured: featured, slides: slides.isEmpty ? featured.where((t) => t.slug != null).toList() : slides, heroBanners: heroBanners, loading: false, more: false));
       } else {
         final page = await _fetchTitles(nextUrl: append ? state.next : null, type: _type, query: _query, sort: _sort, genreSlug: state.genre?.slug ?? state.genre?.id.toString(), variant: _variant);

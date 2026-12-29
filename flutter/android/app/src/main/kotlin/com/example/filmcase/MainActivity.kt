@@ -56,5 +56,17 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "filmcase/tv_channels").setMethodCallHandler { call, result ->
+            if (call.method != "syncChannels") {
+                result.notImplemented()
+            } else {
+                @Suppress("UNCHECKED_CAST")
+                val featured = (call.argument<List<Map<String, Any?>>>("featured")) ?: emptyList()
+                @Suppress("UNCHECKED_CAST")
+                val latest = (call.argument<List<Map<String, Any?>>>("latest")) ?: emptyList()
+                TvChannelsHelper.syncChannels(applicationContext, featured, latest)
+                result.success(null)
+            }
+        }
     }
 }

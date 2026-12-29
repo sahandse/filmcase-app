@@ -37,6 +37,10 @@ final GoRouter appRouter = GoRouter(
   initialLocation: '/splash',
   refreshListenable: FamilyMode.enabled,
   redirect: (_, state) {
+    if (state.uri.scheme == 'filmcase') {
+      final p = state.uri.path;
+      return p.isEmpty ? '/home' : p;
+    }
     if (TvDevice.active && state.uri.path == '/device-link') return '/home';
     if (TvDevice.active && state.uri.path == '/downloads') return '/home';
     if (!FamilyMode.enabled.value) return null;
