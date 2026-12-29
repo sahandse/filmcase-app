@@ -507,7 +507,7 @@ class _DetailViewState extends State<DetailView> {
                       const SizedBox(height: 12),
                       Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                         if (t.rating != null) ...[
-                          Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(4)), child: Text(t.imdbRating != null ? 'IMDb' : '★', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 12))),
+                          Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), decoration: BoxDecoration(color: AppColors.rating, borderRadius: BorderRadius.circular(4)), child: Text(t.imdbRating != null ? 'IMDb' : '★', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 12))),
                           Text('${t.rating}/10', style: TextStyle(fontSize: font + 1, fontWeight: FontWeight.bold, color: mainText)),
                         ],
                         if (t.year != null) _tvPill(t.year.toString()),
@@ -549,13 +549,13 @@ class _DetailViewState extends State<DetailView> {
                             autofocus: true,
                             onPressed: () { if (hasEpisodes) { _tvEpisodes(t); } else { _startPlay(t); } },
                             child: Container(
-                              width: 220,
-                              height: 48,
-                              decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
+                              width: 230,
+                              height: 50,
+                              decoration: BoxDecoration(color: TvColors.primary, borderRadius: BorderRadius.circular(10)),
                               child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                Icon(Icons.play_arrow, color: AppColors.onPrimary, size: 26),
+                                Icon(Icons.play_arrow, color: TvColors.onPrimary, size: 26),
                                 SizedBox(width: 8),
-                                Text('تماشای آنلاین', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.onPrimary)),
+                                Text('تماشای آنلاین', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: TvColors.onPrimary)),
                               ]),
                             ),
                           ),
@@ -630,9 +630,9 @@ class _DetailViewState extends State<DetailView> {
   Widget _tvPill(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), decoration: BoxDecoration(color: const Color(0xDD222222), borderRadius: BorderRadius.circular(20)), child: Text(value, style: const TextStyle(color: Color(0xFFF4F4F6))));
 
   Widget _tvInfo(IconData icon, String label, List<String> values) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-    Icon(icon, color: AppColors.primary, size: 22),
+    Icon(icon, color: TvColors.focus, size: 22),
     const SizedBox(width: 10),
-    SizedBox(width: 78, child: Text(label, style: const TextStyle(color: Color(0xFFB8B8C2)))),
+    SizedBox(width: 78, child: Text(label, style: const TextStyle(color: TvColors.secondaryText))),
     Expanded(child: Wrap(spacing: 8, runSpacing: 6, children: values.map(_tvPill).toList())),
   ]));
 
@@ -664,7 +664,7 @@ class _DetailViewState extends State<DetailView> {
       backgroundColor: const Color(0xFF181818),
       title: Text(t.displayTitle,maxLines:1,overflow:TextOverflow.ellipsis),
       content: SizedBox(width: 700, height: (MediaQuery.sizeOf(ctx).height*.64).clamp(160.0,440.0).toDouble(), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if(recentSeason!=null&&recentEpisode!=null&&!FamilyMode.enabled.value)Padding(padding:const EdgeInsets.only(bottom:8),child:TvFocusTile(autofocus:true,onPressed:()=>Navigator.pop(ctx,[recentSeason,recentEpisode]),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.play_circle_fill,color:AppColors.primary),const SizedBox(width:10),Expanded(child:Text('ادامه تماشا • '+t.seasons[recentSeason].displayName+' • '+t.seasons[recentSeason].episodes[recentEpisode].displayLabel,maxLines:1,overflow:TextOverflow.ellipsis))])))),
+        if(recentSeason!=null&&recentEpisode!=null&&!FamilyMode.enabled.value)Padding(padding:const EdgeInsets.only(bottom:8),child:TvFocusTile(autofocus:true,onPressed:()=>Navigator.pop(ctx,[recentSeason,recentEpisode]),child:Padding(padding:const EdgeInsets.all(8),child:Row(children:[const Icon(Icons.play_circle_fill,color:TvColors.focus),const SizedBox(width:10),Expanded(child:Text('ادامه تماشا • '+t.seasons[recentSeason].displayName+' • '+t.seasons[recentSeason].episodes[recentEpisode].displayLabel,maxLines:1,overflow:TextOverflow.ellipsis))])))),
         SizedBox(height: 46, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: t.seasons.length, separatorBuilder: (_, __) => const SizedBox(width: 8), itemBuilder: (_, i) => TvFocusTile(autofocus: recentSeason==null&&i == initialSeason, selected: selected == i, onPressed: () => update(() { selected = i; focusFirstEpisode = true; }), child: Padding(padding: const EdgeInsets.all(9), child: Text(t.seasons[i].displayName))))),
         const SizedBox(height: 14),
         Expanded(child: ListView.builder(key:ValueKey(selected),itemCount: t.seasons[selected].episodes.length, itemBuilder: (_, i) {
@@ -680,7 +680,7 @@ class _DetailViewState extends State<DetailView> {
             title: Text(e.displayLabel),
             subtitle: Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
               if(e.name?.isNotEmpty==true)Text(e.name!,maxLines:1,overflow:TextOverflow.ellipsis),
-              Wrap(spacing:10,children:[if(available&&e.isRecentAt(DateTime.now()))const Text('جدید',style:TextStyle(color:AppColors.primary,fontWeight:FontWeight.bold)),if(e.runtime!=null)Text('${e.runtime} دقیقه'),if(progress>=.95)const Text('تماشا شده')]),
+              Wrap(spacing:10,children:[if(available&&e.isRecentAt(DateTime.now()))const Text('جدید',style:TextStyle(color:TvColors.focus,fontWeight:FontWeight.bold)),if(e.runtime!=null)Text('${e.runtime} دقیقه'),if(progress>=.95)const Text('تماشا شده')]),
               if(progress>0)LinearProgressIndicator(value:progress,minHeight:3),
             ]),
             trailing: Icon(available ? Icons.play_circle_outline : Icons.lock_outline),
@@ -744,7 +744,7 @@ class _DetailViewState extends State<DetailView> {
       body: ListView(padding:EdgeInsets.zero,children:[
         SizedBox(height:(MediaQuery.sizeOf(context).height*.47).clamp(280.0,430.0).toDouble(),child:Stack(fit:StackFit.expand,children:[
           CachedNetworkImage(imageUrl: t.backdropUrl??t.posterUrl??'', memCacheWidth: 1440, maxWidthDiskCache: 1920,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface)),
-          const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black54,Colors.transparent,AppColors.background],stops:[0,.35,1]))),
+          const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black54,Color(0x66000000),Colors.transparent,AppColors.background],stops:[0,.3,.62,1]))),
           Positioned(top:MediaQuery.paddingOf(context).top+8,left:12,right:12,child:Row(children:[
             _heroButton(Icons.arrow_forward,'بازگشت',()=>context.pop()),
             const Spacer(),
@@ -776,13 +776,13 @@ class _DetailViewState extends State<DetailView> {
             if(t.ageRating?.isNotEmpty==true)_badge(t.ageRating!),
           ]),
           if(_releaseFacts(t).isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Wrap(spacing:8,runSpacing:6,children:[for(final fact in _releaseFacts(t))_badge(fact,icon:Icons.event_note)])),
-          if(t.genres.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:6,children:[for(final g in t.genres)_badge(g.name)])],
+          if(t.genres.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:6,children:[for(final g in t.genres)_genreChip(g.name)])],
           const SizedBox(height:24),
           Row(children:[
-            Expanded(flex:6,child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:playable.isNotEmpty?()=>_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:27),label:const Text('پخش',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)))),
+            Expanded(child:ElevatedButton.icon(style:ElevatedButton.styleFrom(minimumSize:const Size(0,56),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),onPressed:season!=null?_showEpisodes:playable.isNotEmpty?()=>_startPlay(t,streams:playable):null,icon:const Icon(Icons.play_arrow,size:28),label:const Text('پخش',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)))),
             if(!FamilyMode.enabled.value&&(season!=null?allStreams.any(_downloadable):downloadable.isNotEmpty))...[
               const SizedBox(width:10),
-              Expanded(flex:4,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size(0,54)),onPressed:season!=null?_showEpisodes:downloadable.isNotEmpty?()=>_startDownload(t,streams:downloadable):null,icon:const Icon(Icons.download,color:AppColors.primary),label:const Text('دانلود'))),
+              Tooltip(message:'دانلود',child:OutlinedButton(style:OutlinedButton.styleFrom(minimumSize:const Size(56,56),padding:EdgeInsets.zero,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),onPressed:season!=null?_showEpisodes:()=>_startDownload(t,streams:downloadable),child:const Icon(Icons.download,color:AppColors.primary,size:24))),
             ],
           ]),
           if (t.trailerUrl?.trim().isNotEmpty == true)...[
@@ -813,7 +813,7 @@ class _DetailViewState extends State<DetailView> {
             for(final field in infoFields.entries)
               if(field.value.trim().isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(field.key+': '+toPersianDigits(field.value.trim()==''?'':field.value.trim()),style:const TextStyle(height:1.6))),
             if(ratings.isNotEmpty)...[const SizedBox(height:12),Wrap(spacing:8,runSpacing:8,children:[for(final score in ratings)_badge(score,icon:Icons.star_outline)])],
-            if(cast.isNotEmpty)...[const SizedBox(height:16),const Text('بازیگران',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),SizedBox(height:124,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:cast.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index){final person=cast[index];return SizedBox(width:86,child:Column(children:[ClipOval(child:SizedBox(width:64,height:64,child:person.imageUrl==null?const ColoredBox(color:AppColors.surface,child:Icon(Icons.person_outline)):CachedNetworkImage(imageUrl:person.imageUrl!,memCacheWidth:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface,child:Icon(Icons.person_outline))))),const SizedBox(height:8),Text(person.name,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:12))]));}))],
+            if(cast.isNotEmpty)...[const SizedBox(height:16),const Text('بازیگران',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),SizedBox(height:128,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:cast.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index){final person=cast[index];return SizedBox(width:88,child:Column(children:[Container(padding:const EdgeInsets.all(2),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:AppColors.border,width:1.5)),child:ClipOval(child:SizedBox(width:60,height:60,child:person.imageUrl==null?const ColoredBox(color:AppColors.surface,child:Icon(Icons.person_outline)):CachedNetworkImage(imageUrl:person.imageUrl!,memCacheWidth:144,fit:BoxFit.cover,errorWidget:(_,__,___)=>const ColoredBox(color:AppColors.surface,child:Icon(Icons.person_outline)))))),const SizedBox(height:8),Text(person.name,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(fontSize:12))]));}))],
           ],
           if(_section==1)...[
             const SizedBox(height:20),
@@ -1044,7 +1044,8 @@ class _DetailViewState extends State<DetailView> {
   }
   bool _downloadable(Map<String,dynamic> s)=>_tvPlayable(s)&&!isHlsMedia(s)&&!isHlsStreamUrl(s['url'].toString());
   Widget _heroButton(IconData icon,String hint,VoidCallback action)=>IconButton.filled(style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),tooltip:hint,onPressed:action,icon:Icon(icon));
-  Widget _badge(String label,{IconData? icon,bool accent=false})=>Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:accent?AppColors.softPrimary:AppColors.surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:accent?AppColors.primary:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[if(icon!=null)...[Icon(icon,size:15,color:icon==Icons.star?AppColors.primary:accent?AppColors.primary:AppColors.muted),const SizedBox(width:5)],Text(label,style:TextStyle(fontSize:12,color:accent?AppColors.primary:AppColors.onSurface))]));
+  Widget _badge(String label,{IconData? icon,bool accent=false})=>Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:accent?AppColors.softPrimary:AppColors.surface,borderRadius:BorderRadius.circular(12),border:Border.all(color:accent?AppColors.primary:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[if(icon!=null)...[Icon(icon,size:15,color:icon==Icons.star?AppColors.rating:accent?AppColors.primary:AppColors.muted),const SizedBox(width:5)],Text(label,style:TextStyle(fontSize:12,color:accent?AppColors.primary:AppColors.onSurface))]));
+  Widget _genreChip(String label)=>Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:6),decoration:BoxDecoration(color:AppColors.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:AppColors.border)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.local_offer_outlined,size:13,color:AppColors.muted),const SizedBox(width:5),Text(label,style:const TextStyle(fontSize:12,color:AppColors.onSurface))]));
   Widget _spec(double width,IconData icon,String title,String value)=>Container(width:(width-8)/2,padding:const EdgeInsets.all(11),decoration:BoxDecoration(color:AppColors.surface,border:Border.all(color:AppColors.border),borderRadius:BorderRadius.circular(16)),child:Row(children:[Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:AppColors.softPrimary,borderRadius:BorderRadius.circular(11)),child:Icon(icon,color:AppColors.primary,size:19)),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(color:AppColors.muted,fontSize:11)),Text(value,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12))]))]));
   Widget _episodeCard(MediaTitle t,MediaSeason season,MediaEpisode ep){
     final streams=ep.streams.where((s)=>_episodeVariant.isEmpty||_hasVariant(s,_episodeVariant)).toList();

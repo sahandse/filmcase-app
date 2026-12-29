@@ -38,13 +38,8 @@ class HomeView extends StatelessWidget {
         if (state.loading) return const Scaffold(body: CinemaSkeleton());
         if (state.error != null) {
           return Scaffold(
-            body: Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('دریافت اطلاعات ناموفق بود', textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                ElevatedButton(onPressed: () => cubit.load(), child: const Text('تلاش مجدد')),
-              ]),
-            ),
+            appBar: AppBar(),
+            body: FilmcaseRetry(onRetry: () => cubit.load()),
           );
         }
         final feed = state.feed;
@@ -246,7 +241,7 @@ class HomeView extends StatelessWidget {
   }
 }
 
-// helper private widgets copied from original home_screen.dart
+// بخش‌های صفحه اصلی
 class _SiteGenreRail extends StatefulWidget {
   const _SiteGenreRail({super.key, required this.genre, required this.year, required this.variant});
   final Genre genre;
@@ -391,8 +386,8 @@ class _BannerRowState extends State<_BannerRow> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0xDD000000), Color(0x33000000), Color(0xCC181818), AppColors.background],
-                      stops: [0, .24, .72, 1],
+                      colors: [Color(0xD9000000), Color(0x1A000000), Color(0xE60C0C0C), AppColors.background],
+                      stops: [0, .2, .68, 1],
                     ),
                   ),
                 ),
@@ -446,7 +441,7 @@ class _BannerRowState extends State<_BannerRow> {
                         ],
                         const SizedBox(width: 8),
                         if (t.rating != null)
-                          Text('★ ${t.rating!.toStringAsFixed(1)}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text('★ ${t.rating!.toStringAsFixed(1)}', style: const TextStyle(color: AppColors.rating, fontWeight: FontWeight.w800, fontSize: 13)),
                       ]),
                       const SizedBox(height: 10),
                       Text(
@@ -656,8 +651,8 @@ class _HeroBannerRowState extends State<_HeroBannerRow> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0xDD000000), Color(0x22000000), Color(0xCC181818), AppColors.background],
-                    stops: [0, .24, .72, 1],
+                    colors: [Color(0xD9000000), Color(0x1A000000), Color(0xE60C0C0C), AppColors.background],
+                    stops: [0, .2, .68, 1],
                   ),
                 ),
               ),
@@ -726,8 +721,10 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
           child: Row(children: [
+            Container(width: 4, height: 18, decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+            const SizedBox(width: 8),
             Expanded(child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900))),
             if (onMore != null)
               OutlinedButton(

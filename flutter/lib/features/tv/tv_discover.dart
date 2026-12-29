@@ -228,7 +228,7 @@ class _TvDiscoverScreenState extends State<TvDiscoverScreen> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: active ? AppColors.primary : const Color(0xFFF4F4F6))),
+          Text(label, style: TextStyle(fontWeight: FontWeight.w700, color: active ? TvColors.primary : const Color(0xFFF4F4F6))),
           if (count != null) Padding(padding: const EdgeInsets.only(right: 6), child: Text('($count)', style: const TextStyle(fontSize: 11, color: Color(0xFFB8B8C2)))),
         ]),
       ),

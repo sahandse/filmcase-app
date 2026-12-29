@@ -42,15 +42,15 @@ class TvShell extends StatelessWidget {
         if (!didPop && handleBack && location != '/home') context.go('/home');
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF181818),
+        backgroundColor: TvColors.canvas,
         body: SafeArea(child: Row(children: [
-          SizedBox(width: compact ? 70 : 88, child: LayoutBuilder(builder: (context, bounds) {
+          SizedBox(width: compact ? 76 : 92, child: LayoutBuilder(builder: (context, bounds) {
             final total = kids ? 8 : 10;
             final short = bounds.maxHeight < 620;
-            final logo = short ? 38.0 : 66.0;
-            final itemHeight = ((bounds.maxHeight - logo - 20 - total * 8) / total).clamp(28.0, 50.0).toDouble();
-            final iconSize = (itemHeight * .48).clamp(15.0, 23.0).toDouble();
-            final fontSize = itemHeight < 36 ? 8.5 : itemHeight < 44 ? 9.5 : 10.5;
+            final logo = short ? 36.0 : 64.0;
+            final itemHeight = ((bounds.maxHeight - logo - 20 - total * 8) / total).clamp(30.0, 52.0).toDouble();
+            final iconSize = (itemHeight * .5).clamp(17.0, 26.0).toDouble();
+            final fontSize = itemHeight < 38 ? 9 : itemHeight < 46 ? 10.5 : 12;
             return Column(children: [
               SizedBox(height: short ? 6 : 16),
               Image.asset('assets/images/filmcase_logo.png', width: short ? 32 : 42, height: short ? 32 : 42, fit: BoxFit.contain),
@@ -77,7 +77,7 @@ class TvShell extends StatelessWidget {
 
   Widget _nav(BuildContext context, String path, IconData icon, String label, double itemHeight, double iconSize, double fontSize) {
     final selected = location == path;
-    final color = selected ? AppColors.primary : Colors.white70;
+    final color = selected ? TvColors.primary : Colors.white70;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: TvFocusTile(
@@ -103,7 +103,7 @@ class TvShell extends StatelessWidget {
 class _TvMenuIntent extends Intent {const _TvMenuIntent();}
 
 class TvFocusTile extends StatefulWidget {
-  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false,this.enlargeScale=1.025,this.enabled=true,this.onMenu});
+  const TvFocusTile({super.key, required this.child, required this.onPressed, this.onFocus, this.selected = false, this.autofocus = false, this.fill = Colors.transparent, this.focusNode,this.enlarge=false,this.enlargeScale=1.05,this.enabled=true,this.onMenu});
   final Widget child;
   final VoidCallback onPressed;
   final VoidCallback? onMenu;
@@ -142,7 +142,12 @@ class _TvFocusTileState extends State<TvFocusTile> {
     actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) { _activate(); return null; }),if(widget.onMenu!=null)_TvMenuIntent:CallbackAction<_TvMenuIntent>(onInvoke:(_){if(widget.enabled)widget.onMenu?.call();return null;})},
     child: GestureDetector(onTap: widget.enabled?_activate:null,onLongPress:widget.enabled?widget.onMenu:null, child: AnimatedScale(scale:focused&&widget.enlarge?widget.enlargeScale:1,duration:FilmcaseLayout.motion(context,milliseconds:120),child:AnimatedContainer(
       duration: FilmcaseLayout.motion(context,milliseconds:120),
-      decoration: BoxDecoration(color: focused ? const Color(0xFF363118) : widget.selected ? const Color(0xFF2A2716) : widget.fill, borderRadius: BorderRadius.circular(12), border: Border.all(color: focused ? AppColors.primary : Colors.transparent, width: 4)),
+      decoration: BoxDecoration(
+        color: focused ? const Color(0xFF232B4A) : widget.selected ? const Color(0xFF1A2035) : widget.fill,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: focused ? TvColors.focus : Colors.transparent, width: 4),
+        boxShadow: focused ? const [BoxShadow(color: Color(0x885664B5), blurRadius: 18, spreadRadius: 1)] : null,
+      ),
       child: widget.child,
     ))),
   );
@@ -338,25 +343,25 @@ class _TvCatalogState extends State<TvCatalog> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(border: Border.all(color: AppColors.primary), borderRadius: BorderRadius.circular(7), color: const Color(0x66000000)),
-                child: const Text('پیشنهاد فیلم‌کیس', style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w800)),
+                decoration: BoxDecoration(border: Border.all(color: TvColors.primary), borderRadius: BorderRadius.circular(7), color: const Color(0x66000000)),
+                child: const Text('پیشنهاد فیلم‌کیس', style: TextStyle(color: TvColors.primary, fontSize: 12, fontWeight: FontWeight.w800)),
               ),
               if ((banner.title ?? '').trim().isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(banner.title!, style: TextStyle(fontSize: compact ? 24 : 34, fontWeight: FontWeight.w900, height: 1.25, color: const Color(0xFFF4F4F6)), maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(banner.title!, style: TextStyle(fontSize: compact ? 27 : 38, fontWeight: FontWeight.w900, height: 1.25, color: const Color(0xFFF4F4F6)), maxLines: 2, overflow: TextOverflow.ellipsis),
               ],
               const SizedBox(height: 14),
               TvFocusTile(
                 autofocus: autofocus,
                 onPressed: () => _openHeroBanner(banner),
                 child: Container(
-                  height: 46,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
+                  height: 50,
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  decoration: BoxDecoration(color: TvColors.primary, borderRadius: BorderRadius.circular(10)),
                   child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.play_arrow_rounded, color: AppColors.onPrimary, size: 24),
+                    Icon(Icons.play_arrow_rounded, color: TvColors.onPrimary, size: 26),
                     SizedBox(width: 8),
-                    Text('مشاهده', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text('مشاهده', style: TextStyle(color: TvColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 16)),
                   ]),
                 ),
               ),
@@ -405,7 +410,7 @@ class _TvCatalogState extends State<TvCatalog> {
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         width: i == index ? 20 : 7,
                         height: 7,
-                        decoration: BoxDecoration(color: i == index ? AppColors.primary : Colors.white38, borderRadius: BorderRadius.circular(4)),
+                        decoration: BoxDecoration(color: i == index ? TvColors.primary : Colors.white38, borderRadius: BorderRadius.circular(4)),
                       ),
                   ]),
                 ),
@@ -445,13 +450,13 @@ class _TvCatalogState extends State<TvCatalog> {
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(border: Border.all(color: AppColors.primary), borderRadius: BorderRadius.circular(7), color: const Color(0x66000000)),
-                child: Text(t.type == 'series' ? 'سریال ویژه' : 'فیلم ویژه', style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w800)),
+                decoration: BoxDecoration(border: Border.all(color: TvColors.primary), borderRadius: BorderRadius.circular(7), color: const Color(0x66000000)),
+                child: Text(t.type == 'series' ? 'سریال ویژه' : 'فیلم ویژه', style: const TextStyle(color: TvColors.primary, fontSize: 12, fontWeight: FontWeight.w800)),
               ),
               const SizedBox(height: 10),
-              Text(t.displayTitle, style: TextStyle(fontSize: compact ? 22 : 32, fontWeight: FontWeight.w900, height: 1.25, color: const Color(0xFFF4F4F6)), maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text(t.displayTitle, style: TextStyle(fontSize: compact ? 25 : 36, fontWeight: FontWeight.w900, height: 1.25, color: const Color(0xFFF4F4F6)), maxLines: 2, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 8),
-              Text(meta, style: const TextStyle(color: AppColors.primary, fontSize: 13.5, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text(meta, style: const TextStyle(color: TvColors.secondaryText, fontSize: 14, fontWeight: FontWeight.w700), maxLines: 2, overflow: TextOverflow.ellipsis),
               if (t.overview?.isNotEmpty == true) ...[
                 const SizedBox(height: 8),
                 Flexible(child: Text(t.overview!, maxLines: compact ? 2 : 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: const Color(0xFFDDDDDD), fontSize: compact ? 12.5 : 14, height: 1.7))),
@@ -462,13 +467,13 @@ class _TvCatalogState extends State<TvCatalog> {
                   autofocus: autofocus,
                   onPressed: () => open(t, play: true),
                   child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
+                    height: 50,
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    decoration: BoxDecoration(color: TvColors.primary, borderRadius: BorderRadius.circular(10)),
                     child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.play_arrow_rounded, color: AppColors.onPrimary, size: 24),
+                      Icon(Icons.play_arrow_rounded, color: TvColors.onPrimary, size: 26),
                       SizedBox(width: 8),
-                      Text('مشاهده و پخش', style: TextStyle(color: AppColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 15)),
+                      Text('مشاهده و پخش', style: TextStyle(color: TvColors.onPrimary, fontWeight: FontWeight.w800, fontSize: 16)),
                     ]),
                   ),
                 ),
@@ -633,7 +638,11 @@ class _TvLandscapeRailState extends State<_TvLandscapeRail> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: EdgeInsets.fromLTRB(20, compact ? 8 : 14, 20, compact ? 2 : 6),
-        child: Text(widget.title, style: TextStyle(fontSize: compact ? 16 : 19, fontWeight: FontWeight.w800, color: const Color(0xFFF4F4F6))),
+        child: Row(children: [
+          Container(width: 4, height: compact ? 16 : 20, decoration: BoxDecoration(color: TvColors.focus, borderRadius: BorderRadius.circular(2))),
+          const SizedBox(width: 8),
+          Text(widget.title, style: TextStyle(fontSize: compact ? 16 : 20, fontWeight: FontWeight.w800, color: const Color(0xFFF4F4F6))),
+        ]),
       ),
       SizedBox(
         height: height + 20,

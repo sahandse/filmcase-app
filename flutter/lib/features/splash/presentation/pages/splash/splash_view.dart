@@ -1,3 +1,4 @@
+import 'package:filmcase/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +21,16 @@ class SplashView extends StatelessWidget {
       },
       builder: (context, state) {
         return Scaffold(
-          body: SafeArea(
+          body: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF15100A), AppColors.background, AppColors.background],
+                stops: [0, .45, 1],
+              ),
+            ),
+            child: SafeArea(
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -37,6 +47,7 @@ class SplashView extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
             ),
           ),
         );

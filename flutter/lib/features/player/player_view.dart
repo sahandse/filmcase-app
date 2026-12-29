@@ -336,7 +336,7 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
 
   void _armHide() {
     _hide?.cancel();
-    _hide = Timer(const Duration(seconds: 4), () {
+    _hide = Timer(const Duration(seconds: 3), () {
       if (mounted && !_dialogOpen && _vp?.value.isPlaying == true && !_locked) {
         setState(() => _controls = false);
         if (TvDevice.active) _remoteFocus.requestFocus();
@@ -500,7 +500,7 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
               Positioned(bottom: compact ? 12 : 20, right: compact ? 18 : 32, left: compact ? 18 : 32, child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Directionality(textDirection: TextDirection.ltr, child: Row(children: [
                   Text(_time(value.position), style: TextStyle(fontSize: compact ? 13 : 15)),
-                  Expanded(child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1, activeColor: AppColors.primary, onChanged: duration <= 0 ? null : (v) { c.seekTo(Duration(milliseconds: v.toInt())); _armHide(); })),
+                  Expanded(child: SliderTheme(data: SliderTheme.of(context).copyWith(trackHeight: 5, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8), overlayShape: const RoundSliderOverlayShape(overlayRadius: 18), activeTrackColor: AppColors.primary, thumbColor: AppColors.primary, inactiveTrackColor: Colors.white24, overlayColor: AppColors.primary.withValues(alpha: .2)), child: Slider(value: position, max: duration > 0 ? duration.toDouble() : 1, activeColor: AppColors.primary, onChanged: duration <= 0 ? null : (v) { c.seekTo(Duration(milliseconds: v.toInt())); _armHide(); }))),
                   Text(_time(value.duration), style: TextStyle(fontSize: compact ? 13 : 15)),
                 ])),
                 Row(children: [
@@ -605,18 +605,18 @@ class _PlayerViewState extends State<PlayerView> with WidgetsBindingObserver {
                 _roundControl(Icons.lock_open,'قفل صفحه',(){_hide?.cancel();setState(()=>_locked=true);}),
               ])),
               if(!value.isBuffering) Center(child:Row(mainAxisSize:MainAxisSize.min,textDirection:TextDirection.ltr,children:[
-                _roundControl(Icons.replay_10,'۱۰ ثانیه عقب',()=>_seek(-10),size:32),
+                _roundControl(Icons.replay_10,'۱۰ ثانیه عقب',()=>_seek(-10),size:36),
                 const SizedBox(width:22),
                 _roundControl(value.isPlaying?Icons.pause:Icons.play_arrow,'پخش / توقف',_toggle,size:46,primary:true),
                 const SizedBox(width:22),
-                _roundControl(Icons.forward_10,'۱۰ ثانیه جلو',()=>_seek(10),size:32),
+                _roundControl(Icons.forward_10,'۱۰ ثانیه جلو',()=>_seek(10),size:36),
               ])),
               Align(alignment:Alignment.bottomCenter,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),child:Column(mainAxisSize:MainAxisSize.min,children:[
                 Directionality(textDirection:TextDirection.ltr,child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
                   Text(_time(Duration(milliseconds:position.toInt())),style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold)),
                   Text('-'+_time(Duration(milliseconds:(duration-position).round())),style:const TextStyle(fontSize:12,color:Colors.white70)),
                 ])),
-                Directionality(textDirection:TextDirection.ltr,child:SliderTheme(data:SliderTheme.of(context).copyWith(trackHeight:4,thumbShape:const RoundSliderThumbShape(enabledThumbRadius:6)),child:Slider(value:position,max:duration>0?duration.toDouble():1,activeColor:_accent,inactiveColor:Colors.white24,
+                Directionality(textDirection:TextDirection.ltr,child:SliderTheme(data:SliderTheme.of(context).copyWith(trackHeight:5,thumbShape:const RoundSliderThumbShape(enabledThumbRadius:8),overlayShape:const RoundSliderOverlayShape(overlayRadius:18),activeTrackColor:_accent,thumbColor:_accent,inactiveTrackColor:Colors.white24,overlayColor:_accent.withValues(alpha:.2)),child:Slider(value:position,max:duration>0?duration.toDouble():1,activeColor:_accent,inactiveColor:Colors.white24,
                   onChangeStart:duration<=0?null:(v){_hide?.cancel();setState(()=>_scrub=v);},
                   onChanged:duration<=0?null:(v)=>setState(()=>_scrub=v),
                   onChangeEnd:duration<=0?null:(v)async{try{await c.seekTo(Duration(milliseconds:v.toInt()));}finally{if(mounted){setState(()=>_scrub=null);_show();}}},

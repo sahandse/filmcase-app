@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 
 import '../models/filmcase_models.dart';
 import '../theme/app_theme.dart';
+import 'filmcase_press.dart';
 import 'persian_date.dart';
 import 'poster_badges.dart';
 
-/// FilmTime-style poster card: poster with metadata overlay, then title and
-/// release year on one line, then a short genre/overview line.
+/// کارت پوستر با سایه نرم، برچسب‌های واقعی، عنوان و سال.
 class FilmcasePosterCard extends StatelessWidget {
   const FilmcasePosterCard({
     super.key,
@@ -38,28 +38,32 @@ class FilmcasePosterCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CachedNetworkImage(
-                  imageUrl: title.posterUrl ?? '',
-                  memCacheWidth: compact ? 240 : 420,
-                  maxWidthDiskCache: 720,
-                  fit: BoxFit.cover,
-                  placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
-                  errorWidget: (_, __, ___) => const ColoredBox(
-                    color: AppColors.surface,
-                    child: Icon(Icons.movie_outlined, color: AppColors.muted, size: 36),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              boxShadow: filmcaseArtworkShadow,
+              color: AppColors.surface,
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  CachedNetworkImage(
+                    imageUrl: title.posterUrl ?? '',
+                    memCacheWidth: compact ? 240 : 420,
+                    maxWidthDiskCache: 720,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => const ColoredBox(color: AppColors.surface),
+                    errorWidget: (_, __, ___) => const FilmcasePosterFallback(),
                   ),
-                ),
-                PosterBadges(title: title, compact: compact),
-              ],
+                  PosterBadges(title: title, compact: compact),
+                ],
+              ),
             ),
           ),
         ),
-        SizedBox(height: compact ? 4 : 6),
+        SizedBox(height: compact ? 5 : 7),
         Row(
           children: [
             Expanded(
@@ -69,7 +73,7 @@ class FilmcasePosterCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: compact ? 12 : 13.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.onSurface,
                   height: 1.45,
                 ),
@@ -86,8 +90,8 @@ class FilmcasePosterCard extends StatelessWidget {
                       year,
                       style: TextStyle(
                         fontSize: compact ? 11 : 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.muted,
                         height: 1.3,
                       ),
                     ),
@@ -97,7 +101,7 @@ class FilmcasePosterCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: compact ? 8.5 : 9.5,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.muted,
+                        color: AppColors.muted.withValues(alpha: .8),
                         height: 1.25,
                       ),
                     ),
@@ -121,11 +125,14 @@ class FilmcasePosterCard extends StatelessWidget {
     );
 
     if (onTap != null || onLongPress != null) {
-      content = InkWell(
-        onTap: canOpen ? onTap : null,
-        onLongPress: canOpen ? onLongPress : null,
-        borderRadius: BorderRadius.circular(radius),
-        child: content,
+      content = FilmcasePress(
+        enabled: canOpen,
+        child: InkWell(
+          onTap: canOpen ? onTap : null,
+          onLongPress: canOpen ? onLongPress : null,
+          borderRadius: BorderRadius.circular(radius),
+          child: content,
+        ),
       );
     }
     return content;

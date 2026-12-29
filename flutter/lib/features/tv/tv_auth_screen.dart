@@ -113,7 +113,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(double.infinity, 54),
         backgroundColor: const Color(0xFF101010),
-        side: BorderSide(color: active ? AppColors.primary : const Color(0xFF30343E), width: 2),
+        side: BorderSide(color: active ? TvColors.primary : const Color(0xFF30343E), width: 2),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       onPressed: busy ? null : () {setState(() { field = index; keyboard = true; });WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted&&keyboard)firstKeyFocus.requestFocus();});},
@@ -174,7 +174,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
             if (_starting) const LinearProgressIndicator(),
             if (_userCode != null) ...[
               const SizedBox(height: 12),
-              Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: box.maxWidth<680?28:40, letterSpacing: 5, fontWeight: FontWeight.bold,color:AppColors.primary)),
+              Text(_userCode!, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: box.maxWidth<680?28:40, letterSpacing: 5, fontWeight: FontWeight.bold,color:TvColors.primary)),
               const SizedBox(height: 12),
               Center(child: Container(padding: const EdgeInsets.all(6), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: QrImageView(data: 'https://new.filmcase.ir/login/device?code=' + _userCode!, size: box.maxHeight < 500 ? 120 : 160, backgroundColor: Colors.white, padding: EdgeInsets.zero))),
               const SizedBox(height: 8),
@@ -194,7 +194,7 @@ class _TvAuthScreenState extends State<TvAuthScreen> {
             input(0, 'ایمیل', emailFocus),
             input(1, 'رمز عبور', passwordFocus),
             if (error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
-            FilledButton(focusNode: loginFocus, style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.onPrimary, minimumSize: const Size(double.infinity, 46)), onPressed: busy ? null : login, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('ورود به حساب')),
+            FilledButton(focusNode: loginFocus, style: FilledButton.styleFrom(backgroundColor: TvColors.primary, foregroundColor: TvColors.onPrimary, minimumSize: const Size(double.infinity, 46)), onPressed: busy ? null : login, child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('ورود به حساب')),
           ])),
         ]),
         if (keyboard && !busy) ...[const SizedBox(height: 12), keyPanel()],

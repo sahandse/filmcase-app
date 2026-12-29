@@ -18,17 +18,22 @@ class FilmcaseEmpty extends StatelessWidget {
   final VoidCallback? onAction;
   @override
   Widget build(BuildContext context)=>Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-    Icon(icon,size:44,color:Theme.of(context).colorScheme.onSurfaceVariant),
-    const SizedBox(height:12),Text(title,textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleMedium),
-    if(detail!=null)...[const SizedBox(height:8),Text(detail!,textAlign:TextAlign.center,style:const TextStyle(color:AppColors.muted))],
-    if(onAction!=null&&actionLabel!=null)...[const SizedBox(height:12),TextButton(onPressed:onAction,child:Text(actionLabel!))],
+    Container(
+      width:76,height:76,alignment:Alignment.center,
+      decoration:BoxDecoration(color:AppColors.softPrimary,borderRadius:BorderRadius.circular(22),border:Border.all(color:AppColors.primary.withValues(alpha:.35),width:1)),
+      child:Icon(icon,size:38,color:AppColors.primary),
+    ),
+    const SizedBox(height:16),
+    Text(title,textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+    if(detail!=null)...[const SizedBox(height:8),Text(detail!,textAlign:TextAlign.center,style:const TextStyle(color:AppColors.muted,height:1.6))],
+    if(onAction!=null&&actionLabel!=null)...[const SizedBox(height:16),ElevatedButton.icon(onPressed:onAction,icon:const Icon(Icons.refresh_rounded,size:19),label:Text(actionLabel!))],
   ])));
 }
 
 class FilmcaseLoading extends StatelessWidget {
   const FilmcaseLoading({super.key});
   @override
-  Widget build(BuildContext context)=>Center(child:Semantics(label:'در حال بارگذاری',child:const Padding(padding:EdgeInsets.all(24),child:SizedBox(width:32,height:32,child:CircularProgressIndicator(strokeWidth:2.5)))));
+  Widget build(BuildContext context)=>Center(child:Semantics(label:'در حال بارگذاری',child:Padding(padding:const EdgeInsets.all(24),child:SizedBox(width:34,height:34,child:CircularProgressIndicator(strokeWidth:2.5,color:AppColors.primary)))));
 }
 
 class FilmcaseRetry extends StatelessWidget {

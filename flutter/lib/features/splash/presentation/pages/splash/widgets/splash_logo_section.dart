@@ -1,15 +1,16 @@
 import 'package:filmcase/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
-/// لوگو و نام برنامه در صفحه شروع.
+/// لوگو و نام برنامه در صفحه شروع با درخشش ملایم نارنجی.
 class SplashLogoSection extends StatelessWidget {
   const SplashLogoSection({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 550);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 550),
+      duration: duration,
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Opacity(
         opacity: value,
@@ -19,27 +20,35 @@ class SplashLogoSection extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 132,
-            height: 132,
+            width: 168,
+            height: 168,
             alignment: Alignment.center,
             decoration: BoxDecoration(
+              shape: BoxShape.circle,
               gradient: RadialGradient(colors: [
-                AppColors.primary.withValues(alpha: .22),
+                AppColors.primary.withValues(alpha: .28),
+                AppColors.primary.withValues(alpha: .08),
                 Colors.transparent,
-              ]),
+              ], stops: const [0, .45, 1]),
             ),
             child: Image.asset(
               'assets/images/filmcase_logo.png',
-              width: 92,
-              height: 92,
+              width: 88,
+              height: 88,
               fit: BoxFit.contain,
             ),
           ),
-          const SizedBox(height: 18),
-          const Text('فیلم کیس', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          const Text('FilmCase', style: TextStyle(fontSize: 14, color: AppColors.primary)),
-          const SizedBox(height: 36),
+          const SizedBox(height: 10),
+          const Text('فیلم کیس', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Container(
+            width: 36,
+            height: 3,
+            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 8),
+          const Text('FilmCase', style: TextStyle(fontSize: 13, color: AppColors.muted, letterSpacing: 1.4)),
+          const SizedBox(height: 32),
         ],
       ),
     );
