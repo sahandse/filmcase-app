@@ -40,6 +40,11 @@ android {
                 storePassword = releaseStorePassword
                 keyAlias = releaseAlias
                 keyPassword = releaseKeyPassword
+                // Sign with all schemes for maximum sideload/installer compatibility.
+                // v2-only APKs are rejected by some device installers.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
