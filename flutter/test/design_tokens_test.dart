@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:filmcase/core/theme/app_theme.dart';
 import 'package:filmcase/core/ui/cinema_skeleton.dart';
+import 'package:filmcase/core/ui/filmcase_press.dart';
 import 'package:filmcase/core/ui/filmcase_ui.dart';
 
 void main() {

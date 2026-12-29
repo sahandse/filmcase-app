@@ -50,7 +50,7 @@ class TvShell extends StatelessWidget {
             final logo = short ? 36.0 : 64.0;
             final itemHeight = ((bounds.maxHeight - logo - 20 - total * 8) / total).clamp(30.0, 52.0).toDouble();
             final iconSize = (itemHeight * .5).clamp(17.0, 26.0).toDouble();
-            final fontSize = itemHeight < 38 ? 9 : itemHeight < 46 ? 10.5 : 12;
+            final fontSize = itemHeight < 38 ? 9.0 : itemHeight < 46 ? 10.5 : 12.0;
             return Column(children: [
               SizedBox(height: short ? 6 : 16),
               Image.asset('assets/images/filmcase_logo.png', width: short ? 32 : 42, height: short ? 32 : 42, fit: BoxFit.contain),
