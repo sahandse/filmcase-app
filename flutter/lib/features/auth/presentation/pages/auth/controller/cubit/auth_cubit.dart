@@ -5,6 +5,8 @@ import 'package:filmcase/features/auth/domain/usecases/verify_sms_usecase.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
+import 'package:filmcase/features/auth/domain/repository/auth_repository.dart';
+
 import 'auth_state.dart';
 
 /// مدیریت وضعیت صفحه احراز هویت.
@@ -63,9 +65,23 @@ class AuthCubit extends Cubit<AuthState> {
     if (state.smsLoading) return;
     emit(state.copyWith(smsLoading: true, clearSmsError: true, clearSmsFallbackCode: true));
     try {
-      final code = await _startSms(value);
+      final result = await _startSms(value);
+      final fallback = result.fallbackCode.trim();
       if (isClosed) return;
-      emit(state.copyWith(smsLoading: false, smsSent: true, smsFallbackCode: code.isEmpty ? null : code));
+      // If the code was actually delivered by SMS, let the user type it. Otherwise,
+      // show the development fallback code and guide the user accordingly.
+      if (result.delivered || fallback.isNotEmpty) {
+        emit(state.copyWith(
+          smsLoading: false,
+          smsSent: true,
+          smsFallbackCode: fallback.isNotEmpty ? fallback : null,
+        ));
+      } else {
+        emit(state.copyWith(
+          smsLoading: false,
+          smsError: 'کد پیامک ارسال نشد؛ شماره را بررسی کنید و دوباره تلاش کنید.',
+        ));
+      }
     } catch (e) {
       if (isClosed) return;
       emit(state.copyWith(smsLoading: false, smsError: e.toString().replaceFirst('Exception: ', '')));
