@@ -58,13 +58,43 @@ void main() {
   });
 
   test('sendSms success sets smsSent and fallback code', () async {
-    when(() => repository.startSms('0912')).thenAnswer((_) async => '123456');
+    when(() => repository.startSms('0912')).thenAnswer(
+      (_) async => SmsStart(fallbackCode: '123456', delivered: false),
+    );
 
     await cubit.sendSms('0912');
 
     expect(cubit.state.smsLoading, isFalse);
     expect(cubit.state.smsSent, isTrue);
     expect(cubit.state.smsFallbackCode, '123456');
+  });
+
+  test('sendSms delivered by sms (no fallback code) enables code entry', () async {
+    when(() => repository.startSms('0912')).thenAnswer(
+      (_) async => SmsStart(fallbackCode: '', delivered: true),
+    );
+
+    await cubit.sendSms('0912');
+
+    expect(cubit.state.smsLoading, isFalse);
+    expect(cubit.state.smsSent, isTrue);
+    expect(cubit.state.smsFallbackCode, isNull);
+    expect(cubit.state.smsError, isNull);
+  });
+
+  test('sendSms with neither delivery nor fallback code shows a clear error', () async {
+    when(() => repository.startSms('0912')).thenAnswer(
+      (_) async => const SmsStart(fallbackCode: '', delivered: false),
+    );
+
+    await cubit.sendSms('0912');
+
+    expect(cubit.state.smsLoading, isFalse);
+    expect(cubit.state.smsSent, isFalse);
+    expect(
+      cubit.state.smsError,
+      'کد پیامک ارسال نشد؛ شماره را بررسی کنید و دوباره تلاش کنید.',
+    );
   });
 
   test('verifySms success returns true', () async {
