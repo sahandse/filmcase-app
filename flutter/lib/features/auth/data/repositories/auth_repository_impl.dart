@@ -50,13 +50,15 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<String> startSms(String phone) async {
+  Future<SmsStart> startSms(String phone) async {
     final resp = await _api.postRaw('/auth/sms/start', body: {'phone': phone});
     if (!resp.isSuccessful) throw Exception(resp.errorMessage ?? 'ارسال کد ناموفق بود');
     final decoded = jsonDecode(resp.rawBody);
     final map = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
     final data = map['data'] is Map ? Map<String, dynamic>.from(map['data']) : map;
-    return (data['fallback_code'] ?? '').toString();
+    final fallback = (data['fallback_code'] ?? '').toString().trim();
+    final sent = data['sent'] == true;
+    return SmsStart(fallbackCode: fallback, delivered: sent || fallback.isNotEmpty);
   }
 
   @override
