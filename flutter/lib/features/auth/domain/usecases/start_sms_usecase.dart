@@ -8,5 +8,5 @@ class StartSmsUseCase {
 
   final AuthRepository _repository;
 
-  Future<String> call(String phone) => _repository.startSms(phone);
+  Future<SmsStart> call(String phone) => _repository.startSms(phone);
 }
